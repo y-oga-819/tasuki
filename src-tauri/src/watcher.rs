@@ -188,6 +188,14 @@ pub fn start_watching(
                         let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
                     }
                 }
+                Ok(Ok(DebouncedEventBatch::Rescan)) => {
+                    // The backend may have missed events. Paths are unknown, so ask the
+                    // frontend to refresh everything (it does not use the path list).
+                    let _ = app_handle.emit(FILE_CHANGED_EVENT, Vec::<String>::new());
+                    if gate_file_path.is_some() {
+                        let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
+                    }
+                }
                 // DebouncedEventBatch is #[non_exhaustive]
                 Ok(Ok(_)) => {}
                 Ok(Err(error)) => {
