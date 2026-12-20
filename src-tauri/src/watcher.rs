@@ -1,5 +1,5 @@
 use notify::RecursiveMode;
-use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
+use notify_debouncer_mini::{new_debouncer, DebouncedEventBatch, DebouncedEventKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
@@ -164,7 +164,7 @@ pub fn start_watching(
                 break;
             }
             match rx.recv_timeout(Duration::from_millis(200)) {
-                Ok(Ok(events)) => {
+                Ok(Ok(DebouncedEventBatch::Events(events))) => {
                     let mut file_changed = Vec::new();
                     let mut gate_changed = false;
 
@@ -188,8 +188,10 @@ pub fn start_watching(
                         let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
                     }
                 }
-                Ok(Err(errors)) => {
-                    eprintln!("Watch error: {:?}", errors);
+                // DebouncedEventBatch is #[non_exhaustive]
+                Ok(Ok(_)) => {}
+                Ok(Err(error)) => {
+                    eprintln!("Watch error: {:?}", error);
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => {
