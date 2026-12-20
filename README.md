@@ -114,7 +114,7 @@ Remove the hook entry from `~/.claude/settings.json` to disable the commit gate.
 ### Prerequisites
 
 - Node.js 20+
-- Rust 1.77+
+- Rust 1.95+
 - npm
 - System libraries for Tauri (see [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/))
 
