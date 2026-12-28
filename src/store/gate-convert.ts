@@ -7,7 +7,7 @@ import type {
   DocComment,
 } from "../types";
 
-/** Convert GateThread[] (gate file) → ReviewThread[] (store) */
+/** GateThread[](gate ファイル)を ReviewThread[](ストア)に変換する */
 export function gateToThreads(gateThreads: GateThread[]): ReviewThread[] {
   return gateThreads.filter((gt) => gt.comments.length > 0).map((gt) => {
     const [first, ...rest] = gt.comments;
@@ -42,7 +42,7 @@ export function gateToThreads(gateThreads: GateThread[]): ReviewThread[] {
   });
 }
 
-/** Convert ReviewThread[] (store) → GateThread[] (gate file) */
+/** ReviewThread[](ストア)を GateThread[](gate ファイル)に変換する */
 export function threadsToGate(threads: ReviewThread[]): GateThread[] {
   return threads.map((t) => {
     const toGateComment = (c: ReviewComment): GateComment => ({
@@ -65,7 +65,7 @@ export function threadsToGate(threads: ReviewThread[]): GateThread[] {
   });
 }
 
-/** Convert GateDocThread[] (gate file) → DocComment[] (store) */
+/** GateDocThread[](gate ファイル)を DocComment[](ストア)に変換する */
 export function gateDocToDocComments(gateDocThreads: GateDocThread[]): DocComment[] {
   return gateDocThreads.filter((gdt) => gdt.comments.length > 0).map((gdt) => {
     const first = gdt.comments[0];
@@ -83,7 +83,7 @@ export function gateDocToDocComments(gateDocThreads: GateDocThread[]): DocCommen
   });
 }
 
-/** Convert DocComment[] (store) → GateDocThread[] (gate file) */
+/** DocComment[](ストア)を GateDocThread[](gate ファイル)に変換する */
 export function docCommentsToGateDoc(docComments: DocComment[]): GateDocThread[] {
   return docComments.map((dc) => ({
     id: dc.id,
