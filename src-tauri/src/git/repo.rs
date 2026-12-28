@@ -1,4 +1,4 @@
-use git2::{Repository, Sort};
+use git2::{Repository, Sort, StatusOptions};
 use serde::{Deserialize, Serialize};
 
 use crate::error::TasukiError;
@@ -65,6 +65,20 @@ pub fn get_head_sha(repo_path: &str) -> Result<String, TasukiError> {
     let head = repo.head()?;
     let commit = head.peel_to_commit()?;
     Ok(commit.id().to_string())
+}
+
+/// Check whether the working tree has any changes.
+pub fn has_changes(repo: &Repository) -> Result<bool, TasukiError> {
+    // Same flags as `statuses(None)`, except that .git/index is never written:
+    // Claude Code may be running git in the same repo.
+    let mut opts = StatusOptions::new();
+    opts.include_untracked(true)
+        .include_ignored(true)
+        .recurse_untracked_dirs(true)
+        .update_index(false);
+    let statuses = repo.statuses(Some(&mut opts))?;
+    let has_changes = statuses.iter().any(|s| !s.status().is_empty());
+    Ok(has_changes)
 }
 
 /// Get recent commit log
