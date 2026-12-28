@@ -24,7 +24,7 @@ npm run tauri build
 ```
 
 ::: tip Prerequisites
-Building from source requires [Node.js 22+](https://nodejs.org/), [Rust](https://rustup.rs/), and platform-specific dependencies for Tauri. See the [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/).
+Building from source requires [Node.js 24+](https://nodejs.org/), [Rust](https://rustup.rs/), and platform-specific dependencies for Tauri. See the [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/).
 :::
 
 ## Quick Start

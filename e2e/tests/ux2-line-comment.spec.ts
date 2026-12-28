@@ -20,6 +20,19 @@ test.describe("UX2: Line Comment", () => {
     await expect(diffLine).toBeVisible();
   });
 
+  test("clicking the + button on a selected line opens the form", async ({ page }) => {
+    // Pierre silently ignores unknown props, so a renamed prop would only show
+    // up here: the "+" button would stop appearing.
+    const file = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
+    await file.locator("[data-column-number]").first().click();
+
+    const addButton = file.getByRole("button", { name: "+", exact: true });
+    await expect(addButton).toBeVisible();
+    await addButton.click();
+
+    await expect(page.getByPlaceholder("Write a review comment...")).toBeVisible();
+  });
+
   test("opening comment form via store shows the form", async ({ page }) => {
     // The hover button lives inside Pierre's Shadow DOM and cannot be triggered
     // via Playwright's hover(). Instead, open the form programmatically.
