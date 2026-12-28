@@ -138,7 +138,7 @@ const AllFileDiffs: React.FC = () => {
 export const DiffPane: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { diffResult, selectedFile, setSelectedFile } = useDiffStore();
-  // The search holds positions in the rendered text, so it closes when the diff is replaced
+  // 検索は描いた文字の位置を持っているので、差分が入れ替わったら閉じる
   const [searchedDiff, setSearchedDiff] = useState<DiffResult | null>(null);
   const searchVisible = searchedDiff !== null && searchedDiff === diffResult;
   const { lineSelection, setCommentFormTarget, commentFormTarget } = useEditorStore();

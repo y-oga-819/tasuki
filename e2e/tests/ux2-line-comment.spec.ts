@@ -63,12 +63,12 @@ test.describe("UX2: Line Comment", () => {
     expect(after.y).toBeGreaterThan(before.y);
   });
 
-  test("refreshing keeps the half-written comment", async ({ page }) => {
+  test("更新しても、書きかけのコメントが残る", async ({ page }) => {
     const draft = "この分岐は要らないかも";
     await openCommentForm(page, "src/components/DiffViewer.tsx", 14);
     await form(page).fill(draft);
 
-    // Show the "files changed" banner and refresh from it
+    // 「ファイルが変更されました」の帯を出し、そこから更新する
     await page.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).__zustandStore.getState().setIsStale(true);
@@ -77,7 +77,7 @@ test.describe("UX2: Line Comment", () => {
     await expect(page.getByText("ファイルが変更されました")).toBeHidden();
     await expect(form(page)).toHaveValue(draft);
 
-    // The mock backend always returns the same diff, so swap in an edited one
+    // モックはいつも同じ差分を返すので、中身を変えた差分に差し替える
     await page.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const state = (window as any).__zustandStore.getState();

@@ -28,12 +28,12 @@ test.describe("UX5: Docs Alongside", () => {
     await expect(markdownViewer).toBeVisible();
   });
 
-  test("refreshing the diff re-reads the open document", async ({ page }) => {
+  test("差分を更新すると、開いている文書も読み直される", async ({ page }) => {
     await selectDocumentFromSidebar(page, "architecture");
     const markdownViewer = page.getByRole("article", { name: "Document" });
     await expect(markdownViewer).toContainText("Architecture");
 
-    // Put old text on screen, then deliver a new diff
+    // 古い文書を表示しておき、新しい差分を届ける
     await page.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).__zustandStore.getState().setDocContent("old document");

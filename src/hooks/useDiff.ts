@@ -15,7 +15,7 @@ export function useDiff() {
     diffResult,
   } = useDiffStore();
   const sourceRef = useRef<DiffSource>(diffSource);
-  // The source of the diff on screen (null while there is none)
+  // 今表示している差分の種類 (何も表示していないときは null)
   const loadedSourceRef = useRef<DiffSource | null>(null);
   const selectedFileRef = useRef<string | null>(selectedFile);
   const inFlightRef = useRef<Promise<void> | null>(null);
@@ -27,9 +27,9 @@ export function useDiff() {
 
   const fetchDiffInner = useCallback(
     async (source: DiffSource) => {
-      // LayoutSwitch swaps the whole screen for a skeleton while loading, which
-      // drops the comment being written and the scroll position. So a refresh of
-      // the diff already on screen keeps it there until the new one arrives.
+      // 読み込み中は LayoutSwitch が画面全体を差し替えるので、書きかけのコメントと
+      // スクロールの位置がなくなる。表示中の差分を取り直すときは、新しい差分が
+      // 届くまで今の画面を残す。
       if (loadedSourceRef.current !== source) setIsLoading(true);
       setError(null);
       try {

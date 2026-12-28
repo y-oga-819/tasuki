@@ -19,7 +19,7 @@ function isHtmlFile(filename: string | null): boolean {
 export const MarkdownViewer: React.FC = () => {
   const { tocOpen, setTocOpen, markdownViewMode, setMarkdownViewMode } = useUiStore();
   const { selectedDoc, docContent, setDocContent, docSource } = useDocStore();
-  // Refreshing the diff also re-reads the open document
+  // 差分が更新されたら、開いている文書も読み直す
   const diffResult = useDiffStore((s) => s.diffResult);
   const [tocItems, setTocItems] = useState<
     { id: string; text: string; level: number }[]
