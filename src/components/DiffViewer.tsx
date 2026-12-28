@@ -19,7 +19,7 @@ import s from "./DiffViewer.module.css";
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, ReviewThread } from "../types";
-import { generateGitPatch, getCodeSnippet } from "../utils/diff-utils";
+import { generateGitPatch, getCodeSnippet, getContentCacheKey } from "../utils/diff-utils";
 
 // --- Change type icon SVGs (from @pierre/diffs sprite) ---
 
@@ -98,21 +98,23 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
   const oldFile = useMemo<FileContents | undefined>(() => {
     if (!hasFileContents) return undefined;
     const oldName = fileDiff.file.old_path || fileDiff.file.path;
+    const contents = fileDiff.old_content ? cleanLastNewline(fileDiff.old_content) : "";
     return {
       name: oldName,
-      contents: fileDiff.old_content ? cleanLastNewline(fileDiff.old_content) : "",
+      contents,
       lang: lang || undefined,
-      cacheKey: `old:${oldName}`,
+      cacheKey: getContentCacheKey("old", oldName, contents),
     };
   }, [hasFileContents, fileDiff.old_content, fileDiff.file.old_path, fileDiff.file.path, lang]);
 
   const newFile = useMemo<FileContents | undefined>(() => {
     if (!hasFileContents) return undefined;
+    const contents = fileDiff.new_content ? cleanLastNewline(fileDiff.new_content) : "";
     return {
       name: fileDiff.file.path,
-      contents: fileDiff.new_content ? cleanLastNewline(fileDiff.new_content) : "",
+      contents,
       lang: lang || undefined,
-      cacheKey: `new:${fileDiff.file.path}`,
+      cacheKey: getContentCacheKey("new", fileDiff.file.path, contents),
     };
   }, [hasFileContents, fileDiff.new_content, fileDiff.file.path, lang]);
 

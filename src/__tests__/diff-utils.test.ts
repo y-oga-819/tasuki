@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   getCodeSnippet,
+  getContentCacheKey,
   formatLineRef,
   getFileName,
   getFileDir,
@@ -441,5 +442,30 @@ describe("generateGitPatch", () => {
     expect(patch).toContain("diff --git");
     expect(patch).toContain("---");
     expect(patch).toContain("+++");
+  });
+});
+
+// --- getContentCacheKey -----------------------------------------------------
+
+describe("getContentCacheKey", () => {
+  it("returns the same key for the same file and contents", () => {
+    expect(getContentCacheKey("new", "src/a.ts", "const a = 1;")).toBe(
+      getContentCacheKey("new", "src/a.ts", "const a = 1;"),
+    );
+  });
+
+  it("changes when a single character changes", () => {
+    expect(getContentCacheKey("new", "src/a.ts", "const a = 1;")).not.toBe(
+      getContentCacheKey("new", "src/a.ts", "const a = 2;"),
+    );
+  });
+
+  it("tells apart the side and the file name", () => {
+    const keys = [
+      getContentCacheKey("old", "src/a.ts", "x"),
+      getContentCacheKey("new", "src/a.ts", "x"),
+      getContentCacheKey("new", "src/b.ts", "x"),
+    ];
+    expect(new Set(keys).size).toBe(3);
   });
 });
