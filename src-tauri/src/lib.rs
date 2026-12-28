@@ -10,8 +10,8 @@ pub mod watcher;
 use parking_lot::Mutex;
 use state::AppState;
 
-/// Resolve the git repository root from the current working directory.
-/// Falls back to CWD if discovery fails (e.g. not inside a git repo).
+/// カレントディレクトリから、git リポジトリのルートを求める。
+/// 見つからないとき(git リポジトリの外など)は、カレントディレクトリを返す。
 fn resolve_repo_root() -> String {
     let cwd = std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."));
     git::discover_repo_root(&cwd)
@@ -30,8 +30,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
-            // Emit window focus events to the frontend for the
-            // "auto-refresh on focus gain" UX pattern.
+            // ウィンドウに戻ったときに自動で更新できるように、
+            // フォーカスの変化をフロントエンドへ知らせる。
             use tauri::Manager;
             let main_window = app.get_webview_window("main")
                 .expect("main window not found");
