@@ -39,7 +39,7 @@ export const LayoutSwitch: React.FC = () => {
   }
 };
 
-/** Skeleton loading state for diff view */
+/** 差分を読み込んでいる間の、仮の表示 */
 const DiffSkeleton: React.FC = () => (
   <div className="skeleton-container">
     {[1, 2, 3].map((i) => (

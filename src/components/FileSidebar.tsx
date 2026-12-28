@@ -133,7 +133,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
     });
   }, []);
 
-  // Virtualized file tree
+  // 見えている分だけを描く、ファイルの階層
   const flatNodes = useMemo(
     () => flattenTree(fileTree, collapsedDirs),
     [fileTree, collapsedDirs],
@@ -209,7 +209,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
   const listContainerRef = useRef<HTMLDivElement>(null);
   const [listHeight, setListHeight] = useState(300);
 
-  // Measure available height for virtual list
+  // 一覧に使える高さを測る
   useEffect(() => {
     const el = listContainerRef.current;
     if (!el) return;

@@ -17,7 +17,7 @@ export const MermaidZoomModal: React.FC<MermaidZoomModalProps> = ({
   const lastPosRef = useRef({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Close on Escape
+  // Escape で閉じる
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -26,14 +26,14 @@ export const MermaidZoomModal: React.FC<MermaidZoomModalProps> = ({
     return () => document.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  // Zoom with mouse wheel
+  // マウスホイールで拡大、縮小する
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
     const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
     setScale((prev) => clampScale(prev + delta));
   }, []);
 
-  // Pan with mouse drag
+  // ドラッグで移動する
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (e.button !== 0) return;
     draggingRef.current = true;
@@ -66,7 +66,7 @@ export const MermaidZoomModal: React.FC<MermaidZoomModalProps> = ({
     setScale((prev) => clampScale(prev - ZOOM_STEP * 2));
   }, []);
 
-  // Prevent body scroll while modal is open
+  // 開いている間は、後ろの画面をスクロールさせない
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
