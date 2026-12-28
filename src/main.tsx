@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { InteractionManager, type SelectedLineRange } from "@pierre/diffs";
+import { InteractionManager } from "@pierre/diffs";
 import App from "./App";
 import "./store"; // side-effect: exposes __zustandStore for E2E tests in DEV
 import "./styles/tokens.css";
@@ -17,9 +17,9 @@ import "./styles/responsive.css";
 // renderSelection is an arrow-function instance property so we patch
 // setSelection (a prototype method that calls renderSelection).
 const origSetSelection = InteractionManager.prototype.setSelection;
-InteractionManager.prototype.setSelection = function (range: SelectedLineRange | null) {
+InteractionManager.prototype.setSelection = function (...args) {
   try {
-    return origSetSelection.call(this, range);
+    return origSetSelection.apply(this, args);
   } catch (e) {
     console.warn("[Tasuki] setSelection failed, ignoring:", e);
   }

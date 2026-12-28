@@ -12,9 +12,6 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # 1.7.3 では差分の行が描画されない (#151)。原因を直したら外す
-      - dependency-name: "@pierre/diffs"
-        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     groups:
       # minor/patch は 1 PR にまとめる
       npm-minor-patch:

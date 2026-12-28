@@ -123,6 +123,9 @@
 
 /* Hover utility: floating "+" button on line hover */
 .hoverBtn {
+  /* 行番号 (z-index: 1) が上に重なるとクリックを奪われるので、手前に出す */
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
