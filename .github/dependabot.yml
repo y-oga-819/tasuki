@@ -5,21 +5,17 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       timezone: "Asia/Tokyo"
     open-pull-requests-limit: 5
+    # メジャー更新は移行作業が要るので、必要になったときに手で上げる
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      # minor/patch は種別ごとにまとめて 1 PR にする
-      production-minor-patch:
+      # minor/patch は 1 PR にまとめる
+      npm-minor-patch:
         applies-to: version-updates
-        dependency-type: "production"
-        update-types:
-          - "minor"
-          - "patch"
-      dev-minor-patch:
-        applies-to: version-updates
-        dependency-type: "development"
         update-types:
           - "minor"
           - "patch"
@@ -33,10 +29,13 @@ updates:
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       timezone: "Asia/Tokyo"
     open-pull-requests-limit: 5
+    # メジャー更新は移行作業が要るので、必要になったときに手で上げる
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       cargo-minor-patch:
         applies-to: version-updates
@@ -52,8 +51,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       timezone: "Asia/Tokyo"
     groups:
       github-actions:
