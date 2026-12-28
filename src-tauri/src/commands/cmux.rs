@@ -1,9 +1,9 @@
 use crate::error::TasukiError;
 
-/// Send a message to Claude Code via cmux send.
+/// cmux send で Claude Code にメッセージを送る。
 ///
-/// Returns `true` if the message was sent successfully, `false` if
-/// CMUX_SURFACE_ID is not set (non-cmux environment).
+/// 送れたら `true` を返す。CMUX_SURFACE_ID がない(cmux の外で動いている)ときは
+/// `false` を返す。
 #[tauri::command]
 pub async fn send_to_claude_code(message: String) -> Result<bool, TasukiError> {
     let surface_id = match std::env::var("CMUX_SURFACE_ID") {
@@ -34,7 +34,7 @@ pub async fn send_to_claude_code(message: String) -> Result<bool, TasukiError> {
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Exit the application.
+/// アプリを終了する。
 #[tauri::command]
 pub async fn exit_app(app: tauri::AppHandle) {
     app.exit(0);
@@ -46,7 +46,7 @@ mod tests {
 
     #[tokio::test]
     async fn send_to_claude_code_returns_false_when_env_not_set() {
-        // Ensure CMUX_SURFACE_ID is not set
+        // CMUX_SURFACE_ID がない状態にする
         std::env::remove_var("CMUX_SURFACE_ID");
         let result = send_to_claude_code("test message".to_string()).await;
         assert_eq!(result.unwrap(), false);

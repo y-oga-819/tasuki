@@ -6,7 +6,7 @@ use crate::error::TasukiError;
 use crate::git;
 use crate::state::AppState;
 
-/// List markdown documentation files
+/// ドキュメント(.md と .html)の一覧を取得する
 #[tauri::command]
 pub async fn list_docs(state: State<'_, AppState>) -> Result<Vec<String>, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -15,7 +15,7 @@ pub async fn list_docs(state: State<'_, AppState>) -> Result<Vec<String>, Tasuki
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Read a file's content
+/// ファイルの中身を読む
 #[tauri::command]
 pub async fn read_file(
     state: State<'_, AppState>,
@@ -27,13 +27,13 @@ pub async fn read_file(
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// List design documents from ~/.claude/designs/{repo-name}/ (recursive)
+/// ~/.claude/designs/{リポジトリ名}/ にある設計書の一覧を、下の階層も含めて取得する
 #[tauri::command]
 pub async fn list_design_docs(state: State<'_, AppState>) -> Result<Vec<String>, TasukiError> {
     list_claude_docs(&state, "designs").await
 }
 
-/// Read a design document from ~/.claude/designs/{repo-name}/{filename}
+/// ~/.claude/designs/{リポジトリ名}/{filename} の設計書を読む
 #[tauri::command]
 pub async fn read_design_doc(
     state: State<'_, AppState>,
@@ -42,13 +42,13 @@ pub async fn read_design_doc(
     read_claude_doc(&state, "designs", &filename).await
 }
 
-/// List review documents from ~/.claude/reviews/{repo-name}/ (recursive)
+/// ~/.claude/reviews/{リポジトリ名}/ にあるレビュー文書の一覧を、下の階層も含めて取得する
 #[tauri::command]
 pub async fn list_review_docs(state: State<'_, AppState>) -> Result<Vec<String>, TasukiError> {
     list_claude_docs(&state, "reviews").await
 }
 
-/// Read a review document from ~/.claude/reviews/{repo-name}/{filename}
+/// ~/.claude/reviews/{リポジトリ名}/{filename} のレビュー文書を読む
 #[tauri::command]
 pub async fn read_review_doc(
     state: State<'_, AppState>,
@@ -57,8 +57,8 @@ pub async fn read_review_doc(
     read_claude_doc(&state, "reviews", &filename).await
 }
 
-/// List markdown files in an arbitrary directory (for viewer mode).
-/// The dir_path must be an absolute path.
+/// 指定したフォルダにあるドキュメント(.md と .html)の一覧を取得する(Viewer モード用)。
+/// dir_path は絶対パスで渡す。
 #[tauri::command]
 pub async fn list_dir_docs(dir_path: String) -> Result<Vec<String>, TasukiError> {
     tokio::task::spawn_blocking(move || {
@@ -82,8 +82,8 @@ pub async fn list_dir_docs(dir_path: String) -> Result<Vec<String>, TasukiError>
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Read a file by absolute path (for external docs in viewer mode).
-/// Only allows reading .md files for security.
+/// 絶対パスでファイルを読む(Viewer モードの外部ドキュメント用)。
+/// 安全のため、読めるのは .md と .html だけにしている。
 #[tauri::command]
 pub async fn read_external_file(file_path: String) -> Result<String, TasukiError> {
     tokio::task::spawn_blocking(move || {
@@ -115,9 +115,9 @@ pub async fn read_external_file(file_path: String) -> Result<String, TasukiError
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-// ---- Helpers ----
+// ---- 補助関数 ----
 
-/// List markdown files from ~/.claude/{subdir}/{repo-name}/ (recursive)
+/// ~/.claude/{subdir}/{リポジトリ名}/ にあるドキュメントの一覧を、下の階層も含めて取得する
 async fn list_claude_docs(
     state: &State<'_, AppState>,
     subdir: &str,
@@ -144,7 +144,7 @@ async fn list_claude_docs(
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Read a markdown file from ~/.claude/{subdir}/{repo-name}/{filename}
+/// ~/.claude/{subdir}/{リポジトリ名}/{filename} のドキュメントを読む
 async fn read_claude_doc(
     state: &State<'_, AppState>,
     subdir: &str,
@@ -163,7 +163,7 @@ async fn read_claude_doc(
         let doc_dir = home.join(".claude").join(&subdir).join(&repo_name);
         let file_path = doc_dir.join(&filename);
 
-        // Verify the canonical path is within the target directory
+        // 実際のパスが、対象のフォルダの中にあることを確かめる
         if let (Ok(canonical_file), Ok(canonical_dir)) =
             (file_path.canonicalize(), doc_dir.canonicalize())
         {
@@ -188,24 +188,24 @@ async fn read_claude_doc(
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get repo name via git::get_repo_info
+/// git::get_repo_info でリポジトリ名を取得する
 fn get_repo_name(repo_path: &str) -> Result<String, TasukiError> {
     let info = git::get_repo_info(repo_path)?;
     Ok(info.repo_name)
 }
 
-/// Validate a design doc filename/path for security
+/// 安全のため、設計書のファイル名(パス)を検証する
 fn validate_design_doc_filename(filename: &str) -> Result<(), TasukiError> {
     let path = Path::new(filename);
 
-    // Must have at least one component
+    // 空のパスは受け付けない
     if path.components().count() == 0 {
         return Err(TasukiError::Io(
             "Invalid filename: empty path".to_string(),
         ));
     }
 
-    // Only allow Normal components (reject ParentDir, CurDir, RootDir, Prefix)
+    // 通常の名前だけを許す(ParentDir、CurDir、RootDir、Prefix は拒む)
     for component in path.components() {
         match component {
             Component::Normal(_) => {}
@@ -226,14 +226,14 @@ fn validate_design_doc_filename(filename: &str) -> Result<(), TasukiError> {
     Ok(())
 }
 
-/// Inline local CSS/JS resources in HTML content.
-/// Replaces relative `<link href="...css">` with `<style>` and relative `<script src="...js">` with inline `<script>`.
-/// CDN references (http:// or https://) are left untouched.
-/// If the referenced file doesn't exist, the original tag is kept (fail-open).
+/// HTML が参照しているローカルの CSS と JS を、HTML の中に埋め込む。
+/// 相対パスの `<link href="...css">` は `<style>` に、`<script src="...js">` は中身入りの `<script>` に置き換える。
+/// CDN の参照(http:// と https://)はそのまま残す。
+/// 参照先のファイルがなければ、元のタグを残す。
 fn inline_local_resources(html: &str, html_dir: &Path) -> String {
     use regex::Regex;
 
-    // Match <link ... href="....css" ...>
+    // <link ... href="....css" ...> に一致させる
     let css_re =
         Regex::new(r#"<link\s+[^>]*href="([^"]+\.css)"[^>]*>"#).unwrap();
     let result = css_re.replace_all(html, |caps: &regex::Captures| {
@@ -244,7 +244,7 @@ fn inline_local_resources(html: &str, html_dir: &Path) -> String {
         let file_path = html_dir.join(href);
         match fs::read_to_string(&file_path) {
             Ok(content) => {
-                // Escape </style> in CSS content to prevent premature tag termination
+                // CSS の中の </style> でタグが途中で閉じないように、エスケープする
                 let escaped = content.replace("</style>", "<\\/style>");
                 format!("<style>{}</style>", escaped)
             }
@@ -252,7 +252,7 @@ fn inline_local_resources(html: &str, html_dir: &Path) -> String {
         }
     });
 
-    // Match <script ... src="....js" ...></script>
+    // <script ... src="....js" ...></script> に一致させる
     let js_re =
         Regex::new(r#"<script\s+[^>]*src="([^"]+\.js)"[^>]*>\s*</script>"#).unwrap();
     let result = js_re.replace_all(&result, |caps: &regex::Captures| {
@@ -263,8 +263,8 @@ fn inline_local_resources(html: &str, html_dir: &Path) -> String {
         let file_path = html_dir.join(src);
         match fs::read_to_string(&file_path) {
             Ok(content) => {
-                // Escape </script> in JS content to prevent premature tag termination
-                // Using <\/script> which is valid in JS strings and comments
+                // JS の中の </script> でタグが途中で閉じないように、エスケープする。
+                // <\/script> は、JS の文字列とコメントの中でそのまま使える。
                 let escaped = content.replace("</script>", "<\\/script>");
                 format!("<script>{}</script>", escaped)
             }
@@ -282,7 +282,7 @@ fn is_doc_extension(path: &Path) -> bool {
     )
 }
 
-/// Recursively collect .md and .html files under `dir`, storing paths relative to `base`.
+/// `dir` の下にある .md と .html を再帰的に集める。パスは `base` からの相対パスで入れる。
 fn collect_doc_files(base: &Path, dir: &Path, files: &mut Vec<String>) -> Result<(), TasukiError> {
     let entries = fs::read_dir(dir)
         .map_err(|e| TasukiError::Io(format!("Cannot read design dir: {}", e)))?;
@@ -465,12 +465,12 @@ mod tests {
 
         let html = r#"<script src="../template/design.js"></script>"#;
         let result = inline_local_resources(html, &html_dir);
-        // </script> inside JS must be escaped to prevent premature tag termination
+        // タグが途中で閉じないように、JS の中の </script> はエスケープされる
         assert_eq!(
             result,
             "<script>/* Usage: <script src=\"design.js\"><\\/script> */\nconsole.log('ok');</script>"
         );
-        // The result must not contain an unescaped </script> before the final closing tag
+        // 最後の閉じタグより前に、エスケープしていない </script> が残っていない
         let inner = &result["<script>".len()..result.len() - "</script>".len()];
         assert!(!inner.contains("</script>"));
     }
