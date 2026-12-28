@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
 import { DiffViewer } from "./DiffViewer";
@@ -30,12 +30,11 @@ const LazyDiffViewer: React.FC<{
 }> = ({ fileDiff, forceMount }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(forceMount);
+  // Adjust state during render so that the diff stays mounted from now on
+  if (forceMount && !mounted) setMounted(true);
 
   useEffect(() => {
-    if (mounted || forceMount) {
-      setMounted(true);
-      return;
-    }
+    if (mounted) return;
     const el = ref.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -49,7 +48,7 @@ const LazyDiffViewer: React.FC<{
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [mounted, forceMount]);
+  }, [mounted]);
 
   if (!mounted) {
     return (
@@ -80,10 +79,10 @@ const AllFileDiffs: React.FC = () => {
   const prevFileRef = useRef<string | null>(null);
 
   // Track which files have been selected (force-mount them)
-  const forceMountedRef = useRef<Set<string>>(new Set());
-  const forceMount = useCallback((path: string) => {
-    forceMountedRef.current.add(path);
-  }, []);
+  const [forceMounted, setForceMounted] = useState<ReadonlySet<string>>(new Set());
+  if (selectedFile && !forceMounted.has(selectedFile)) {
+    setForceMounted(new Set(forceMounted).add(selectedFile));
+  }
 
   // collapsedFiles/toggleFileCollapse are accessed via getState() to avoid
   // subscribing AllFileDiffs to collapse changes (DiffViewer handles its own)
@@ -91,9 +90,6 @@ const AllFileDiffs: React.FC = () => {
   useEffect(() => {
     if (!selectedFile || selectedFile === prevFileRef.current) return;
     prevFileRef.current = selectedFile;
-
-    // Force-mount the selected file so it renders before scroll
-    forceMount(selectedFile);
 
     const { collapsedFiles, toggleFileCollapse } = useDiffStore.getState();
     if (collapsedFiles.has(selectedFile)) {
@@ -129,7 +125,7 @@ const AllFileDiffs: React.FC = () => {
             fileDiff={fd}
             forceMount={
               i < EAGER_MOUNT_COUNT ||
-              forceMountedRef.current.has(fd.file.path)
+              forceMounted.has(fd.file.path)
             }
           />
         </div>
