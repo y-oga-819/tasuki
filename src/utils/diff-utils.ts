@@ -29,11 +29,11 @@ export function getCodeSnippet(
 }
 
 /**
- * Build a `cacheKey` for @pierre/diffs from the file name and its contents.
+ * @pierre/diffs に渡す `cacheKey` を、ファイル名と中身から作る。
  *
- * Pierre reuses the rendered result while the key stays the same, so the key
- * must change whenever the contents change. Otherwise a refresh keeps showing
- * the old code. The hash is cyrb53 (53 bits, not for security).
+ * Pierre は同じキーが来ると前に描いた結果を使い回すので、中身が変わったら
+ * キーも変える必要がある。変えないと、更新しても古いコードが表示され続ける。
+ * ハッシュは cyrb53 (53 ビット。改ざんを防ぐ用途には使えない)。
  */
 export function getContentCacheKey(
   side: "old" | "new",

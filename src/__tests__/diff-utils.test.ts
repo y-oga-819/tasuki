@@ -448,19 +448,19 @@ describe("generateGitPatch", () => {
 // --- getContentCacheKey -----------------------------------------------------
 
 describe("getContentCacheKey", () => {
-  it("returns the same key for the same file and contents", () => {
+  it("ファイル名と中身が同じなら、同じキーになる", () => {
     expect(getContentCacheKey("new", "src/a.ts", "const a = 1;")).toBe(
       getContentCacheKey("new", "src/a.ts", "const a = 1;"),
     );
   });
 
-  it("changes when a single character changes", () => {
+  it("中身が 1 文字でも変わると、別のキーになる", () => {
     expect(getContentCacheKey("new", "src/a.ts", "const a = 1;")).not.toBe(
       getContentCacheKey("new", "src/a.ts", "const a = 2;"),
     );
   });
 
-  it("tells apart the side and the file name", () => {
+  it("変更前と変更後、ファイル名の違いで、別のキーになる", () => {
     const keys = [
       getContentCacheKey("old", "src/a.ts", "x"),
       getContentCacheKey("new", "src/a.ts", "x"),
