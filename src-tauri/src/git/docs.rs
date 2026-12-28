@@ -1,7 +1,7 @@
 use crate::error::TasukiError;
 use super::repo::{open_repo, read_working_file};
 
-/// List markdown doc files in a directory
+/// リポジトリにあるドキュメント(.md と .html)の一覧を取得する
 pub fn list_doc_files(repo_path: &str) -> Result<Vec<String>, TasukiError> {
     let repo = open_repo(repo_path)?;
     let workdir = repo
@@ -10,7 +10,7 @@ pub fn list_doc_files(repo_path: &str) -> Result<Vec<String>, TasukiError> {
 
     let mut doc_files = Vec::new();
 
-    // Search for .md and .html files in common doc directories
+    // ドキュメントがよく置かれるフォルダから、.md と .html を探す
     let search_dirs = ["docs", "doc", "design", "."];
     let extensions = ["md", "html"];
     for dir in &search_dirs {
@@ -41,7 +41,7 @@ pub fn list_doc_files(repo_path: &str) -> Result<Vec<String>, TasukiError> {
     Ok(doc_files)
 }
 
-/// Read a file's content from the working directory
+/// 作業ツリーのファイルの中身を読む
 pub fn read_file(repo_path: &str, file_path: &str) -> Result<String, TasukiError> {
     let repo = open_repo(repo_path)?;
     read_working_file(&repo, file_path)

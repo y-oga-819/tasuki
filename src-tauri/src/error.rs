@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-/// Tasuki application errors
+/// Tasuki のエラー
 #[derive(Debug, thiserror::Error)]
 pub enum TasukiError {
     #[error("Git error: {0}")]
@@ -22,7 +22,7 @@ pub enum TasukiError {
     Lsp(String),
 }
 
-// Tauri requires errors to be serializable
+// Tauri のコマンドが返すエラーは、シリアライズできる必要がある
 impl Serialize for TasukiError {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where

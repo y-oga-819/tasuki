@@ -1,33 +1,33 @@
 use serde::Serialize;
 
-/// Parsed CLI arguments that get passed to the frontend
+/// 解析した CLI 引数。フロントエンドに渡す
 #[derive(Debug, Clone, Serialize)]
 pub struct CliArgs {
-    /// The diff mode to use on startup
+    /// 起動時の差分モード
     pub mode: String,
-    /// First ref argument (e.g., branch name, commit ref)
+    /// 1つ目の ref(ブランチ名、コミットなど)
     pub from_ref: Option<String>,
-    /// Second ref argument (for range comparisons)
+    /// 2つ目の ref(範囲の比較で使う)
     pub to_ref: Option<String>,
-    /// Specific doc file to open
+    /// 開くドキュメント
     pub doc_file: Option<String>,
 }
 
-/// Parse CLI arguments into a structured form
+/// CLI 引数を解析する
 ///
-/// Usage:
+/// 使い方:
 ///   tasuki                    → mode="uncommitted"
 ///   tasuki .                  → mode="uncommitted"
 ///   tasuki staged             → mode="staged"
 ///   tasuki working            → mode="working"
 ///   tasuki HEAD~3             → mode="commit", from_ref="HEAD~3"
-///   tasuki abc1234             → mode="commit", from_ref="abc1234"
+///   tasuki abc1234            → mode="commit", from_ref="abc1234"
 ///   tasuki feature main       → mode="range", from_ref="feature", to_ref="main"
 ///   tasuki docs               → mode="docs"
 ///   tasuki docs file.md       → mode="docs", doc_file="file.md"
 ///   tasuki init               → mode="init"
 pub fn parse_cli_args(args: &[String]) -> CliArgs {
-    // Skip the binary name (args[0])
+    // 実行ファイル名(args[0])を飛ばす
     let user_args: Vec<&str> = args.iter().skip(1).map(|s| s.as_str()).collect();
 
     match user_args.as_slice() {
