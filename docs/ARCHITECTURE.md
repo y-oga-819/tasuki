@@ -161,6 +161,7 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 | `write_commit_gate` | `status`, `diff_hash`, `resolved_comments`, `resolved_doc_comments` | `void` | コミットゲートファイルを書き込み |
 | `read_commit_gate` | - | `string?` | コミットゲートファイルを読み込み |
 | `clear_commit_gate` | - | `void` | コミットゲートファイルを削除 |
+| `update_approvals` | `shown`, `approved` | `void` | 画面に出ていた中身を承認する、または承認を外す（`.git/tasuki/approvals.json`） |
 | `spawn_terminal` | `cols`, `rows` | `void` | PTY ターミナルセッションを開始 |
 | `write_terminal` | `data` | `void` | PTY にデータを書き込み |
 | `resize_terminal` | `cols`, `rows` | `void` | PTY のサイズを変更 |
