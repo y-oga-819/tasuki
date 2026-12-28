@@ -137,8 +137,8 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     [setLineSelection, filePath],
   );
 
-  // --- Hover utility: floating "+" button ---
-  const renderHoverUtility = useCallback(
+  // --- Gutter utility: floating "+" button ---
+  const renderGutterUtility = useCallback(
     (
       getHoveredLine: () =>
         | { lineNumber: number; side: AnnotationSide }
@@ -250,7 +250,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     selectedLines,
     lineAnnotations,
     renderAnnotation,
-    renderHoverUtility,
+    renderGutterUtility,
   };
 
   // --- Custom file header (shared between collapsed and expanded) ---
@@ -377,7 +377,7 @@ function usePierreOptions(
     disableFileHeader: true,
     enableLineSelection: true,
     onLineSelected,
-    enableHoverUtility: true,
+    enableGutterUtility: true,
     expandUnchanged,
     diffIndicators: "bars",
     lineDiffType: "word-alt",
