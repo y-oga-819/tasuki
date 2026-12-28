@@ -121,31 +121,6 @@
   font-style: italic;
 }
 
-/* Hover utility: floating "+" button on line hover */
-.hoverBtn {
-  /* 行番号 (z-index: 1) が上に重なるとクリックを奪われるので、手前に出す */
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--interactive-min);
-  height: var(--interactive-min);
-  border-radius: 50%;
-  border: none;
-  background: var(--color-btn-primary);
-  color: #fff;
-  font-size: var(--font-size-base);
-  font-weight: 700;
-  cursor: pointer;
-  line-height: var(--line-height-tight);
-  transition: background 0.1s;
-}
-
-.hoverBtn:hover {
-  background: var(--color-btn-primary-hover);
-}
-
 /* Inline comment annotation */
 .comment {
   margin: var(--space-1) 0;
