@@ -17,7 +17,7 @@ export const test = base.extend({
 
 export { expect };
 
-/** 読み込みが終わる(モックの差分が表示される)まで待つ */
+/** 画面の見出しが出て、.loading-spinner が消えるまで待つ */
 export async function waitForAppReady(page: Page): Promise<void> {
   await page.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
   await page

@@ -48,7 +48,7 @@ test.describe("UX2: 行コメント", () => {
 
   test("マウスを合わせた行の「+」ボタンを押すと、入力欄が開く", async ({ page }) => {
     // Pierre は知らないオプションを黙って無視する。オプションの名前が変わると、
-    // 「+」ボタンが出なくなり、このテストだけで気づける。
+    // 「+」ボタンが出なくなるだけなので、このボタンを使うテストでしか気づけない。
     await hoverUntilAddButton(page);
     await addButton(page).click();
     await expect(form(page)).toBeVisible();
