@@ -150,8 +150,9 @@ test.describe("UX7: Code Inspector", () => {
     await expect(highlightedLine).toBeVisible();
   });
 
-  test("呼び出し元を開くと、呼んでいる行が光る", async ({ page }) => {
+  test("呼び出し元を1段ずつたどれ、呼んでいる行が光る", async ({ page }) => {
     await openInspectorWithCards(page);
+    // formatLineRange のカードの呼び出し元から始める
     await inspectorPanel(page)
       .locator('[class*="cardHeader"]')
       .filter({ hasText: "formatLineRange()" })
@@ -160,9 +161,19 @@ test.describe("UX7: Code Inspector", () => {
       .click();
 
     const modal = page.getByRole("dialog", { name: "Code preview" });
-    await expect(modal.locator('[data-highlight="true"]')).toHaveText(
-      /const range = formatLineRange\(/,
-    );
+    const highlighted = modal.locator('[data-highlight="true"]');
+    await expect(highlighted).toHaveText(/const range = formatLineRange\(/);
+
+    await modal.getByRole("button", { name: "App()" }).click();
+    await expect(modal.locator('[class*="funcName"]')).toHaveText("App()");
+    await expect(highlighted).toHaveText(/<DiffViewer \/>/);
+    await expect(modal.getByText("No callers found")).toBeVisible();
+
+    // 道の名前を押すと、その段に戻る
+    const trail = modal.getByRole("navigation", { name: "Caller trail" });
+    await expect(trail).toHaveText("formatLineRange←DiffViewer←App");
+    await trail.getByRole("button", { name: "DiffViewer" }).click();
+    await expect(highlighted).toHaveText(/const range = formatLineRange\(/);
   });
 
   test("空の行でも、行番号が次の行と重ならない", async ({ page }) => {
