@@ -4,7 +4,7 @@ import { useEditorStore } from "../store/editorStore";
 import { DiffViewer } from "./DiffViewer";
 import { DiffSearchBar } from "./DiffSearchBar";
 import { ErrorBoundary } from "./ErrorBoundary";
-import type { FileDiff } from "../types";
+import type { DiffResult, FileDiff } from "../types";
 import s from "./DiffPane.module.css";
 
 const isMac =
@@ -137,15 +137,17 @@ const AllFileDiffs: React.FC = () => {
 /** Diff content wrapped with a find-in-diff search bar (Cmd+F) */
 export const DiffPane: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [searchVisible, setSearchVisible] = useState(false);
   const { diffResult, selectedFile, setSelectedFile } = useDiffStore();
+  // The search holds positions in the rendered text, so it closes when the diff is replaced
+  const [searchedDiff, setSearchedDiff] = useState<DiffResult | null>(null);
+  const searchVisible = searchedDiff !== null && searchedDiff === diffResult;
   const { lineSelection, setCommentFormTarget, commentFormTarget } = useEditorStore();
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "f") {
         e.preventDefault();
-        setSearchVisible(true);
+        setSearchedDiff(diffResult);
         return;
       }
 
@@ -224,7 +226,7 @@ export const DiffPane: React.FC = () => {
       {searchVisible && (
         <DiffSearchBar
           scrollContainerRef={scrollRef}
-          onClose={() => setSearchVisible(false)}
+          onClose={() => setSearchedDiff(null)}
         />
       )}
       <div className={s.scrollContainer} ref={scrollRef}>

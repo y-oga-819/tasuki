@@ -15,6 +15,8 @@ export function useDiff() {
     diffResult,
   } = useDiffStore();
   const sourceRef = useRef<DiffSource>(diffSource);
+  // The source of the diff on screen (null while there is none)
+  const loadedSourceRef = useRef<DiffSource | null>(null);
   const selectedFileRef = useRef<string | null>(selectedFile);
   const inFlightRef = useRef<Promise<void> | null>(null);
   const pendingRef = useRef(false);
@@ -25,7 +27,10 @@ export function useDiff() {
 
   const fetchDiffInner = useCallback(
     async (source: DiffSource) => {
-      setIsLoading(true);
+      // LayoutSwitch swaps the whole screen for a skeleton while loading, which
+      // drops the comment being written and the scroll position. So a refresh of
+      // the diff already on screen keeps it there until the new one arrives.
+      if (loadedSourceRef.current !== source) setIsLoading(true);
       setError(null);
       try {
         let result;
@@ -47,6 +52,7 @@ export function useDiff() {
             break;
         }
         setDiffResult(result);
+        loadedSourceRef.current = source;
         // Keep the current selection if it still exists.
         const currentSelected = selectedFileRef.current;
         const hasSelectedFile =
@@ -60,6 +66,7 @@ export function useDiff() {
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
         setDiffResult(null);
+        loadedSourceRef.current = null;
       } finally {
         setIsLoading(false);
       }
