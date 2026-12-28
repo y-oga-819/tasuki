@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { DiffResult, DiffSource, RepoInfo } from "../types";
+import { useEditorStore } from "./editorStore";
 
 // Re-export types that consumers may need
 export type { DiffResult };
@@ -34,12 +35,18 @@ interface DiffState {
   setRepoInfo: (info: RepoInfo | null) => void;
 }
 
-export const useDiffStore = create<DiffState>((set) => ({
+export const useDiffStore = create<DiffState>((set, get) => ({
   // Data
   diffResult: null,
   setDiffResult: (result) => set({ diffResult: result }),
   diffSource: { type: "uncommitted" },
-  setDiffSource: (source) => set({ diffSource: source }),
+  setDiffSource: (source) => {
+    // 差分が違うと同じ行番号でも別の行を指すので、入力欄は差分ごとに分けて持つ
+    useEditorStore
+      .getState()
+      .switchCommentForm(JSON.stringify(get().diffSource), JSON.stringify(source));
+    set({ diffSource: source });
+  },
 
   // Files
   selectedFile: null,

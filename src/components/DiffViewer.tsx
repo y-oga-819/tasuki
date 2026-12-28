@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useState } from "react";
+import React, { useMemo, useCallback } from "react";
 import { MultiFileDiff, PatchDiff, Virtualizer } from "@pierre/diffs/react";
 import type {
   DiffLineAnnotation,
@@ -408,7 +408,9 @@ const CommentFormInline: React.FC<{
   onSubmit: (body: string) => void;
   onCancel: () => void;
 }> = ({ target, onSubmit, onCancel }) => {
-  const [text, setText] = useState("");
+  // 折りたたみや表示の切り替えで入力欄が破棄されても残るように、文字はストアに置く
+  const text = useEditorStore((s) => s.commentDraft);
+  const setText = useEditorStore((s) => s.setCommentDraft);
 
   return (
     <div className={s.commentForm}>

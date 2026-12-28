@@ -16,6 +16,12 @@ export interface LineSelection {
   range: SelectedLineRange;
 }
 
+/** 開いているコメントの入力欄 (場所と、書きかけの文字) */
+interface CommentForm {
+  target: CommentFormTarget;
+  draft: string;
+}
+
 interface EditorState {
   // Line selection (unified)
   lineSelection: LineSelection | null;
@@ -24,6 +30,12 @@ interface EditorState {
   // Comment form
   commentFormTarget: CommentFormTarget | null;
   setCommentFormTarget: (target: CommentFormTarget | null) => void;
+  commentDraft: string;
+  setCommentDraft: (draft: string) => void;
+  /** 表示していない差分 (All / Staged など) で開いたままの入力欄 */
+  parkedCommentForms: Partial<Record<string, CommentForm>>;
+  /** 差分を切り替えるとき、今の入力欄をしまい、切り替え先の入力欄を戻す */
+  switchCommentForm: (from: string, to: string) => void;
 
   // Diff search state (persists across file switches) [M7]
   searchQuery: string;
@@ -40,7 +52,25 @@ export const useEditorStore = create<EditorState>((set) => ({
         range && filePath ? { file: filePath, range } : null,
     }),
   commentFormTarget: null,
-  setCommentFormTarget: (target) => set({ commentFormTarget: target }),
+  setCommentFormTarget: (target) => set({ commentFormTarget: target, commentDraft: "" }),
+  commentDraft: "",
+  setCommentDraft: (draft) => set({ commentDraft: draft }),
+  parkedCommentForms: {},
+  switchCommentForm: (from, to) =>
+    set((state) => {
+      if (from === to) return state;
+      const { commentFormTarget: target, commentDraft: draft } = state;
+      const next = state.parkedCommentForms[to];
+      return {
+        commentFormTarget: next?.target ?? null,
+        commentDraft: next?.draft ?? "",
+        parkedCommentForms: {
+          ...state.parkedCommentForms,
+          [from]: target ? { target, draft } : undefined,
+          [to]: undefined,
+        },
+      };
+    }),
   searchQuery: "",
   setSearchQuery: (query) => set({ searchQuery: query }),
   searchMatches: 0,

@@ -141,7 +141,10 @@ export const DiffPane: React.FC = () => {
   // 検索は描いた文字の位置を持っているので、差分が入れ替わったら閉じる
   const [searchedDiff, setSearchedDiff] = useState<DiffResult | null>(null);
   const searchVisible = searchedDiff !== null && searchedDiff === diffResult;
-  const { lineSelection, setCommentFormTarget, commentFormTarget } = useEditorStore();
+  // 1 文字打つたびに描き直さないように、使う値だけを購読する
+  const lineSelection = useEditorStore((s) => s.lineSelection);
+  const commentFormTarget = useEditorStore((s) => s.commentFormTarget);
+  const setCommentFormTarget = useEditorStore((s) => s.setCommentFormTarget);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
