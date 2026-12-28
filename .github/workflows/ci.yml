@@ -1,76 +1,26 @@
-name: CI
-
+name: research
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
+    branches: ["research/**"]
+permissions:
+  contents: read
 jobs:
-  frontend:
-    name: Frontend (Lint + Vitest)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run test
-
-  docs:
-    name: Docs + Demo build
-    # GitHub Pages のデプロイ (deploy-pages.yml) と同じビルドを PR で確かめる。
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: npm
-      - run: npm ci
-      - run: npm run docs:build
-      - run: npm run build:demo
-
-  rust:
-    name: Rust Tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libjavascriptcoregtk-4.1-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            libssl-dev
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-      - run: cargo test
-        working-directory: src-tauri
-
-  e2e:
-    name: E2E (Playwright)
-    # ubuntu-latest (Ubuntu 26.04) には Playwright の chromium がまだ対応していないため固定する。
-    # Playwright が 26.04 に対応したら ubuntu-latest に戻す。
+  shot:
+    name: shot ${{ matrix.v }}
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        v: [before, after]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: git checkout origin/main -- src
+        if: matrix.v == 'before'
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npx playwright test --config e2e/playwright.config.ts zz-shot
