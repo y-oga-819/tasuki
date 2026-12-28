@@ -27,6 +27,7 @@ export default defineConfig({
     command: "npm run dev",
     url: "http://localhost:1420",
     reuseExistingServer: true,
+    stdout: "pipe",
     timeout: 120_000,
   },
 });

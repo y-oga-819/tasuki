@@ -1,6 +1,14 @@
 import { test, expect, waitForAppReady, selectDocumentFromSidebar } from "../fixtures/setup";
 
 test.describe("UX5: Docs Alongside", () => {
+  test.afterEach(async ({ page }, info) => {
+    if (info.status === info.expectedStatus) return;
+    console.log("INV", info.title, JSON.stringify(await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const s = (window as any).__zustandStore.getState();
+      return { now: performance.now(), mode: s.rightPaneMode, doc: s.selectedDoc, nav: performance.getEntriesByType("navigation").map((n) => (n as PerformanceNavigationTiming).type) };
+    })));
+  });
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
