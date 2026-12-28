@@ -1,6 +1,6 @@
-/* Layouts — shared across SplitLayout, DiffOnlyLayout, ViewerLayout */
+/* SplitLayout、DiffOnlyLayout、ViewerLayout で共有するスタイル */
 
-/* Split layout */
+/* Split の画面 */
 .splitLayout {
   display: flex;
   flex-direction: row;
@@ -91,7 +91,7 @@
   overflow-y: auto;
 }
 
-/* No selection / no changes */
+/* 何も選んでいないとき、変更がないときの表示 */
 .noSelection {
   display: flex;
   flex-direction: column;
@@ -102,7 +102,7 @@
   gap: var(--space-2);
 }
 
-/* Viewer Layout */
+/* Viewer の画面 */
 .viewerLayout {
   display: flex;
   flex: 1;

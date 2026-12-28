@@ -1,6 +1,6 @@
-/* DiffViewer — component-scoped styles */
+/* DiffViewer のスタイル */
 
-/* Custom file header — E2E/DOM-queried so kept global */
+/* ファイルのヘッダー。DiffPane がクラス名で探すので、グローバルのままにする */
 :global(.dv-file-header) {
   display: flex;
   align-items: center;
@@ -38,7 +38,7 @@
   text-align: center;
 }
 
-/* Change type icon */
+/* 変更の種類のアイコン */
 .changeIcon {
   width: 1rem;
   height: 1rem;
@@ -65,7 +65,7 @@
   color: var(--color-modified);
 }
 
-/* Rename arrow */
+/* 名前の変更を表す矢印 */
 .renameArrow {
   width: 1rem;
   height: 1rem;
@@ -73,7 +73,7 @@
   color: var(--color-text-secondary);
 }
 
-/* File path with RTL ellipsis (truncates left side, keeps filename visible) */
+/* ファイルのパス。長いときは左側を省き、ファイル名を残す(RTL で表示する) */
 .filePath {
   font-family: var(--font-mono);
   font-size: var(--font-size-sm);
@@ -109,7 +109,7 @@
   border-radius: var(--radius-sm);
 }
 
-/* Binary file fallback */
+/* バイナリファイルの表示 */
 .binary {
   border-bottom: 1px solid var(--color-border-primary);
 }
@@ -121,7 +121,7 @@
   font-style: italic;
 }
 
-/* Inline comment annotation */
+/* 行に付けたコメント */
 .comment {
   margin: var(--space-1) 0;
   padding: var(--space-2) var(--space-3);
@@ -185,7 +185,7 @@
   white-space: pre-wrap;
 }
 
-/* Thread replies inside diff annotation */
+/* スレッドの返信 */
 .commentReply {
   display: flex;
   gap: var(--space-1);
@@ -213,7 +213,7 @@
   flex-shrink: 0;
 }
 
-/* Resolved thread in diff annotation */
+/* 解決済みのスレッド */
 .resolved {
   opacity: 0.5;
   border-left-color: var(--color-approve);
@@ -224,7 +224,7 @@
   text-decoration-color: var(--color-text-tertiary);
 }
 
-/* Inline comment form (rendered as annotation) */
+/* コメントの入力欄(差分の行の下に出す) */
 .commentForm {
   margin: var(--space-1) 0;
   padding: var(--space-3);

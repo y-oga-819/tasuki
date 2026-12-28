@@ -1,4 +1,4 @@
-/* MarkdownViewer — component-scoped styles */
+/* MarkdownViewer のスタイル */
 
 .viewer {
   display: flex;
@@ -28,7 +28,7 @@
   color: var(--color-text-secondary);
 }
 
-/* TOC */
+/* 目次 */
 .tocContainer {
   position: relative;
 }
@@ -107,7 +107,7 @@
   padding-left: calc(var(--space-6) + var(--space-4));
 }
 
-/* Markdown toolbar (TOC + view toggle) — sticky header */
+/* Markdown のツールバー(目次と表示の切り替え)。スクロールしても上に残す */
 .toolbar {
   display: flex;
   align-items: center;
@@ -127,7 +127,7 @@
   overflow: hidden;
 }
 
-/* Raw markdown display */
+/* Markdown を変換せずに表示する欄 */
 .raw {
   font-family: var(--font-mono);
   font-size: var(--font-size-base);
@@ -138,7 +138,7 @@
   margin-top: var(--space-4);
 }
 
-/* Markdown content styling */
+/* Markdown の本文 */
 .content h1,
 .content h2,
 .content h3,
@@ -203,7 +203,7 @@
   border-radius: var(--radius-md);
 }
 
-/* Code in markdown */
+/* Markdown の中のコード */
 .inlineCode {
   background: var(--color-bg-overlay);
   padding: var(--space-1);
@@ -229,7 +229,7 @@
   font-family: inherit;
 }
 
-/* Mermaid blocks */
+/* Mermaid の図 */
 .mermaidBlock {
   position: relative;
   margin: var(--space-3) 0;
@@ -280,7 +280,7 @@
   color: var(--color-danger);
 }
 
-/* Tables in markdown */
+/* Markdown の中の表 */
 .tableWrapper {
   overflow-x: auto;
   margin-bottom: var(--space-3);
@@ -308,7 +308,7 @@
   background: var(--color-bg-secondary);
 }
 
-/* Mermaid Zoom Button */
+/* Mermaid の拡大ボタン */
 .zoomBtn {
   position: absolute;
   top: var(--space-2);

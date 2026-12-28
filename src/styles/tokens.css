@@ -1,25 +1,25 @@
 /* ============================================
-   Tasuki — Design Tokens (CSS Custom Properties)
+   Tasuki — デザイントークン(CSS 変数)
    ============================================ */
 
 :root {
-  /* Background */
+  /* 背景 */
   --color-bg-primary: #0d1117;
   --color-bg-secondary: #161b22;
   --color-bg-tertiary: #1c2128;
   --color-bg-overlay: #30363d;
 
-  /* Text */
+  /* 文字 */
   --color-text-primary: #e6edf3;
   --color-text-secondary: #8b949e;
   --color-text-tertiary: #6e7681;
   --color-text-link: #58a6ff;
 
-  /* Borders */
+  /* 境界線 */
   --color-border-primary: #30363d;
   --color-border-secondary: #21262d;
 
-  /* Diff colors */
+  /* 差分の色 */
   --color-added: #3fb950;
   --color-added-bg: rgba(63, 185, 80, 0.15);
   --color-added-line-bg: rgba(63, 185, 80, 0.1);
@@ -29,11 +29,11 @@
   --color-modified: #d29922;
   --color-renamed: #58a6ff;
 
-  /* Selection */
+  /* 選択 */
   --color-selected-bg: rgba(88, 166, 255, 0.15);
   --color-selected-border: #58a6ff;
 
-  /* Actions */
+  /* 操作 */
   --color-btn-primary: #238636;
   --color-btn-primary-hover: #2ea043;
   --color-btn-secondary: #21262d;
@@ -42,12 +42,12 @@
   --color-accent: #58a6ff;
   --color-danger: #f85149;
 
-  /* Review */
+  /* レビュー */
   --color-approve: #3fb950;
   --color-request-changes: #d29922;
   --color-comment: #58a6ff;
 
-  /* ── Typography ── */
+  /* ── 文字の種類と大きさ ── */
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans",
     Helvetica, Arial, sans-serif;
   --font-mono: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", Menlo,
@@ -67,7 +67,7 @@
   --font-weight-medium:   500;
   --font-weight-semibold: 600;
 
-  /* ── Spacing (4px grid, rem) ── */
+  /* ── 余白(4px 刻み、rem) ── */
   --space-1: 0.25rem;   /*  4px */
   --space-2: 0.5rem;    /*  8px */
   --space-3: 0.75rem;   /* 12px */
@@ -76,29 +76,29 @@
   --space-6: 2rem;      /* 32px */
   --space-8: 3rem;      /* 48px */
 
-  /* ── Border Radius (4px grid, rem) ── */
+  /* ── 角の丸み(4px 刻み、rem) ── */
   --radius-sm: 0.25rem;  /*  4px */
   --radius-md: 0.5rem;   /*  8px */
   --radius-lg: 0.75rem;  /* 12px */
 
-  /* ── Layout ── */
+  /* ── 配置 ── */
   --sidebar-width: 260px;
   --toolbar-height: 3rem;         /* 48px */
   --interactive-min: 1.5rem;      /* 24px — WCAG 2.5.8 最小ターゲット */
   --interactive-comfortable: 2rem; /* 32px — 推奨ターゲット */
 
-  /* ── Resize Handle ── */
+  /* ── 幅を変えるつまみ ── */
   --resize-handle-width: 4px;
   --resize-handle-hitarea: 12px;
 
-  /* ── Z-Index Layers ── */
+  /* ── 重なりの順(z-index) ── */
   --z-base: 0;
   --z-sticky: 10;
   --z-dropdown: 100;
   --z-overlay: 500;
   --z-modal: 1000;
 
-  /* ── Terminal (xterm.js) theme ── */
+  /* ── ターミナル(xterm.js)の配色 ── */
   --term-bg: #0d1117;
   --term-fg: #e6edf3;
   --term-cursor: #58a6ff;
@@ -121,7 +121,7 @@
   --term-bright-cyan: #56d4dd;
   --term-bright-white: #f0f6fc;
 
-  /* ── Pierre (@pierre/diffs) integration ── */
+  /* ── Pierre (@pierre/diffs)に渡す値 ── */
   --diffs-font-family: var(--font-mono);
   --diffs-font-fallback: Menlo, Consolas, monospace;
   --diffs-header-font-family: var(--font-sans);

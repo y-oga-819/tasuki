@@ -1,18 +1,17 @@
 /* ============================================
-   Tasuki — Pierre (@pierre/diffs) Shadow DOM Styles
+   Tasuki — Pierre (@pierre/diffs)の Shadow DOM のスタイル
    ============================================
-   Bridges Tasuki design tokens → Pierre CSS custom properties.
-   Pierre renders inside a Shadow DOM (<diffs-container>) and
-   inherits custom properties from :root.
+   Tasuki のデザイントークンを、Pierre の CSS 変数に渡す。
+   Pierre は Shadow DOM(<diffs-container>)の中に描き、
+   CSS 変数を :root から受け継ぐ。
 
-   Font/sizing tokens are in tokens.css (--diffs-font-*).
-   This file covers colour + layout overrides so the diff
-   viewer matches the rest of the Tasuki dark theme without
-   relying solely on Pierre's built-in github-dark palette.
+   文字の種類と大きさは tokens.css にある(--diffs-font-*)。
+   ここでは色と余白を上書きして、差分の表示を
+   Tasuki のほかの部分の暗い配色に合わせる。
    ============================================ */
 
 :root {
-  /* ── Colour bridge ── */
+  /* ── 色 ── */
   --diffs-bg: var(--color-bg-primary);
   --diffs-fg: var(--color-text-primary);
 
@@ -28,14 +27,14 @@
   --diffs-bg-selection: var(--color-selected-bg);
   --diffs-selection-base: var(--color-selected-border);
 
-  /* ── Layout bridge ── */
+  /* ── 余白 ── */
   --diffs-gap-block: var(--space-1);
   --diffs-annotation-min-height: var(--interactive-min);
 }
 
-/* ── Host element styling ──
-   <diffs-container> is the custom element rendered by Pierre.
-   These rules style the outer (light-DOM) side of the host. */
+/* ── <diffs-container> 自体のスタイル ──
+   Pierre が描く独自の要素。
+   Shadow DOM の外側(ふつうの DOM の側)の見た目を決める。 */
 diffs-container {
   display: block;
   width: 100%;
