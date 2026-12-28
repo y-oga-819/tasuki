@@ -91,6 +91,30 @@ test.describe("UX2: Line Comment", () => {
     await expect(form(page)).toHaveValue(draft);
   });
 
+  test("折りたたみや表示の切り替えから戻っても、書きかけのコメントが残る", async ({ page }) => {
+    const draft = "この分岐は要らないかも";
+    await openCommentForm(page, "src/components/DiffViewer.tsx", 14);
+    await form(page).fill(draft);
+
+    const header = file(page).getByText("src/components/DiffViewer.tsx").first();
+    await header.click();
+    await expect(form(page)).toBeHidden();
+    await header.click();
+    await expect(form(page)).toHaveValue(draft);
+
+    await page.getByRole("tab", { name: "Viewer" }).click();
+    await expect(form(page)).toBeHidden();
+    await page.getByRole("tab", { name: "Split" }).click();
+    await expect(form(page)).toHaveValue(draft);
+
+    // 別の差分では行番号の指す行が違うので、入力欄は元の差分に戻ったときだけ出す
+    await page.getByRole("button", { name: "Staged", exact: true }).click();
+    await expect(file(page).locator("[data-line]").first()).toBeVisible();
+    await expect(form(page)).toBeHidden();
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    await expect(form(page)).toHaveValue(draft);
+  });
+
   test("dragging from the + button selects multiple lines", async ({ page }) => {
     const box = await hoverUntilAddButton(page);
     const target = (await lines(page).nth(3).boundingBox())!;
