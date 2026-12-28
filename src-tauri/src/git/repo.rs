@@ -67,7 +67,7 @@ pub fn get_head_sha(repo_path: &str) -> Result<String, TasukiError> {
     Ok(commit.id().to_string())
 }
 
-/// Check whether the working tree has any changes that show up in the diff.
+/// 差分に出る変更が作業ツリーにあるかを調べる。
 pub fn has_changes(repo: &Repository) -> Result<bool, TasukiError> {
     // Claude Code が同じリポジトリで git を動かしていることがあるので、.git/index は書かない
     let mut opts = StatusOptions::new();
