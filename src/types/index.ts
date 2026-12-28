@@ -192,6 +192,8 @@ export interface DocumentSymbolInfo {
   start_character: number;
   end_line: number;
   end_character: number;
+  /** 名前の位置 (行、文字)。どちらも0始まり */
+  name_position: [number, number];
   children: DocumentSymbolInfo[];
 }
 
