@@ -155,7 +155,7 @@ const PreviewBody: React.FC<{
             onClick={() => onOpenCaller(caller)}
           >
             <span>{caller.name}()</span>
-            <span className={s.location}>
+            <span className={s.callerPath}>
               {caller.file_path}:{(caller.call_lines[0] ?? caller.line) + 1}
             </span>
           </button>
