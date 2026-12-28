@@ -1,47 +1,47 @@
 /* ============================================
-   Tasuki — Responsive Media Queries [M1]
+   Tasuki — 画面の幅に合わせたスタイル [M1]
    ============================================
-   Desktop-first breakpoints for a code review tool.
-   Tasuki is primarily a desktop app (Tauri), so these
-   handle smaller displays and large external monitors.
+   デスクトップの幅を基準にして、狭い画面と広い画面を調整する。
+   Tasuki は主にデスクトップアプリ(Tauri)なので、
+   小さい画面と大きな外部モニターに対応する。
    ============================================ */
 
-/* ── Narrow desktop / large laptop (≤ 1200px) ── */
+/* ── 狭めのデスクトップ、大きめのノート PC(≤ 1200px) ── */
 @media (max-width: 1200px) {
   :root {
     --sidebar-width: 220px;
   }
 
-  /* Reduce right pane max-width constraint on narrow screens */
+  /* 狭い画面では、右側の最大幅の制限をなくす */
   [aria-label="Side panel"] {
     max-width: none;
   }
 }
 
-/* ── Small laptop (≤ 1024px) ── */
+/* ── 小さいノート PC(≤ 1024px) ── */
 @media (max-width: 1024px) {
   :root {
     --sidebar-width: 200px;
   }
 
-  /* Compact toolbar spacing */
+  /* ツールバーの左右の余白を詰める */
   .app > header {
     padding-inline: var(--space-2);
   }
 
-  /* Stack layout buttons more tightly */
+  /* 並べ方を切り替えるボタンの間を詰める */
   .layout-toggle {
     gap: 0;
   }
 }
 
-/* ── Tablet / small window (≤ 768px) ── */
+/* ── タブレット、小さいウィンドウ(≤ 768px) ── */
 @media (max-width: 768px) {
   :root {
     --sidebar-width: 180px;
   }
 
-  /* Toolbar: hide repo info labels, keep compact */
+  /* タブの間を詰める */
   .tab-group {
     gap: 0;
   }
@@ -50,18 +50,18 @@
     padding: var(--space-1) var(--space-2);
   }
 
-  /* Buttons: slightly smaller padding */
+  /* ボタンの余白を少し小さくする */
   .btn {
     padding: var(--space-1) var(--space-2);
   }
 
-  /* Skeleton loading: tighter on small screens */
+  /* 読み込み中の仮の表示の余白を詰める */
   .skeleton-container {
     padding: var(--space-2);
   }
 }
 
-/* ── Very wide monitor (≥ 2000px) ── */
+/* ── とても広いモニター(≥ 2000px) ── */
 @media (min-width: 2000px) {
   :root {
     --sidebar-width: 320px;

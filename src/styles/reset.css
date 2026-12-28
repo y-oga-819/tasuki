@@ -1,5 +1,5 @@
 /* ============================================
-   Tasuki — Reset & Base Styles
+   Tasuki — リセットと基本のスタイル
    ============================================ */
 
 *,
@@ -35,7 +35,7 @@ a:hover {
   text-decoration: underline;
 }
 
-/* Interactive element minimum size (WCAG 2.5.8) */
+/* 操作できる要素の、最小の大きさ(WCAG 2.5.8) */
 button,
 [role="button"],
 input,
@@ -45,7 +45,7 @@ textarea {
   min-width: var(--interactive-min);
 }
 
-/* Scrollbar */
+/* スクロールバー */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -64,12 +64,12 @@ textarea {
   background: var(--color-bg-overlay);
 }
 
-/* Selection */
+/* 選択した文字 */
 ::selection {
   background: rgba(88, 166, 255, 0.3);
 }
 
-/* CSS Custom Highlight API */
+/* 差分の検索で見つけた文字(CSS Custom Highlight API) */
 ::highlight(diff-search) {
   background-color: rgba(255, 200, 0, 0.35);
 }

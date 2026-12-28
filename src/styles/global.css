@@ -1,8 +1,8 @@
 /* ============================================
-   Tasuki — Global / Shared Styles
+   Tasuki — 全体で共有するスタイル
    ============================================ */
 
-/* --- App Layout --- */
+/* --- アプリ全体の配置 --- */
 .app {
   display: flex;
   flex-direction: column;
@@ -16,7 +16,7 @@
   overflow: hidden;
 }
 
-/* --- Shared tab group (Toolbar) --- */
+/* --- タブの並び(Toolbar) --- */
 .tab-group {
   display: flex;
   gap: 1px;
@@ -45,7 +45,7 @@
   background: var(--color-btn-secondary-hover);
 }
 
-/* --- Layout toggle buttons (shared: Toolbar + MarkdownViewer) --- */
+/* --- 並べ方を切り替えるボタン(Toolbar) --- */
 .layout-toggle {
   display: flex;
   gap: 1px;
@@ -72,7 +72,7 @@
   background: var(--color-btn-secondary-hover);
 }
 
-/* --- Stat colors (shared: Toolbar + FileSidebar) --- */
+/* --- 変更した行数の色(Toolbar と FileSidebar で共有) --- */
 .stat-added {
   color: var(--color-added);
 }
@@ -81,7 +81,7 @@
   color: var(--color-deleted);
 }
 
-/* --- Badge (shared: FileSidebar + ReviewPanel) --- */
+/* --- バッジ(FileSidebar と ReviewPanel で共有) --- */
 .badge {
   background: var(--color-bg-overlay);
   color: var(--color-text-secondary);
@@ -91,7 +91,7 @@
   font-weight: 500;
 }
 
-/* --- Buttons (shared across components) --- */
+/* --- ボタン(全体で共有) --- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -161,7 +161,7 @@ kbd {
   margin-left: var(--space-2);
 }
 
-/* --- Sidebar resize handle (App.tsx) --- */
+/* --- サイドバーの幅を変えるつまみ(App.tsx) --- */
 .sidebar-resize-handle {
   position: relative;
   width: var(--resize-handle-width);
@@ -182,7 +182,7 @@ kbd {
   background: var(--color-text-link);
 }
 
-/* --- Main content states (shared across layouts) --- */
+/* --- 主な領域の状態(各レイアウトで共有) --- */
 .main-content {
   flex: 1;
   overflow-y: auto;
@@ -201,7 +201,7 @@ kbd {
   font-size: var(--font-size-base);
 }
 
-/* --- Skeleton loading (shared: LayoutSwitch + SplitLayout) --- */
+/* --- 読み込み中の仮の表示(LayoutSwitch と SplitLayout で共有) --- */
 .skeleton-container {
   width: 100%;
   padding: var(--space-4);
@@ -239,7 +239,7 @@ kbd {
   50% { opacity: 0.8; }
 }
 
-/* --- Error message --- */
+/* --- エラーの表示 --- */
 .error-message {
   color: var(--color-deleted);
   text-align: center;
