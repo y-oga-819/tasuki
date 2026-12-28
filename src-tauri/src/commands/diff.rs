@@ -153,10 +153,7 @@ pub async fn check_changes(state: State<'_, AppState>) -> Result<ChangeStatus, T
     tokio::task::spawn_blocking(move || {
         let repo = git::open_repo(&repo_path)?;
         let head_sha = repo.head()?.peel_to_commit()?.id().to_string();
-        let has_changes = repo
-            .statuses(None)?
-            .iter()
-            .any(|s| !s.status().is_empty());
+        let has_changes = git::has_changes(&repo)?;
         Ok(ChangeStatus {
             head_sha,
             has_changes,

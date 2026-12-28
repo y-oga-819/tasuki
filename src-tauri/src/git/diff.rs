@@ -105,6 +105,8 @@ pub fn get_working_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     opts.include_untracked(true);
     opts.recurse_untracked_dirs(true);
     opts.show_untracked_content(true);
+    // Never write .git/index: Claude Code may be running git in the same repo.
+    opts.update_index(false);
 
     let mut diff = repo.diff_index_to_workdir(None, Some(&mut opts))?;
     parse_diff(&repo, &mut diff)
@@ -127,6 +129,8 @@ pub fn get_uncommitted_diff(repo_path: &str) -> Result<DiffResult, TasukiError> 
     opts.include_untracked(true);
     opts.recurse_untracked_dirs(true);
     opts.show_untracked_content(true);
+    // Never write .git/index: Claude Code may be running git in the same repo.
+    opts.update_index(false);
 
     // Use diff_tree_to_workdir_with_index to get HEAD vs workdir in one pass.
     // Unlike merge(staged, working), this preserves untracked entries.
@@ -440,6 +444,7 @@ fn get_file_content_at_ref(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::has_changes;
     use git2::Repository as Git2Repo;
     use std::fs;
     use tempfile::TempDir;
@@ -470,6 +475,22 @@ mod tests {
         let new_file = result.files.iter().find(|f| f.file.path == "new_file.txt");
         assert!(new_file.is_some(), "Untracked file should appear in diff");
         assert_eq!(new_file.unwrap().file.status, "added");
+    }
+
+    #[test]
+    fn test_workdir_diffs_do_not_write_index() {
+        let (dir, repo_path) = setup_repo();
+        let index_path = dir.path().join(".git/index");
+        // Same content, new mtime: the stat info in the index becomes stale.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        fs::write(dir.path().join("hello.txt"), "hello world\n").unwrap();
+        let before = fs::read(&index_path).unwrap();
+
+        get_uncommitted_diff(&repo_path).unwrap();
+        get_working_diff(&repo_path).unwrap();
+        has_changes(&open_repo(&repo_path).unwrap()).unwrap();
+
+        assert_eq!(before, fs::read(&index_path).unwrap());
     }
 
     #[test]
