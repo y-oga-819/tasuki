@@ -63,6 +63,34 @@ test.describe("UX2: Line Comment", () => {
     expect(after.y).toBeGreaterThan(before.y);
   });
 
+  test("refreshing keeps the half-written comment", async ({ page }) => {
+    const draft = "この分岐は要らないかも";
+    await openCommentForm(page, "src/components/DiffViewer.tsx", 14);
+    await form(page).fill(draft);
+
+    // Show the "files changed" banner and refresh from it
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setIsStale(true);
+    });
+    await page.getByRole("button", { name: "更新", exact: true }).click();
+    await expect(page.getByText("ファイルが変更されました")).toBeHidden();
+    await expect(form(page)).toHaveValue(draft);
+
+    // The mock backend always returns the same diff, so swap in an edited one
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const state = (window as any).__zustandStore.getState();
+      const diffResult = structuredClone(state.diffResult);
+      for (const f of diffResult.files) {
+        f.new_content = f.new_content?.replaceAll("handleLineSelect", "handleLinePick");
+      }
+      state.setDiffResult(diffResult);
+    });
+    await expect(file(page).getByText("handleLinePick").first()).toBeVisible();
+    await expect(form(page)).toHaveValue(draft);
+  });
+
   test("dragging from the + button selects multiple lines", async ({ page }) => {
     const box = await hoverUntilAddButton(page);
     const target = (await lines(page).nth(3).boundingBox())!;
