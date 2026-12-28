@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useInspectorStore } from "../store/inspectorStore";
+import { extractChangedFiles, useInspectorStore } from "../store/inspectorStore";
 import type { DiffResult, MethodInspectionResult } from "../types";
 
 function makeMockDiffResult(files: Array<{
@@ -258,5 +258,38 @@ describe("extractChangedFiles (via analyzeAll behavior)", () => {
     const s = useInspectorStore.getState();
     expect(s.analyzing).toBe(false);
     expect(s.error).toBeNull();
+  });
+});
+
+describe("extractChangedFiles", () => {
+  it("消えた行を、新しいファイルで次に来る行の番号で表す", () => {
+    const diffResult = makeMockDiffResult([
+      {
+        path: "src/app.ts",
+        lines: [
+          { origin: " ", old_lineno: 40, new_lineno: 10 },
+          { origin: "-", old_lineno: 41, new_lineno: null },
+          { origin: "-", old_lineno: 42, new_lineno: null },
+          { origin: "+", old_lineno: null, new_lineno: 11 },
+          { origin: " ", old_lineno: 43, new_lineno: 12 },
+          { origin: "-", old_lineno: 44, new_lineno: null },
+        ],
+      },
+    ]);
+
+    // 0始まりなので、新しい11行目は10
+    expect(extractChangedFiles(diffResult)).toEqual([
+      { file_path: "src/app.ts", added_lines: [10], deleted_lines: [10, 12] },
+    ]);
+  });
+
+  it("消えたファイルは、もう読めないので渡さない", () => {
+    const diffResult = makeMockDiffResult([
+      { path: "src/old.ts", lines: [{ origin: "-", old_lineno: 1, new_lineno: null }] },
+      { path: "src/app.ts", lines: [{ origin: "+", old_lineno: null, new_lineno: 1 }] },
+    ]);
+    diffResult.files[0].file.status = "deleted";
+
+    expect(extractChangedFiles(diffResult).map((f) => f.file_path)).toEqual(["src/app.ts"]);
   });
 });
