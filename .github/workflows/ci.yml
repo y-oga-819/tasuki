@@ -12,17 +12,13 @@ concurrency:
 
 jobs:
   e2e:
-    name: E2E ${{ matrix.pierre }} ${{ matrix.mode }} ${{ matrix.run }}
+    name: E2E fix=${{ matrix.fix }} ${{ matrix.browser }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        pierre: ["1.1.3", "1.7.3"]
-        mode: [dev]
-        run: [1, 2, 3, 4]
-        include:
-          - { pierre: "1.1.3", mode: build, run: 1 }
-          - { pierre: "1.7.3", mode: build, run: 1 }
+        fix: ["none", "themes", "themes+z"]
+        browser: [chromium, webkit]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -30,10 +26,12 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npm install --no-save --no-audit --no-fund @pierre/diffs@${{ matrix.pierre }}
-      - run: npx playwright install --with-deps chromium
-      - run: npx vite build --mode development
-        if: matrix.mode == 'build'
-      - run: npm run test:e2e
+      - run: npm install --no-audit --no-fund @shikijs/themes@4.8.2
+        if: startsWith(matrix.fix, 'themes')
+      - run: sed -i 's/^\.hoverBtn {$/.hoverBtn {\n  position:relative;\n  z-index:4;/' src/components/DiffViewer.module.css && git diff --stat && grep -A4 '^.hoverBtn {' src/components/DiffViewer.module.css
+        if: matrix.fix == 'themes+z'
+      - run: ls -d node_modules/@shikijs/themes node_modules/shiki/node_modules/@shikijs/themes || true
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --config e2e/playwright.config.ts zz-research
         env:
-          E2E_MODE: ${{ matrix.mode }}
+          E2E_BROWSER: ${{ matrix.browser }}
