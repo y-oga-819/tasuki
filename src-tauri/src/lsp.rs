@@ -30,6 +30,8 @@ pub struct DocumentSymbol {
     pub start_character: u32,
     pub end_line: u32,
     pub end_character: u32,
+    /// 名前の位置 (行、文字)。呼び出し元を聞くときは、この位置を渡す
+    pub name_position: (u32, u32),
     pub children: Vec<DocumentSymbol>,
 }
 
@@ -38,9 +40,12 @@ pub struct CallHierarchyCall {
     pub name: String,
     pub kind: String,
     pub file_path: String,
+    /// 関数の名前がある位置。この位置を渡すと、さらに上の呼び出し元を調べられる
     pub line: u32,
     pub character: u32,
     pub code_snippet: String,
+    /// 呼び出し元の中で、実際に呼んでいる行 (0始まり)。呼び出し先では空
+    pub call_lines: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -77,6 +82,7 @@ pub(crate) struct ChangedMethod {
     file_path: String,
     start_line: u32,
     end_line: u32,
+    name_position: (u32, u32),
     changed_lines: Vec<u32>,
     change_type: String,
 }
@@ -364,6 +370,7 @@ impl LspState {
                         file_path: file_path.to_string(),
                         start_line: sym.start_line,
                         end_line: sym.end_line,
+                        name_position: sym.name_position,
                         changed_lines: vec![],
                         change_type: change_type.to_string(),
                     });
@@ -421,19 +428,20 @@ impl LspState {
             // Read definition code from file
             let definition_code = read_method_code(root_path, &method.file_path, method.start_line, method.end_line);
 
-            // Get callers and callees (use the method's start position)
+            // 行の先頭 (export など) を渡すと、TypeScript では何も返ってこないので、名前の位置を渡す
+            let (name_line, name_character) = method.name_position;
             let callers = self
-                .incoming_calls(&method.file_path, method.start_line, 0)
+                .incoming_calls(&method.file_path, name_line, name_character)
                 .await
                 .unwrap_or_default();
 
             let callees = self
-                .outgoing_calls(&method.file_path, method.start_line, 0)
+                .outgoing_calls(&method.file_path, name_line, name_character)
                 .await
                 .unwrap_or_default();
 
             let hover_info = self
-                .hover(&method.file_path, method.start_line, 0)
+                .hover(&method.file_path, name_line, name_character)
                 .await
                 .unwrap_or(None);
 
@@ -716,6 +724,7 @@ fn parse_one_symbol(value: &Value, file_path: &str) -> Option<DocumentSymbol> {
     let range = value.get("range")?;
     let start = range.get("start")?;
     let end = range.get("end")?;
+    let name_start = value.get("selectionRange").unwrap_or(range).get("start")?;
 
     let children_val = value.get("children").cloned().unwrap_or(Value::Null);
     let children = parse_document_symbols(&children_val, file_path);
@@ -728,6 +737,10 @@ fn parse_one_symbol(value: &Value, file_path: &str) -> Option<DocumentSymbol> {
         start_character: start.get("character")?.as_u64()? as u32,
         end_line: end.get("line")?.as_u64()? as u32,
         end_character: end.get("character")?.as_u64()? as u32,
+        name_position: (
+            name_start.get("line")?.as_u64()? as u32,
+            name_start.get("character")?.as_u64()? as u32,
+        ),
         children,
     })
 }
@@ -771,8 +784,9 @@ fn parse_incoming_calls(value: &Value) -> Vec<CallHierarchyCall> {
         Value::Array(arr) => arr
             .iter()
             .filter_map(|v| {
-                let from = v.get("from")?;
-                parse_call_hierarchy_item(from)
+                let mut call = parse_call_hierarchy_item(v.get("from")?)?;
+                call.call_lines = parse_call_lines(v.get("fromRanges"));
+                Some(call)
             })
             .collect(),
         _ => vec![],
@@ -793,6 +807,19 @@ fn parse_outgoing_calls(value: &Value) -> Vec<CallHierarchyCall> {
     }
 }
 
+/// fromRanges から、呼んでいる行を小さい順に重複なしで取り出す。
+fn parse_call_lines(from_ranges: Option<&Value>) -> Vec<u32> {
+    let ranges = from_ranges.and_then(Value::as_array);
+    let mut lines: Vec<u32> = ranges
+        .into_iter()
+        .flatten()
+        .filter_map(|range| Some(range.get("start")?.get("line")?.as_u64()? as u32))
+        .collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+}
+
 fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     let name = item.get("name")?.as_str()?.to_string();
     let kind_num = item.get("kind")?.as_u64()?;
@@ -801,7 +828,8 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     let uri = item.get("uri")?.as_str()?;
     let file_path = uri_to_path(uri);
 
-    let range = item.get("range")?;
+    // range は手前のコメントや export から始まることがあるので、名前の位置を使う
+    let range = item.get("selectionRange").or_else(|| item.get("range"))?;
     let start = range.get("start")?;
 
     Some(CallHierarchyCall {
@@ -811,6 +839,7 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
         line: start.get("line")?.as_u64()? as u32,
         character: start.get("character")?.as_u64()? as u32,
         code_snippet: String::new(), // Will be filled by caller if needed
+        call_lines: Vec::new(),
     })
 }
 
@@ -873,6 +902,7 @@ mod tests {
                 start_character: 0,
                 end_line: 20,
                 end_character: 1,
+                name_position: (0, 0),
                 children: vec![],
             },
             DocumentSymbol {
@@ -883,6 +913,7 @@ mod tests {
                 start_character: 0,
                 end_line: 35,
                 end_character: 1,
+                name_position: (0, 0),
                 children: vec![],
             },
         ];
@@ -910,6 +941,7 @@ mod tests {
             start_character: 0,
             end_line: 10,
             end_character: 1,
+            name_position: (0, 0),
             children: vec![],
         }];
 
@@ -922,6 +954,42 @@ mod tests {
         assert_eq!(methods.len(), 1);
         assert_eq!(methods[0].change_type, "modified");
         assert_eq!(methods[0].changed_lines.len(), 4);
+    }
+
+    #[test]
+    fn 関数の名前の位置を取り出す() {
+        // 1行目がコメントで、2行目が「export function save() {」
+        let response = json!([{
+            "name": "save",
+            "kind": 12,
+            "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 9, "character": 1 } },
+            "selectionRange": { "start": { "line": 1, "character": 16 }, "end": { "line": 1, "character": 20 } }
+        }]);
+        let symbols = parse_document_symbols(&response, "src/save.ts");
+        assert_eq!(symbols[0].name_position, (1, 16));
+    }
+
+    #[test]
+    fn 呼び出し元の_名前の位置と_呼んでいる行を取り出す() {
+        let response = json!([{
+            "from": {
+                "name": "save",
+                "kind": 12,
+                "uri": "file:///repo/src/save.ts",
+                "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 20, "character": 1 } },
+                "selectionRange": { "start": { "line": 5, "character": 16 }, "end": { "line": 5, "character": 20 } }
+            },
+            "fromRanges": [
+                { "start": { "line": 12, "character": 4 }, "end": { "line": 12, "character": 9 } },
+                { "start": { "line": 8, "character": 4 }, "end": { "line": 8, "character": 9 } },
+                { "start": { "line": 8, "character": 20 }, "end": { "line": 8, "character": 25 } }
+            ]
+        }]);
+
+        let calls = parse_incoming_calls(&response);
+        assert_eq!(calls.len(), 1);
+        assert_eq!((calls[0].line, calls[0].character), (5, 16));
+        assert_eq!(calls[0].call_lines, vec![8, 12]);
     }
 
     #[test]
@@ -945,6 +1013,7 @@ mod tests {
             start_character: 0,
             end_line: 50,
             end_character: 1,
+            name_position: (0, 0),
             children: vec![
                 DocumentSymbol {
                     name: "constructor".to_string(),
@@ -954,6 +1023,7 @@ mod tests {
                     start_character: 0,
                     end_line: 5,
                     end_character: 1,
+                    name_position: (0, 0),
                     children: vec![],
                 },
                 DocumentSymbol {
@@ -964,6 +1034,7 @@ mod tests {
                     start_character: 0,
                     end_line: 15,
                     end_character: 1,
+                    name_position: (0, 0),
                     children: vec![],
                 },
             ],

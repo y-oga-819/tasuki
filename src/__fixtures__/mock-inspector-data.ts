@@ -1,4 +1,4 @@
-import type { MethodInspectionResult } from "../types";
+import type { CallHierarchyCall, MethodInspectionResult } from "../types";
 
 /**
  * Mock source code for files referenced in inspector demo.
@@ -238,6 +238,32 @@ export function Sidebar() {
 }`,
 };
 
+/** 呼び出し元を1段ずつたどるための見本。formatLineRange ← DiffViewer ← App の順に進む */
+export const mockIncomingCalls: Record<string, CallHierarchyCall[]> = {
+  "src/utils/format-helpers.ts": [
+    {
+      name: "DiffViewer",
+      kind: "function",
+      file_path: "src/components/DiffViewer.tsx",
+      line: 6,
+      character: 16,
+      code_snippet: "",
+      call_lines: [19],
+    },
+  ],
+  "src/components/DiffViewer.tsx": [
+    {
+      name: "App",
+      kind: "function",
+      file_path: "src/App.tsx",
+      line: 7,
+      character: 16,
+      code_snippet: "",
+      call_lines: [21],
+    },
+  ],
+};
+
 /**
  * Mock inspector analysis results.
  * File paths match mockDiffResult files so the demo is coherent.
@@ -263,6 +289,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
         line: 6,
         character: 0,
         code_snippet: "export function DiffViewer() {",
+        call_lines: [],
       },
     ],
     callees: [],
@@ -289,6 +316,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
         line: 6,
         character: 0,
         code_snippet: "export function DiffViewer() {",
+        call_lines: [],
       },
     ],
     callees: [
@@ -296,9 +324,10 @@ export const mockInspectorResults: MethodInspectionResult[] = [
         name: "formatLineRange",
         kind: "function",
         file_path: "src/utils/format-helpers.ts",
-        line: 5,
-        character: 0,
+        line: 4,
+        character: 16,
         code_snippet: "export function formatLineRange(start: number, end: number): string {",
+        call_lines: [],
       },
     ],
     hover_info: "const handleCommentSubmit: (body: string) => void",
@@ -323,6 +352,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
         line: 6,
         character: 0,
         code_snippet: "export function DiffViewer() {",
+        call_lines: [],
       },
     ],
     callees: [
@@ -333,6 +363,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
         line: 4,
         character: 0,
         code_snippet: "export async function copyToClipboard(text: string): Promise<void> {",
+        call_lines: [],
       },
     ],
     hover_info: "const handleCopyComment: (comment: ReviewComment) => Promise<void>",
@@ -340,33 +371,16 @@ export const mockInspectorResults: MethodInspectionResult[] = [
   {
     name: "formatLineRange",
     file_path: "src/utils/format-helpers.ts",
-    start_line: 5,
-    end_line: 8,
-    changed_lines: [5, 6, 7, 8],
+    start_line: 4,
+    end_line: 7,
+    changed_lines: [4, 5, 6, 7],
     change_type: "added",
     definition_code:
 `export function formatLineRange(start: number, end: number): string {
   if (start === end) return \`L\${start}\`;
   return \`L\${start}-L\${end}\`;
 }`,
-    callers: [
-      {
-        name: "handleCommentSubmit",
-        kind: "function",
-        file_path: "src/components/DiffViewer.tsx",
-        line: 18,
-        character: 0,
-        code_snippet: "    const range = formatLineRange(selectedLine.line, selectedLine.line);",
-      },
-      {
-        name: "handleCopy",
-        kind: "function",
-        file_path: "src/components/ReviewPanel.tsx",
-        line: 12,
-        character: 0,
-        code_snippet: "    const text = formatComment(comment.file, comment.line, comment.body);",
-      },
-    ],
+    callers: mockIncomingCalls["src/utils/format-helpers.ts"],
     callees: [],
     hover_info: "function formatLineRange(start: number, end: number): string",
   },
@@ -381,16 +395,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
 `export function formatFilePath(path: string): string {
   return path.replace(/^src\\//, '');
 }`,
-    callers: [
-      {
-        name: "Sidebar",
-        kind: "function",
-        file_path: "src/components/Sidebar.tsx",
-        line: 5,
-        character: 0,
-        code_snippet: "export function Sidebar() {",
-      },
-    ],
+    callers: [],
     callees: [],
     hover_info: "function formatFilePath(path: string): string",
   },

@@ -24,7 +24,7 @@ const App: React.FC = () => {
   const { setDocFiles, setDesignDocs, setReviewDocs, setSelectedDoc } = useDocStore();
   const { refetch } = useDiff();
 
-  // Sidebar resize
+  // サイドバーの幅を変える
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const draggingRef = useRef(false);
   const rafIdRef = useRef(0);
@@ -54,7 +54,7 @@ const App: React.FC = () => {
   }, []);
 
   const handleSidebarKeyDown = useCallback((e: React.KeyboardEvent) => {
-    const step = 20; // px per key press
+    const step = 20; // キーを 1 回押すごとに動かす幅(px)
     if (e.key === "ArrowLeft") {
       e.preventDefault();
       setSidebarWidth((prev) => Math.max(MIN_SIDEBAR_WIDTH, prev - step));
@@ -68,17 +68,17 @@ const App: React.FC = () => {
     return () => cancelAnimationFrame(rafIdRef.current);
   }, []);
 
-  // Persist and restore review comments
+  // レビューのコメントを保存し、起動時に復元する
   useReviewPersistence();
 
-  // Initialize: get repo path and doc files
+  // 起動時に、リポジトリのパスとドキュメントの一覧を取得する
   useEffect(() => {
     (async () => {
       try {
         const path = await api.getRepoPath();
         setRepoPath(path);
       } catch {
-        // Running outside Tauri, use placeholder
+        // Tauri の外では取得できないので、仮の値を入れる
         setRepoPath(window.location.pathname || "/");
       }
 
@@ -86,7 +86,7 @@ const App: React.FC = () => {
         const info = await api.getRepoInfo();
         setRepoInfo(info);
       } catch {
-        // May fail outside Tauri
+        // Tauri の外では失敗することがある
       }
 
       try {
@@ -96,26 +96,26 @@ const App: React.FC = () => {
           setSelectedDoc(docs[0]);
         }
       } catch {
-        // Doc listing may fail outside Tauri
+        // Tauri の外では失敗することがある
       }
 
       try {
         const designDocs = await api.listDesignDocs();
         setDesignDocs(designDocs);
       } catch {
-        // May fail outside Tauri
+        // Tauri の外では失敗することがある
       }
 
       try {
         const reviewDocs = await api.listReviewDocs();
         setReviewDocs(reviewDocs);
       } catch {
-        // May fail outside Tauri
+        // Tauri の外では失敗することがある
       }
     })();
   }, [setRepoPath, setRepoInfo, setDocFiles, setDesignDocs, setReviewDocs, setSelectedDoc]);
 
-  // Warn before closing if a terminal session is running
+  // ターミナルが動いているときは、閉じる前に確認する
   useEffect(() => {
     if (!isTauri) return;
 
@@ -139,7 +139,7 @@ const App: React.FC = () => {
             await api.killTerminal();
           }
         } catch {
-          // If the check fails, allow closing
+          // 調べられなかったときは、そのまま閉じる
         }
       });
     })();
@@ -147,7 +147,7 @@ const App: React.FC = () => {
     return () => unlisten?.();
   }, []);
 
-  // Watch for file changes (HEAD SHA detection + stale banner + focus auto-refresh)
+  // ファイルの変更を監視する(HEAD の変化、更新を促すバナー、ウィンドウに戻ったときの自動更新)
   useFileWatcher(refetch);
 
   return (
