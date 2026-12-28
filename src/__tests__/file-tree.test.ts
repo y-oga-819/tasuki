@@ -9,9 +9,9 @@ import {
 } from "../utils/file-tree";
 import type { FileDiff } from "../types";
 
-/* ── helpers ── */
+/* ── 補助関数 ── */
 
-/** Minimal FileDiff factory for testing */
+/** テスト用の、最小限の FileDiff を作る */
 function fd(path: string): FileDiff {
   return {
     file: {
@@ -44,7 +44,7 @@ function dir(
 /* ── collapseNode ── */
 
 describe("collapseNode", () => {
-  it("collapses single-child directory chain", () => {
+  it("子が1つだけのフォルダの連なりを、1つにまとめる", () => {
     // src -> components -> Button.tsx
     const node = dir("src", "src", [
       dir("components", "src/components", [leaf("Button.tsx", "src/components/Button.tsx")]),
@@ -57,7 +57,7 @@ describe("collapseNode", () => {
     expect(result.children[0].name).toBe("Button.tsx");
   });
 
-  it("does not collapse directory with multiple children", () => {
+  it("子が複数あるフォルダは、まとめない", () => {
     const node = dir("src", "src", [
       leaf("a.ts", "src/a.ts"),
       leaf("b.ts", "src/b.ts"),
@@ -67,14 +67,14 @@ describe("collapseNode", () => {
     expect(result.children).toHaveLength(2);
   });
 
-  it("does not collapse when single child is a file", () => {
+  it("たった1つの子がファイルなら、まとめない", () => {
     const node = dir("src", "src", [leaf("index.ts", "src/index.ts")]);
     const result = collapseNode(node);
     expect(result.name).toBe("src");
     expect(result.children).toHaveLength(1);
   });
 
-  it("collapses deeply nested single-child chain", () => {
+  it("何段も続く、子が1つだけの連なりをまとめる", () => {
     // a -> b -> c -> file.ts
     const node = dir("a", "a", [
       dir("b", "a/b", [
@@ -86,7 +86,7 @@ describe("collapseNode", () => {
     expect(result.path).toBe("a/b/c");
   });
 
-  it("returns leaf as-is", () => {
+  it("ファイルは、そのまま返す", () => {
     const node = leaf("file.ts", "file.ts");
     const result = collapseNode(node);
     expect(result).toEqual(node);
@@ -96,7 +96,7 @@ describe("collapseNode", () => {
 /* ── sortTreeNodes ── */
 
 describe("sortTreeNodes", () => {
-  it("places directories before files", () => {
+  it("フォルダをファイルより前に並べる", () => {
     const nodes: FileTreeNode[] = [
       leaf("z.ts", "z.ts"),
       dir("a", "a", []),
@@ -106,7 +106,7 @@ describe("sortTreeNodes", () => {
     expect(result[1].name).toBe("z.ts");
   });
 
-  it("sorts alphabetically within same type", () => {
+  it("同じ種類の中では、アルファベット順に並べる", () => {
     const nodes: FileTreeNode[] = [
       leaf("c.ts", "c.ts"),
       leaf("a.ts", "a.ts"),
@@ -116,7 +116,7 @@ describe("sortTreeNodes", () => {
     expect(result.map((n) => n.name)).toEqual(["a.ts", "b.ts", "c.ts"]);
   });
 
-  it("sorts nested children recursively", () => {
+  it("下の階層も並べ替える", () => {
     const nodes: FileTreeNode[] = [
       dir("src", "src", [
         leaf("z.ts", "src/z.ts"),
@@ -131,11 +131,11 @@ describe("sortTreeNodes", () => {
 /* ── buildFileTree ── */
 
 describe("buildFileTree", () => {
-  it("returns empty array for no files", () => {
+  it("ファイルがなければ、空の配列を返す", () => {
     expect(buildFileTree([])).toEqual([]);
   });
 
-  it("builds flat list for root-level files", () => {
+  it("ルートにあるファイルは、階層を作らずに並べる", () => {
     const tree = buildFileTree([fd("a.ts"), fd("b.ts")]);
     expect(tree).toHaveLength(2);
     expect(tree[0].name).toBe("a.ts");
@@ -143,27 +143,27 @@ describe("buildFileTree", () => {
     expect(tree[1].name).toBe("b.ts");
   });
 
-  it("builds nested directory structure", () => {
+  it("フォルダの階層を作る", () => {
     const tree = buildFileTree([
       fd("src/components/Button.tsx"),
       fd("src/components/Input.tsx"),
       fd("src/index.ts"),
     ]);
-    // src is root dir
+    // src がルートのフォルダになる
     expect(tree).toHaveLength(1);
     expect(tree[0].isDir).toBe(true);
     expect(tree[0].name).toBe("src");
-    // src has two children: components dir + index.ts file
+    // src の子は、components フォルダと index.ts の2つ
     expect(tree[0].children).toHaveLength(2);
-    // dir first, then file
+    // フォルダが先、ファイルがあと
     expect(tree[0].children[0].name).toBe("components");
     expect(tree[0].children[0].isDir).toBe(true);
     expect(tree[0].children[1].name).toBe("index.ts");
   });
 
-  it("collapses single-child directories", () => {
+  it("子が1つだけのフォルダをまとめる", () => {
     const tree = buildFileTree([fd("src/utils/helpers/format.ts")]);
-    // src/utils/helpers should be collapsed into one node
+    // src/utils/helpers が1つにまとまる
     expect(tree).toHaveLength(1);
     expect(tree[0].isDir).toBe(true);
     expect(tree[0].name).toBe("src/utils/helpers");
@@ -171,13 +171,13 @@ describe("buildFileTree", () => {
     expect(tree[0].children[0].name).toBe("format.ts");
   });
 
-  it("preserves fileDiff references", () => {
+  it("fileDiff は、元のオブジェクトをそのまま持つ", () => {
     const file = fd("README.md");
     const tree = buildFileTree([file]);
     expect(tree[0].fileDiff).toBe(file);
   });
 
-  it("handles shared directory prefixes", () => {
+  it("ルートのフォルダが複数あっても、それぞれ分ける", () => {
     const tree = buildFileTree([
       fd("src/a.ts"),
       fd("src/b.ts"),
@@ -191,23 +191,23 @@ describe("buildFileTree", () => {
 /* ── buildPathTree ── */
 
 describe("buildPathTree", () => {
-  it("returns empty array for no paths", () => {
+  it("パスがなければ、空の配列を返す", () => {
     expect(buildPathTree([])).toEqual([]);
   });
 
-  it("builds tree from paths", () => {
+  it("パスから階層を作る", () => {
     const tree = buildPathTree(["docs/guide.md", "docs/api.md"]);
     expect(tree).toHaveLength(1);
     expect(tree[0].name).toBe("docs");
     expect(tree[0].children).toHaveLength(2);
   });
 
-  it("does not attach fileDiff", () => {
+  it("fileDiff は付けない", () => {
     const tree = buildPathTree(["a.md"]);
     expect(tree[0].fileDiff).toBeUndefined();
   });
 
-  it("collapses single-child dirs same as buildFileTree", () => {
+  it("buildFileTree と同じように、子が1つだけのフォルダをまとめる", () => {
     const tree = buildPathTree(["a/b/c/file.md"]);
     expect(tree[0].name).toBe("a/b/c");
   });
@@ -227,7 +227,7 @@ describe("flattenTree", () => {
     leaf("README.md", "README.md"),
   ];
 
-  it("flattens all nodes when nothing is collapsed", () => {
+  it("何も閉じていなければ、すべて並べる", () => {
     const flat = flattenTree(tree, new Set());
     expect(flat).toHaveLength(6);
     expect(flat.map((f) => f.node.name)).toEqual([
@@ -240,15 +240,15 @@ describe("flattenTree", () => {
     ]);
   });
 
-  it("assigns correct depth", () => {
+  it("階層の深さを正しく付ける", () => {
     const flat = flattenTree(tree, new Set());
     expect(flat.map((f) => f.depth)).toEqual([0, 1, 2, 2, 1, 0]);
   });
 
-  it("skips children of collapsed directories", () => {
+  it("閉じたフォルダの子は飛ばす", () => {
     const collapsed = new Set(["src/components"]);
     const flat = flattenTree(tree, collapsed);
-    // src, components (collapsed - no children), index.ts, README.md
+    // src、components(閉じているので子は出ない)、index.ts、README.md
     expect(flat).toHaveLength(4);
     expect(flat.map((f) => f.node.name)).toEqual([
       "src",
@@ -258,19 +258,19 @@ describe("flattenTree", () => {
     ]);
   });
 
-  it("collapses root directory", () => {
+  it("ルートのフォルダを閉じる", () => {
     const collapsed = new Set(["src"]);
     const flat = flattenTree(tree, collapsed);
-    // src (collapsed), README.md
+    // src(閉じている)、README.md
     expect(flat).toHaveLength(2);
     expect(flat.map((f) => f.node.name)).toEqual(["src", "README.md"]);
   });
 
-  it("returns empty array for empty tree", () => {
+  it("階層が空なら、空の配列を返す", () => {
     expect(flattenTree([], new Set())).toEqual([]);
   });
 
-  it("handles all collapsed", () => {
+  it("すべてのフォルダを閉じても動く", () => {
     const collapsed = new Set(["src", "src/components"]);
     const flat = flattenTree(tree, collapsed);
     expect(flat).toHaveLength(2);

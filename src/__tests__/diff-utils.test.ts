@@ -32,34 +32,34 @@ function makeFileDiff(overrides: Partial<FileDiff> = {}): FileDiff {
 }
 
 describe("getCodeSnippet", () => {
-  it("extracts a single line from new_content (1-indexed)", () => {
+  it("new_content から 1 行を取り出す(行番号は 1 から)", () => {
     const diff = makeFileDiff({ new_content: "line1\nline2\nline3" });
     expect(getCodeSnippet(diff, 2, 2)).toBe("line2");
   });
 
-  it("extracts a multi-line range from new_content", () => {
+  it("new_content から複数行を取り出す", () => {
     const diff = makeFileDiff({
       new_content: "a\nb\nc\nd\ne",
     });
     expect(getCodeSnippet(diff, 2, 4)).toBe("b\nc\nd");
   });
 
-  it("extracts the first line from new_content", () => {
+  it("new_content の最初の行を取り出す", () => {
     const diff = makeFileDiff({ new_content: "first\nsecond" });
     expect(getCodeSnippet(diff, 1, 1)).toBe("first");
   });
 
-  it("extracts the last line from new_content", () => {
+  it("new_content の最後の行を取り出す", () => {
     const diff = makeFileDiff({ new_content: "a\nb\nc" });
     expect(getCodeSnippet(diff, 3, 3)).toBe("c");
   });
 
-  it("returns empty string for out-of-range lines from new_content", () => {
+  it("new_content の範囲外の行では、空文字列を返す", () => {
     const diff = makeFileDiff({ new_content: "a\nb" });
     expect(getCodeSnippet(diff, 5, 5)).toBe("");
   });
 
-  it("falls back to hunk data when new_content is null", () => {
+  it("new_content が null なら、hunk から取り出す", () => {
     const diff = makeFileDiff({
       new_content: null,
       hunks: [
@@ -78,11 +78,11 @@ describe("getCodeSnippet", () => {
         },
       ],
     });
-    // Deleted lines (new_lineno=null) are skipped; only new-side lines included
+    // 消した行(new_lineno=null)は飛ばし、変更後の行だけを取り出す
     expect(getCodeSnippet(diff, 1, 3)).toBe("unchanged\nnew line\nend");
   });
 
-  it("skips deleted lines (new_lineno=null) in hunk fallback", () => {
+  it("hunk から取り出すとき、消した行(new_lineno=null)を飛ばす", () => {
     const diff = makeFileDiff({
       new_content: null,
       hunks: [
@@ -99,16 +99,16 @@ describe("getCodeSnippet", () => {
         },
       ],
     });
-    // All lines are deletions (new_lineno=null), so nothing matches
+    // すべて消した行(new_lineno=null)なので、どれも当てはまらない
     expect(getCodeSnippet(diff, 1, 2)).toBe("");
   });
 
-  it("returns empty string for empty hunks when new_content is null", () => {
+  it("new_content が null で hunk も空なら、空文字列を返す", () => {
     const diff = makeFileDiff({ new_content: null, hunks: [] });
     expect(getCodeSnippet(diff, 1, 1)).toBe("");
   });
 
-  it("extracts lines across multiple hunks", () => {
+  it("複数の hunk にまたがる行を取り出す", () => {
     const diff = makeFileDiff({
       new_content: null,
       hunks: [
@@ -139,7 +139,7 @@ describe("getCodeSnippet", () => {
     expect(getCodeSnippet(diff, 10, 11)).toBe("tenth\neleventh");
   });
 
-  it("handles content with trailing newlines via cleanLastNewline", () => {
+  it("行末の改行を cleanLastNewline で取り除く", () => {
     const diff = makeFileDiff({
       new_content: null,
       hunks: [
@@ -155,7 +155,7 @@ describe("getCodeSnippet", () => {
         },
       ],
     });
-    // cleanLastNewline removes trailing \n
+    // cleanLastNewline が末尾の \n を取り除く
     expect(getCodeSnippet(diff, 1, 1)).toBe("content with newline");
   });
 });
@@ -163,12 +163,12 @@ describe("getCodeSnippet", () => {
 // --- formatLineRef ----------------------------------------------------------
 
 describe("formatLineRef", () => {
-  it("returns Lx for equal start/end", () => {
+  it("開始行と終了行が同じなら、Lx を返す", () => {
     expect(formatLineRef(1, 1)).toBe("L1");
     expect(formatLineRef(42, 42)).toBe("L42");
   });
 
-  it("returns Lx-y for different start/end", () => {
+  it("開始行と終了行が違えば、Lx-y を返す", () => {
     expect(formatLineRef(10, 15)).toBe("L10-15");
     expect(formatLineRef(1, 100)).toBe("L1-100");
   });
@@ -177,37 +177,37 @@ describe("formatLineRef", () => {
 // --- getFileName / getFileDir -----------------------------------------------
 
 describe("getFileName", () => {
-  it("returns the last path segment", () => {
+  it("パスの最後の部分を返す", () => {
     expect(getFileName("src/components/App.tsx")).toBe("App.tsx");
   });
 
-  it("returns the name itself for a single-segment path", () => {
+  it("フォルダを含まないパスは、そのまま返す", () => {
     expect(getFileName("README.md")).toBe("README.md");
   });
 
-  it("returns empty string for trailing slash path", () => {
+  it("スラッシュで終わるパスでは、空文字列を返す", () => {
     expect(getFileName("src/components/")).toBe("");
   });
 
-  it("handles deeply nested paths", () => {
+  it("深い階層のパスでも、ファイル名を返す", () => {
     expect(getFileName("a/b/c/d/e/f.ts")).toBe("f.ts");
   });
 });
 
 describe("getFileDir", () => {
-  it("returns directory for a nested path", () => {
+  it("ファイルのあるフォルダを返す", () => {
     expect(getFileDir("src/components/App.tsx")).toBe("src/components");
   });
 
-  it("returns empty string for a single-segment path", () => {
+  it("フォルダを含まないパスでは、空文字列を返す", () => {
     expect(getFileDir("README.md")).toBe("");
   });
 
-  it("returns parent path for trailing slash", () => {
+  it("スラッシュで終わるパスでは、最後のスラッシュを除いて返す", () => {
     expect(getFileDir("src/components/")).toBe("src/components");
   });
 
-  it("handles deeply nested paths", () => {
+  it("深い階層のパスでも、フォルダを返す", () => {
     expect(getFileDir("a/b/c/d/e/f.ts")).toBe("a/b/c/d/e");
   });
 });
@@ -215,7 +215,7 @@ describe("getFileDir", () => {
 // --- getStatusColor / getStatusLabel ----------------------------------------
 
 describe("getStatusColor", () => {
-  it("returns correct color for each known status", () => {
+  it("決まった状態には、それぞれの色を返す", () => {
     expect(getStatusColor("added")).toBe("var(--color-added)");
     expect(getStatusColor("deleted")).toBe("var(--color-deleted)");
     expect(getStatusColor("modified")).toBe("var(--color-modified)");
@@ -223,14 +223,14 @@ describe("getStatusColor", () => {
     expect(getStatusColor("copied")).toBe("var(--color-text-secondary)");
   });
 
-  it("returns fallback for unknown status", () => {
+  it("知らない状態には、既定の色を返す", () => {
     expect(getStatusColor("xyz")).toBe("var(--color-text-secondary)");
     expect(getStatusColor("")).toBe("var(--color-text-secondary)");
   });
 });
 
 describe("getStatusLabel", () => {
-  it("returns correct label for each known status", () => {
+  it("決まった状態には、それぞれの記号を返す", () => {
     expect(getStatusLabel("added")).toBe("A");
     expect(getStatusLabel("deleted")).toBe("D");
     expect(getStatusLabel("modified")).toBe("M");
@@ -238,7 +238,7 @@ describe("getStatusLabel", () => {
     expect(getStatusLabel("copied")).toBe("C");
   });
 
-  it("returns ? for unknown status", () => {
+  it("知らない状態には、?を返す", () => {
     expect(getStatusLabel("xyz")).toBe("?");
     expect(getStatusLabel("")).toBe("?");
   });
@@ -247,7 +247,7 @@ describe("getStatusLabel", () => {
 // --- generateGitPatch -------------------------------------------------------
 
 describe("generateGitPatch", () => {
-  it("generates patch for a modified file", () => {
+  it("変更したファイルの patch を作る", () => {
     const diff = makeFileDiff({
       hunks: [
         {
@@ -278,7 +278,7 @@ describe("generateGitPatch", () => {
     expect(patch).toContain(" end");
   });
 
-  it("generates patch for an added file", () => {
+  it("追加したファイルの patch を作る", () => {
     const diff = makeFileDiff({
       file: {
         path: "src/new-file.ts",
@@ -312,7 +312,7 @@ describe("generateGitPatch", () => {
     expect(patch).toContain("+line2");
   });
 
-  it("generates patch for a deleted file", () => {
+  it("消したファイルの patch を作る", () => {
     const diff = makeFileDiff({
       file: {
         path: "src/old.ts",
@@ -348,7 +348,7 @@ describe("generateGitPatch", () => {
     expect(patch).toContain("-c");
   });
 
-  it("generates patch for a renamed file", () => {
+  it("名前を変えたファイルの patch を作る", () => {
     const diff = makeFileDiff({
       file: {
         path: "src/clipboard.ts",
@@ -381,7 +381,7 @@ describe("generateGitPatch", () => {
     expect(patch).toContain("+++ b/src/clipboard.ts");
   });
 
-  it("uses path as old_path fallback when old_path is null", () => {
+  it("old_path が null なら、path を変更前のパスとして使う", () => {
     const diff = makeFileDiff({
       file: {
         path: "src/foo.ts",
@@ -399,7 +399,7 @@ describe("generateGitPatch", () => {
     expect(patch).toContain("--- a/src/foo.ts");
   });
 
-  it("generates patch with multiple hunks", () => {
+  it("複数の hunk を含む patch を作る", () => {
     const diff = makeFileDiff({
       hunks: [
         {
@@ -435,10 +435,10 @@ describe("generateGitPatch", () => {
     expect(patch).toContain("+new10");
   });
 
-  it("handles empty hunks", () => {
+  it("hunk が空でも、ヘッダーは作る", () => {
     const diff = makeFileDiff({ hunks: [] });
     const patch = generateGitPatch(diff);
-    // Should have header lines but no hunk content
+    // ヘッダーだけがあり、hunk の中身はない
     expect(patch).toContain("diff --git");
     expect(patch).toContain("---");
     expect(patch).toContain("+++");
