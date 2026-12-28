@@ -35,11 +35,13 @@ export function useAsyncAction<T>(
   const [isLoading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const timeout = options?.timeout ?? 10_000;
+
   const execute = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const result = await withTimeout(action(), options?.timeout ?? 10_000);
+      const result = await withTimeout(action(), timeout);
       return result;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -47,7 +49,7 @@ export function useAsyncAction<T>(
     } finally {
       setLoading(false);
     }
-  }, [action, options?.timeout]);
+  }, [action, timeout]);
 
   return { execute, isLoading, error, reset: () => setError(null) };
 }
