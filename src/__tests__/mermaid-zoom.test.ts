@@ -7,37 +7,37 @@ import {
 } from "../utils/zoom";
 
 describe("clampScale", () => {
-  it("clamps to MIN_SCALE when scale is too small", () => {
+  it("倍率が小さすぎると、MIN_SCALE にそろえる", () => {
     expect(clampScale(-1)).toBe(MIN_SCALE);
     expect(clampScale(0)).toBe(MIN_SCALE);
     expect(clampScale(0.1)).toBe(MIN_SCALE);
   });
 
-  it("clamps to MAX_SCALE when scale is too large", () => {
+  it("倍率が大きすぎると、MAX_SCALE にそろえる", () => {
     expect(clampScale(10)).toBe(MAX_SCALE);
     expect(clampScale(5.5)).toBe(MAX_SCALE);
   });
 
-  it("passes through scale within bounds", () => {
+  it("範囲の中の倍率は、そのまま返す", () => {
     expect(clampScale(1)).toBe(1);
     expect(clampScale(2.5)).toBe(2.5);
     expect(clampScale(MIN_SCALE)).toBe(MIN_SCALE);
     expect(clampScale(MAX_SCALE)).toBe(MAX_SCALE);
   });
 
-  it("zoom in from 1x stays within bounds", () => {
+  it("1 倍から拡大しても、範囲に収まる", () => {
     const zoomed = clampScale(1 + ZOOM_STEP * 2);
     expect(zoomed).toBeGreaterThan(1);
     expect(zoomed).toBeLessThanOrEqual(MAX_SCALE);
   });
 
-  it("zoom out from 1x stays within bounds", () => {
+  it("1 倍から縮小しても、範囲に収まる", () => {
     const zoomed = clampScale(1 - ZOOM_STEP * 2);
     expect(zoomed).toBeLessThan(1);
     expect(zoomed).toBeGreaterThanOrEqual(MIN_SCALE);
   });
 
-  it("repeated zoom in saturates at MAX_SCALE", () => {
+  it("拡大をくり返すと、MAX_SCALE で止まる", () => {
     let scale = 1;
     for (let i = 0; i < 100; i++) {
       scale = clampScale(scale + ZOOM_STEP);
@@ -45,7 +45,7 @@ describe("clampScale", () => {
     expect(scale).toBe(MAX_SCALE);
   });
 
-  it("repeated zoom out saturates at MIN_SCALE", () => {
+  it("縮小をくり返すと、MIN_SCALE で止まる", () => {
     let scale = 1;
     for (let i = 0; i < 100; i++) {
       scale = clampScale(scale - ZOOM_STEP);

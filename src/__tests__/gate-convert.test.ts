@@ -3,7 +3,7 @@ import { gateToThreads, threadsToGate, gateDocToDocComments, docCommentsToGateDo
 import type { GateThread, GateDocThread } from "../types";
 import type { ReviewThread, DocComment } from "../types";
 
-// --- Helpers ---
+// --- 補助関数 ---
 
 function makeGateThread(overrides: Partial<GateThread> = {}): GateThread {
   return {
@@ -50,7 +50,7 @@ function makeGateDocThread(overrides: Partial<GateDocThread> = {}): GateDocThrea
 // --- gateToThreads ---
 
 describe("gateToThreads", () => {
-  it("converts a single gate thread to ReviewThread map", () => {
+  it("gate のスレッド1つを、ReviewThread に変換する", () => {
     const result = gateToThreads([makeGateThread()]);
     expect(result).toHaveLength(1);
 
@@ -69,7 +69,7 @@ describe("gateToThreads", () => {
     expect(thread.resolved_at).toBeNull();
   });
 
-  it("converts gate thread with replies", () => {
+  it("返信のあるスレッドを変換する", () => {
     const gate = makeGateThread({
       comments: [
         { id: "c1", body: "Fix this.", author: "human", type: "comment", created_at: 1700000000 },
@@ -86,14 +86,14 @@ describe("gateToThreads", () => {
     expect(result[0].replies[1].body).toBe("Thanks!");
   });
 
-  it("converts resolved gate thread", () => {
+  it("解決済みのスレッドを変換する", () => {
     const gate = makeGateThread({ resolved: true, resolved_at: 1700099000 });
     const result = gateToThreads([gate]);
     expect(result[0].resolved).toBe(true);
     expect(result[0].resolved_at).toBe(1700099000);
   });
 
-  it("converts multiple gate threads", () => {
+  it("複数のスレッドを変換する", () => {
     const gates = [
       makeGateThread({ id: "t1", file: "src/App.tsx" }),
       makeGateThread({
@@ -109,7 +109,7 @@ describe("gateToThreads", () => {
     expect(result[1].root.file_path).toBe("src/utils.ts");
   });
 
-  it("returns empty array for empty input", () => {
+  it("空の配列には、空の配列を返す", () => {
     expect(gateToThreads([])).toHaveLength(0);
   });
 });
@@ -117,7 +117,7 @@ describe("gateToThreads", () => {
 // --- threadsToGate ---
 
 describe("threadsToGate", () => {
-  it("converts a single ReviewThread to GateThread", () => {
+  it("ReviewThread1つを、GateThread に変換する", () => {
     const thread: ReviewThread = {
       root: {
         id: "c1",
@@ -144,7 +144,7 @@ describe("threadsToGate", () => {
     expect(result[0].comments[0].body).toBe("Fix this.");
   });
 
-  it("converts thread with replies to gate comments array", () => {
+  it("返信のあるスレッドを、gate のコメントの配列に変換する", () => {
     const thread: ReviewThread = {
       root: {
         id: "c1", file_path: "src/App.tsx", line_start: 10, line_end: 10,
@@ -167,7 +167,7 @@ describe("threadsToGate", () => {
     expect(result[0].resolved_at).toBe(1700002000);
   });
 
-  it("returns empty array for empty input", () => {
+  it("空の配列には、空の配列を返す", () => {
     expect(threadsToGate([])).toHaveLength(0);
   });
 });
@@ -175,7 +175,7 @@ describe("threadsToGate", () => {
 // --- gateDocToDocComments ---
 
 describe("gateDocToDocComments", () => {
-  it("converts a gate doc thread to DocComment (first comment becomes the doc comment)", () => {
+  it("gate のドキュメントのスレッドを、DocComment に変換する(最初のコメントを使う)", () => {
     const result = gateDocToDocComments([makeGateDocThread()]);
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("dc1");
@@ -186,14 +186,14 @@ describe("gateDocToDocComments", () => {
     expect(result[0].resolved_at).toBeNull();
   });
 
-  it("converts resolved gate doc thread", () => {
+  it("解決済みのドキュメントのスレッドを変換する", () => {
     const gate = makeGateDocThread({ resolved: true, resolved_at: 1700099000 });
     const result = gateDocToDocComments([gate]);
     expect(result[0].resolved).toBe(true);
     expect(result[0].resolved_at).toBe(1700099000);
   });
 
-  it("returns empty array for empty input", () => {
+  it("空の配列には、空の配列を返す", () => {
     expect(gateDocToDocComments([])).toHaveLength(0);
   });
 });
@@ -201,7 +201,7 @@ describe("gateDocToDocComments", () => {
 // --- docCommentsToGateDoc ---
 
 describe("docCommentsToGateDoc", () => {
-  it("converts a DocComment to GateDocThread", () => {
+  it("DocComment を、GateDocThread に変換する", () => {
     const doc: DocComment = {
       id: "dc1",
       file_path: "docs/architecture.md",
@@ -223,16 +223,16 @@ describe("docCommentsToGateDoc", () => {
     expect(result[0].resolved).toBe(false);
   });
 
-  it("returns empty array for empty input", () => {
+  it("空の配列には、空の配列を返す", () => {
     expect(docCommentsToGateDoc([])).toHaveLength(0);
   });
 });
 
-// --- Round-trip ---
+// --- 往復の変換 ---
 
-describe("round-trip conversion", () => {
-  it("gate → threads → gate preserves data", () => {
-    // Note: gate thread id = root comment id (threadsToGate uses root.id as thread id)
+describe("往復の変換", () => {
+  it("gate → threads → gate で、中身が変わらない", () => {
+    // gate のスレッドの id は、最初のコメントの id と同じにする(threadsToGate が root.id を使うため)
     const original: GateThread[] = [
       makeGateThread({
         id: "c1",
@@ -249,7 +249,7 @@ describe("round-trip conversion", () => {
     expect(back).toEqual(original);
   });
 
-  it("docComments → gateDoc → docComments preserves data", () => {
+  it("docComments → gateDoc → docComments で、中身が変わらない", () => {
     const original: DocComment[] = [
       {
         id: "dc1", file_path: "docs/arch.md", section: "Intro",

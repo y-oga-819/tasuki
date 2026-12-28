@@ -44,55 +44,55 @@ function makeDocComment(overrides: Partial<DocComment> = {}): DocComment {
 }
 
 describe("formatLineRef", () => {
-  it("returns single line ref for same start/end", () => {
+  it("開始行と終了行が同じなら、1 行の表記を返す", () => {
     expect(formatLineRef(10, 10)).toBe("L10");
   });
 
-  it("returns range ref for different start/end", () => {
+  it("開始行と終了行が違えば、範囲の表記を返す", () => {
     expect(formatLineRef(10, 15)).toBe("L10-15");
   });
 
-  it("returns L1 for line 1", () => {
+  it("1 行目は L1 になる", () => {
     expect(formatLineRef(1, 1)).toBe("L1");
   });
 });
 
-describe("getStatusColor and getStatusLabel", () => {
-  it("maps all known statuses consistently", () => {
-    // Ensure color and label exist for same statuses
+describe("getStatusColor と getStatusLabel", () => {
+  it("決まった状態には、色と記号の両方がある", () => {
+    // 同じ状態に、色と記号の両方があることを確かめる
     for (const status of ["added", "deleted", "modified", "renamed"]) {
       expect(getStatusColor(status)).toMatch(/^var\(--color-/);
       expect(getStatusLabel(status)).toMatch(/^[A-Z]$/);
     }
   });
 
-  it("returns fallback for unknown status", () => {
+  it("知らない状態には、既定の値を返す", () => {
     expect(getStatusColor("unknown")).toBe("var(--color-text-secondary)");
     expect(getStatusLabel("unknown")).toBe("?");
   });
 });
 
 describe("formatSingleComment", () => {
-  it("formats a comment with line number, snippet, and body", () => {
+  it("行番号、コード、本文を含む形にする", () => {
     const result = formatSingleComment(makeComment());
     expect(result).toBe(
       "src/App.tsx:L10\n> const x = 1;\n\nThis should be a constant.",
     );
   });
 
-  it("formats a multi-line range as L10-15", () => {
+  it("複数行の範囲は、L10-15 の形にする", () => {
     const result = formatSingleComment(makeComment({ line_start: 10, line_end: 15 }));
     expect(result).toContain("src/App.tsx:L10-15");
   });
 
-  it("omits snippet block when code_snippet is empty", () => {
+  it("code_snippet が空なら、コードの引用を省く", () => {
     const result = formatSingleComment(makeComment({ code_snippet: "" }));
     expect(result).toBe("src/App.tsx:L10\n\nThis should be a constant.");
   });
 });
 
 describe("formatReviewPrompt", () => {
-  it("formats a single thread", () => {
+  it("スレッド1つを整形する", () => {
     const result = formatReviewPrompt([makeThread()], [], null);
     expect(result).toContain("## Review Result: Comments");
     expect(result).toContain("### src/App.tsx");
@@ -101,7 +101,7 @@ describe("formatReviewPrompt", () => {
     expect(result).toContain("  This should be a constant.");
   });
 
-  it("groups multiple threads by file", () => {
+  it("複数のスレッドを、ファイルごとにまとめる", () => {
     const threads = [
       makeThread({}, { id: "c1", file_path: "src/App.tsx", body: "Comment 1" }),
       makeThread({}, { id: "c2", file_path: "src/utils.ts", body: "Comment 2" }),
@@ -118,7 +118,7 @@ describe("formatReviewPrompt", () => {
     expect(result).toContain("Comment 3");
   });
 
-  it("includes thread replies", () => {
+  it("スレッドの返信を含める", () => {
     const thread = makeThread({
       replies: [
         makeComment({ id: "r1", body: "Fixed it.", author: "claude" }),
@@ -128,34 +128,34 @@ describe("formatReviewPrompt", () => {
     expect(result).toContain("↳ Fixed it. — claude");
   });
 
-  it("marks resolved threads", () => {
+  it("解決済みのスレッドに、印を付ける", () => {
     const thread = makeThread({ resolved: true, resolved_at: 123 });
     const result = formatReviewPrompt([thread], [], null);
     expect(result).toContain("✓ Resolved");
   });
 
-  it("includes docComments", () => {
+  it("docComments を含める", () => {
     const docComment = makeDocComment();
     const result = formatReviewPrompt([], [docComment], null);
     expect(result).toContain("### docs/architecture.md");
     expect(result).toContain("Overview: This section needs more detail.");
   });
 
-  it("formats status=approved with Approve header and LGTM summary", () => {
+  it("status=approved では、見出しが Approve になり、LGTM のまとめが付く", () => {
     const result = formatReviewPrompt([makeThread()], [], "approved");
     expect(result).toContain("## Review Result: Approve");
     expect(result).toContain("### Summary");
     expect(result).toContain("LGTM");
   });
 
-  it("formats status=rejected with Request Changes header", () => {
+  it("status=rejected では、見出しが Request Changes になる", () => {
     const result = formatReviewPrompt([makeThread()], [], "rejected");
     expect(result).toContain("## Review Result: Request Changes");
     expect(result).toContain("### Summary");
     expect(result).toContain("Please address the above comments");
   });
 
-  it("formats status=null with Comments header and no summary", () => {
+  it("status=null では、見出しが Comments になり、まとめは付かない", () => {
     const result = formatReviewPrompt([makeThread()], [], null);
     expect(result).toContain("## Review Result: Comments");
     expect(result).not.toContain("### Summary");

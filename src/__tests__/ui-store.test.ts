@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 describe("useUiStore", () => {
-  it("has correct initial state", () => {
+  it("初期状態が正しい", () => {
     const s = useUiStore.getState();
     expect(s.displayMode).toBe("split");
     expect(s.rightPaneMode).toBe("review");
@@ -25,17 +25,17 @@ describe("useUiStore", () => {
     expect(s.markdownViewMode).toBe("preview");
   });
 
-  it("setDisplayMode changes display mode", () => {
+  it("setDisplayMode で、表示モードを変える", () => {
     useUiStore.getState().setDisplayMode("diff");
     expect(useUiStore.getState().displayMode).toBe("diff");
   });
 
-  it("setDisplayMode changes to viewer mode", () => {
+  it("setDisplayMode で、viewer モードに変える", () => {
     useUiStore.getState().setDisplayMode("viewer");
     expect(useUiStore.getState().displayMode).toBe("viewer");
   });
 
-  it("setRightPaneMode switches right pane content", () => {
+  it("setRightPaneMode で、右側に出すものを切り替える", () => {
     useUiStore.getState().setRightPaneMode("terminal");
     expect(useUiStore.getState().rightPaneMode).toBe("terminal");
     useUiStore.getState().setRightPaneMode("review");
@@ -44,29 +44,29 @@ describe("useUiStore", () => {
     expect(useUiStore.getState().rightPaneMode).toBe("docs");
   });
 
-  it("setDiffLayout toggles between split and unified", () => {
+  it("setDiffLayout で、split と unified を切り替える", () => {
     useUiStore.getState().setDiffLayout("unified");
     expect(useUiStore.getState().diffLayout).toBe("unified");
     useUiStore.getState().setDiffLayout("split");
     expect(useUiStore.getState().diffLayout).toBe("split");
   });
 
-  it("setDiffOverflow toggles between scroll and wrap", () => {
+  it("setDiffOverflow で、折り返し(wrap)に切り替える", () => {
     useUiStore.getState().setDiffOverflow("wrap");
     expect(useUiStore.getState().diffOverflow).toBe("wrap");
   });
 
-  it("setExpandUnchanged toggles expand state", () => {
+  it("setExpandUnchanged で、変更のない行の表示を切り替える", () => {
     useUiStore.getState().setExpandUnchanged(true);
     expect(useUiStore.getState().expandUnchanged).toBe(true);
   });
 
-  it("setTocOpen toggles table of contents", () => {
+  it("setTocOpen で、目次の表示を切り替える", () => {
     useUiStore.getState().setTocOpen(true);
     expect(useUiStore.getState().tocOpen).toBe(true);
   });
 
-  it("setMarkdownViewMode toggles between preview and raw", () => {
+  it("setMarkdownViewMode で、raw に切り替える", () => {
     useUiStore.getState().setMarkdownViewMode("raw");
     expect(useUiStore.getState().markdownViewMode).toBe("raw");
   });

@@ -41,8 +41,8 @@ beforeEach(() => {
   });
 });
 
-describe("useReviewStore - threads", () => {
-  it("addThread creates a thread for the file", () => {
+describe("useReviewStore - スレッド", () => {
+  it("addThread で、ファイルにスレッドを作る", () => {
     const root = makeComment();
     useReviewStore.getState().addThread("src/App.tsx", root);
     const threads = useReviewStore.getState().getFileThreads("src/App.tsx");
@@ -52,7 +52,7 @@ describe("useReviewStore - threads", () => {
     expect(threads[0].resolved).toBe(false);
   });
 
-  it("addThread groups threads by file path", () => {
+  it("addThread は、スレッドをファイルごとにまとめる", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().addThread("src/utils.ts", makeComment({ id: "c2", file_path: "src/utils.ts" }));
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c3" }));
@@ -61,19 +61,19 @@ describe("useReviewStore - threads", () => {
     expect(useReviewStore.getState().getFileThreads("src/utils.ts")).toHaveLength(1);
   });
 
-  it("getFileThreads returns empty array for unknown file", () => {
+  it("getFileThreads は、スレッドのないファイルに空の配列を返す", () => {
     const threads = useReviewStore.getState().getFileThreads("nonexistent.ts");
     expect(threads).toHaveLength(0);
   });
 
-  it("getAllThreads returns flat list of all threads", () => {
+  it("getAllThreads は、すべてのスレッドを1つの配列で返す", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().addThread("src/utils.ts", makeComment({ id: "c2", file_path: "src/utils.ts" }));
     const all = useReviewStore.getState().getAllThreads();
     expect(all).toHaveLength(2);
   });
 
-  it("removeThread removes a thread by root id", () => {
+  it("removeThread で、指定した id のスレッドを消す", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c2" }));
     useReviewStore.getState().removeThread("c1");
@@ -81,19 +81,19 @@ describe("useReviewStore - threads", () => {
     expect(useReviewStore.getState().getFileThreads("src/App.tsx")[0].root.id).toBe("c2");
   });
 
-  it("removeThread removes file key when last thread is removed", () => {
+  it("removeThread で最後のスレッドを消すと、ファイルの項目も消える", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().removeThread("c1");
     expect(useReviewStore.getState().threads.has("src/App.tsx")).toBe(false);
   });
 
-  it("removeThread with non-existent id is a no-op", () => {
+  it("removeThread は、存在しない id では何もしない", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().removeThread("nonexistent");
     expect(useReviewStore.getState().getFileThreads("src/App.tsx")).toHaveLength(1);
   });
 
-  it("resolveThread sets resolved=true and resolved_at", () => {
+  it("resolveThread で、resolved が true になり、resolved_at が入る", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().resolveThread("c1");
 
@@ -102,7 +102,7 @@ describe("useReviewStore - threads", () => {
     expect(thread.resolved_at).toBeTypeOf("number");
   });
 
-  it("unresolveThread resets resolved to false", () => {
+  it("unresolveThread で、resolved が false に戻る", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().resolveThread("c1");
     useReviewStore.getState().unresolveThread("c1");
@@ -112,7 +112,7 @@ describe("useReviewStore - threads", () => {
     expect(thread.resolved_at).toBeNull();
   });
 
-  it("addReply appends a reply to the thread", () => {
+  it("addReply で、スレッドに返信を足す", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().addReply("c1", "Fixed it.");
 
@@ -122,7 +122,7 @@ describe("useReviewStore - threads", () => {
     expect(thread.replies[0].author).toBe("human");
   });
 
-  it("addReply with author parameter", () => {
+  it("addReply で、書いた人を指定できる", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().addReply("c1", "Auto-fixed.", "claude");
 
@@ -130,14 +130,14 @@ describe("useReviewStore - threads", () => {
     expect(reply.author).toBe("claude");
   });
 
-  it("addReply to non-existent thread is a no-op", () => {
+  it("addReply は、存在しないスレッドでは何もしない", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
     useReviewStore.getState().addReply("nonexistent", "Hello");
     const thread = useReviewStore.getState().getFileThreads("src/App.tsx")[0];
     expect(thread.replies).toHaveLength(0);
   });
 
-  it("setThreads replaces all threads from a flat array", () => {
+  it("setThreads で、すべてのスレッドを渡した配列に入れ替える", () => {
     const threads = [
       { root: makeComment({ id: "c1" }), replies: [], resolved: false, resolved_at: null },
       { root: makeComment({ id: "c2", file_path: "src/utils.ts" }), replies: [], resolved: true, resolved_at: 123 },
@@ -150,14 +150,14 @@ describe("useReviewStore - threads", () => {
   });
 });
 
-describe("useReviewStore - docComments", () => {
-  it("addDocComment appends a doc comment", () => {
+describe("useReviewStore - ドキュメントへのコメント", () => {
+  it("addDocComment で、コメントを足す", () => {
     useReviewStore.getState().addDocComment(makeDocComment());
     expect(useReviewStore.getState().docComments).toHaveLength(1);
     expect(useReviewStore.getState().docComments[0].id).toBe("d1");
   });
 
-  it("removeDocComment removes a doc comment by id", () => {
+  it("removeDocComment で、指定した id のコメントを消す", () => {
     useReviewStore.getState().addDocComment(makeDocComment({ id: "d1" }));
     useReviewStore.getState().addDocComment(makeDocComment({ id: "d2" }));
     useReviewStore.getState().removeDocComment("d1");
@@ -165,7 +165,7 @@ describe("useReviewStore - docComments", () => {
     expect(useReviewStore.getState().docComments[0].id).toBe("d2");
   });
 
-  it("resolveDocComment sets resolved=true and resolved_at", () => {
+  it("resolveDocComment で、resolved が true になり、resolved_at が入る", () => {
     useReviewStore.getState().addDocComment(makeDocComment({ id: "d1" }));
     useReviewStore.getState().resolveDocComment("d1");
 
@@ -174,7 +174,7 @@ describe("useReviewStore - docComments", () => {
     expect(resolved.resolved_at).toBeTypeOf("number");
   });
 
-  it("unresolveDocComment resets resolved to false", () => {
+  it("unresolveDocComment で、resolved が false に戻る", () => {
     useReviewStore.getState().addDocComment(makeDocComment({ id: "d1" }));
     useReviewStore.getState().resolveDocComment("d1");
     useReviewStore.getState().unresolveDocComment("d1");
@@ -184,15 +184,15 @@ describe("useReviewStore - docComments", () => {
     expect(comment.resolved_at).toBeNull();
   });
 
-  it("setDocComments replaces the entire doc comments array", () => {
+  it("setDocComments で、コメントの配列をすべて入れ替える", () => {
     const docComments = [makeDocComment({ id: "d1" }), makeDocComment({ id: "d2" })];
     useReviewStore.getState().setDocComments(docComments);
     expect(useReviewStore.getState().docComments).toHaveLength(2);
   });
 });
 
-describe("useReviewStore - status & gate", () => {
-  it("setStatus sets the review status", () => {
+describe("useReviewStore - レビューの状態と gate", () => {
+  it("setStatus で、レビューの状態を変える", () => {
     useReviewStore.getState().setStatus("approved");
     expect(useReviewStore.getState().status).toBe("approved");
 
@@ -203,7 +203,7 @@ describe("useReviewStore - status & gate", () => {
     expect(useReviewStore.getState().status).toBeNull();
   });
 
-  it("setGateStatus changes gate status", () => {
+  it("setGateStatus で、gate の状態を変える", () => {
     useReviewStore.getState().setGateStatus("approved");
     expect(useReviewStore.getState().gateStatus).toBe("approved");
   });

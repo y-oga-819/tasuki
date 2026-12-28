@@ -2,12 +2,12 @@ import { describe, it, expect, vi } from "vitest";
 import { withTimeout } from "../hooks/useAsyncAction";
 
 describe("withTimeout", () => {
-  it("resolves when action completes before timeout", async () => {
+  it("時間内に終わると、結果を返す", async () => {
     const result = await withTimeout(Promise.resolve("ok"), 1000);
     expect(result).toBe("ok");
   });
 
-  it("rejects when action exceeds timeout", async () => {
+  it("時間を超えると、失敗する", async () => {
     vi.useFakeTimers();
 
     const slow = new Promise<string>((resolve) => {
@@ -22,7 +22,7 @@ describe("withTimeout", () => {
     vi.useRealTimers();
   });
 
-  it("rejects when action itself rejects", async () => {
+  it("処理そのものが失敗すると、そのエラーで失敗する", async () => {
     const failing = Promise.reject(new Error("boom"));
     await expect(withTimeout(failing, 1000)).rejects.toThrow("boom");
   });
