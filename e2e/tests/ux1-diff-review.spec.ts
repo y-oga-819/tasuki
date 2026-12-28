@@ -48,7 +48,7 @@ test.describe("UX1: Diff Review", () => {
     await expect(splitBtn).toHaveClass(/active/);
   });
 
-  test("refreshing after a file changed shows the new content", async ({ page }) => {
+  test("ファイルが変わったあとに更新すると、新しい中身が表示される", async ({ page }) => {
     const filePath = "src/components/DiffViewer.tsx";
     const diff = page.locator(`[data-file-path="${filePath}"]`);
 
