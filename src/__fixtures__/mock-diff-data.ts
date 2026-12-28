@@ -1,6 +1,6 @@
 import type { DiffStats, FileDiff, DiffResult } from "../types";
 
-// ─── 1. Modified: React component (multi-hunk) ─────────────────────────
+// ─── 1. 変更: React の部品(hunk が複数) ─────────────────────────
 
 const modifiedFile: FileDiff = {
   file: {
@@ -125,7 +125,7 @@ export function DiffViewer() {
 }`,
 };
 
-// ─── 2. Added: New utility file ─────────────────────────────────────────
+// ─── 2. 追加: 新しい補助関数のファイル ─────────────────────────────────────────
 
 const addedFile: FileDiff = {
   file: {
@@ -201,7 +201,7 @@ export function formatRelativeTime(timestamp: number): string {
 }`,
 };
 
-// ─── 3. Deleted: Legacy helpers ──────────────────────────────────────────
+// ─── 3. 削除: 古い補助関数 ──────────────────────────────────────────
 
 const deletedFile: FileDiff = {
   file: {
@@ -244,7 +244,7 @@ export function oldParse(input: string): number {
   new_content: null,
 };
 
-// ─── 4. Renamed: clipboard utility ──────────────────────────────────────
+// ─── 4. 名前の変更: クリップボードの補助関数 ──────────────────────────────────────
 
 const renamedFile: FileDiff = {
   file: {
@@ -297,7 +297,7 @@ export async function copyToClipboard(text: string): Promise<void> {
 }`,
 };
 
-// ─── 5. Modified: CSS design tokens ─────────────────────────────────────
+// ─── 5. 変更: CSS のデザイントークン ─────────────────────────────────────
 
 const cssTokensFile: FileDiff = {
   file: {
@@ -383,7 +383,7 @@ const cssTokensFile: FileDiff = {
 }`,
 };
 
-// ─── 6. Modified: Rust backend command ───────────────────────────────────
+// ─── 6. 変更: Rust のコマンド ───────────────────────────────────
 
 const rustCommandFile: FileDiff = {
   file: {
@@ -477,7 +477,7 @@ pub fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, AppError> {
 }`,
 };
 
-// ─── 7. Modified: package.json ───────────────────────────────────────────
+// ─── 7. 変更: package.json ───────────────────────────────────────────
 
 const packageJsonFile: FileDiff = {
   file: {
@@ -515,7 +515,7 @@ const packageJsonFile: FileDiff = {
   new_content: null,
 };
 
-// ─── 8. Modified: Hook with long lines (Scroll/Wrap demo) ───────────────
+// ─── 8. 変更: 長い行のある hook(Scroll / Wrap の確認用) ───────────────
 
 const hookFile: FileDiff = {
   file: {
@@ -581,7 +581,7 @@ const hookFile: FileDiff = {
   new_content: null,
 };
 
-// ─── 9. Modified: Markdown documentation ─────────────────────────────────
+// ─── 9. 変更: Markdown のドキュメント ─────────────────────────────────
 
 const docsFile: FileDiff = {
   file: {
@@ -631,7 +631,7 @@ const docsFile: FileDiff = {
   new_content: null,
 };
 
-// ─── 10. Generated: lockfile (auto-collapsed) ────────────────────────────
+// ─── 10. 自動生成: lockfile ────────────────────────────
 
 const lockFile: FileDiff = {
   file: {
@@ -673,7 +673,7 @@ const lockFile: FileDiff = {
   new_content: null,
 };
 
-// ─── Staged variant: DiffViewer.tsx (imports only) ──────────────────────
+// ─── ステージした分: DiffViewer.tsx(import だけ) ──────────────────────
 
 const modifiedFileStaged: FileDiff = {
   file: {
@@ -755,7 +755,7 @@ export function DiffViewer() {
 }`,
 };
 
-// ─── Unstaged variant: DiffViewer.tsx (handlers only) ───────────────────
+// ─── ステージしていない分: DiffViewer.tsx(処理だけ) ───────────────────
 
 const modifiedFileWorking: FileDiff = {
   file: {
@@ -805,7 +805,7 @@ const modifiedFileWorking: FileDiff = {
   new_content: null,
 };
 
-// ─── Staged variant: diff.rs (sort logic only) ─────────────────────────
+// ─── ステージした分: diff.rs(並べ替えだけ) ─────────────────────────
 
 const rustCommandFileStaged: FileDiff = {
   file: {
@@ -854,7 +854,7 @@ const rustCommandFileStaged: FileDiff = {
   new_content: null,
 };
 
-// ─── Unstaged variant: diff.rs (log line only) ─────────────────────────
+// ─── ステージしていない分: diff.rs(ログの行だけ) ─────────────────────────
 
 const rustCommandFileWorking: FileDiff = {
   file: {
@@ -887,7 +887,7 @@ const rustCommandFileWorking: FileDiff = {
   new_content: null,
 };
 
-// ─── Unstaged-only new file ─────────────────────────────────────────────
+// ─── ステージしていない、新しいファイル ─────────────────────────────────────────────
 
 const newUnstagedFile: FileDiff = {
   file: {
@@ -939,7 +939,7 @@ export function log(level: LogLevel, message: string): void {
 }`,
 };
 
-// ─── Assemble ────────────────────────────────────────────────────────────
+// ─── 組み立て ────────────────────────────────────────────────────────────
 
 const allFiles: FileDiff[] = [
   modifiedFile,
@@ -954,11 +954,9 @@ const allFiles: FileDiff[] = [
   lockFile,
 ];
 
-// Staged = HEAD vs index
-// - staged-only: addedFile, deletedFile, cssTokensFile
-// - both (staged part): modifiedFileStaged, rustCommandFileStaged
-// - renamed (staged): renamedFile
-// - package.json staged
+// ステージした変更(HEAD と index の差分)
+// - ステージした分だけ: addedFile、deletedFile、renamedFile、cssTokensFile、packageJsonFile
+// - 両方にあるファイルの、ステージした分: modifiedFileStaged、rustCommandFileStaged
 const stagedFiles: FileDiff[] = [
   modifiedFileStaged,
   addedFile,
@@ -969,9 +967,9 @@ const stagedFiles: FileDiff[] = [
   packageJsonFile,
 ];
 
-// Working = index vs workdir
-// - unstaged-only: hookFile, docsFile, lockFile, newUnstagedFile
-// - both (unstaged part): modifiedFileWorking, rustCommandFileWorking
+// ステージしていない変更(index と作業ツリーの差分)
+// - ステージしていない分だけ: hookFile、docsFile、lockFile、newUnstagedFile
+// - 両方にあるファイルの、ステージしていない分: modifiedFileWorking、rustCommandFileWorking
 const workingFiles: FileDiff[] = [
   modifiedFileWorking,
   rustCommandFileWorking,
