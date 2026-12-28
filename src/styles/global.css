@@ -45,7 +45,7 @@
   background: var(--color-btn-secondary-hover);
 }
 
-/* --- 並べ方を切り替えるボタン(Toolbar) --- */
+/* --- 表示を切り替えるボタン(Toolbar と MarkdownViewer で共有) --- */
 .layout-toggle {
   display: flex;
   gap: 1px;
