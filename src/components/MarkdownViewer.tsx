@@ -40,14 +40,14 @@ export const MarkdownViewer: React.FC = () => {
         } else if (docSource === "review") {
           content = await api.readReviewDoc(selectedDoc.replace("review:", ""));
         } else if (docSource === "external") {
-          // external:{folder}/{relativePath} → absolute path
+          // external:{フォルダ}/{相対パス} を絶対パスにする
           const absPath = selectedDoc.replace("external:", "");
           content = await api.readExternalFile(absPath);
         } else {
           content = await api.readFile(selectedDoc);
         }
         setDocContent(content);
-        // Extract TOC from headings (skip for HTML files)
+        // 見出しから目次を作る(HTML ファイルでは作らない)
         if (isHtmlFile(selectedDoc)) {
           setTocItems([]);
         } else {
@@ -69,7 +69,7 @@ export const MarkdownViewer: React.FC = () => {
     })();
   }, [selectedDoc, docSource, setDocContent, diffResult]);
 
-  // Close TOC on outside click
+  // 目次の外を押すと閉じる
   useEffect(() => {
     if (!tocOpen) return;
     const handleClick = (e: MouseEvent) => {
@@ -191,7 +191,7 @@ export const MarkdownViewer: React.FC = () => {
                 const match = /language-(\w+)/.exec(className || "");
                 const language = match ? match[1] : "";
 
-                // Handle Mermaid diagrams
+                // Mermaid の図
                 if (language === "mermaid") {
                   return (
                     <MermaidBlock
@@ -200,7 +200,7 @@ export const MarkdownViewer: React.FC = () => {
                   );
                 }
 
-                // Inline code
+                // 文の中のコード
                 if (!className) {
                   return (
                     <code className={s.inlineCode} {...props}>
@@ -209,7 +209,7 @@ export const MarkdownViewer: React.FC = () => {
                   );
                 }
 
-                // Code block with syntax highlighting
+                // 色付きのコードブロック
                 return (
                   <pre className={`${s.codeBlock} ${className || ""}`}>
                     <code className={className} {...props}>

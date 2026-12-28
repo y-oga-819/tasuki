@@ -21,7 +21,7 @@ const isMac =
 import type { FileDiff, ReviewThread } from "../types";
 import { generateGitPatch, getCodeSnippet, getContentCacheKey } from "../utils/diff-utils";
 
-// --- Change type icon SVGs (from @pierre/diffs sprite) ---
+// --- 変更の種類のアイコン(@pierre/diffs のもの) ---
 
 const changeTypeIcons: Record<string, React.ReactNode> = {
   modified: (
@@ -52,13 +52,13 @@ const arrowRightIcon = (
   </svg>
 );
 
-// --- Annotation metadata types ---
+// --- 差分の行に付けるデータの型 ---
 
 type AnnotationMeta =
   | { kind: "comment"; thread: ReviewThread }
   | { kind: "form"; target: CommentFormTarget };
 
-// --- Main component ---
+// --- 本体 ---
 
 interface DiffViewerProps {
   fileDiff: FileDiff;
@@ -67,7 +67,7 @@ interface DiffViewerProps {
 export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ fileDiff }) {
   const filePath = fileDiff.file.path;
 
-  // File-scoped selectors: primitives/null for non-matching files to avoid cross-file re-renders
+  // ほかのファイルの変化で描き直さないように、このファイルの分だけを購読する
   const isCollapsed = useDiffStore(
     useCallback((s) => s.collapsedFiles.has(filePath), [filePath]),
   );
@@ -86,13 +86,13 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
   );
   const addThread = useReviewStore((s) => s.addThread);
 
-  // Detect language via Pierre's built-in detection
+  // Pierre の機能で、言語を判定する
   const lang = useMemo(
     () => getFiletypeFromFileName(filePath),
     [filePath],
   );
 
-  // Build Pierre FileContents from Tasuki's old_content / new_content
+  // old_content と new_content から、Pierre に渡す FileContents を作る
   const hasFileContents = fileDiff.old_content != null || fileDiff.new_content != null;
 
   const oldFile = useMemo<FileContents | undefined>(() => {
@@ -118,19 +118,19 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     };
   }, [hasFileContents, fileDiff.new_content, fileDiff.file.path, lang]);
 
-  // Fallback: generate patch string only when file contents are unavailable
+  // ファイルの中身がないときだけ、代わりに patch の文字列を作る
   const patch = useMemo(
     () => (hasFileContents ? "" : generateGitPatch(fileDiff)),
     [hasFileContents, fileDiff],
   );
 
-  // --- Build annotations: saved threads + active form ---
+  // --- 行に付けるもの: 保存したスレッドと、開いている入力欄 ---
   const lineAnnotations = useMemo(
     () => buildAnnotations(fileThreads, commentFormTarget, filePath),
     [fileThreads, commentFormTarget, filePath],
   );
 
-  // --- Line selection handling ---
+  // --- 行の選択 ---
   const handleLineSelected = useCallback(
     (range: SelectedLineRange | null) => {
       setLineSelection(range, range ? filePath : null);
@@ -138,7 +138,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     [setLineSelection, filePath],
   );
 
-  // --- Gutter utility: Pierre's built-in "+" button ---
+  // --- 行番号の横に出る、Pierre の「+」ボタン ---
   const handleGutterUtilityClick = useCallback(
     (range: SelectedLineRange) => {
       const start = Math.min(range.start, range.end);
@@ -154,7 +154,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     [filePath, setCommentFormTarget],
   );
 
-  // --- Render annotations ---
+  // --- 行に付けたものを描く ---
   const renderAnnotation = useCallback(
     (annotation: DiffLineAnnotation<AnnotationMeta>) => {
       if (annotation.metadata.kind === "comment") {
@@ -187,7 +187,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
             }}
             onCancel={() => {
               setCommentFormTarget(null);
-              // Pierre keeps the "+" button on the selected line until it is cleared
+              // Pierre は、選択が消えるまで「+」ボタンをその行に残す
               setLineSelection(null);
             }}
           />
@@ -199,7 +199,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     [fileDiff, filePath, addThread, setCommentFormTarget, setLineSelection],
   );
 
-  // --- selectedLines prop ---
+  // --- 選択中の行 ---
   const selectedLines = useMemo(() => {
     if (commentFormTarget) {
       return {
@@ -214,14 +214,14 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     return null;
   }, [lineSelection, commentFormTarget, filePath]);
 
-  // --- Shared Pierre options (rebuilt only when the UI settings change or the form opens/closes) ---
+  // --- Pierre のオプション(画面の設定か、入力欄の開閉が変わったときだけ作り直す) ---
   const options = usePierreOptions(
     handleLineSelected,
     handleGutterUtilityClick,
     commentFormTarget === null,
   );
 
-  // Shared render props
+  // MultiFileDiff と PatchDiff の両方に渡す値
   const sharedProps = {
     options,
     selectedLines,
@@ -229,7 +229,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     renderAnnotation,
   };
 
-  // --- Custom file header (shared between collapsed and expanded) ---
+  // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
   const fileStatus = fileDiff.file.status;
   const changeIcon = changeTypeIcons[fileStatus] ?? changeTypeIcons.modified;
 
@@ -262,7 +262,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     </div>
   );
 
-  // --- Binary ---
+  // --- バイナリファイル ---
   if (fileDiff.file.is_binary) {
     return (
       <div className={s.binary}>
@@ -274,7 +274,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     );
   }
 
-  // --- Render: prefer MultiFileDiff (file contents), fallback to PatchDiff ---
+  // --- ファイルの中身があれば MultiFileDiff、なければ PatchDiff で描く ---
   if (hasFileContents && oldFile && newFile) {
     return (
       <div>
@@ -307,11 +307,11 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
   );
 });
 
-// --- Constants ---
+// --- 定数 ---
 const EMPTY_THREADS: ReviewThread[] = [];
 const VIRTUALIZER_CONFIG = { overscrollSize: 1000, intersectionObserverMargin: 4000 };
 
-// --- Pure function: build annotations from threads + active form ---
+// --- スレッドと開いている入力欄から、行に付けるものを作る ---
 function buildAnnotations(
   fileThreads: ReviewThread[],
   commentFormTarget: CommentFormTarget | null,
@@ -338,7 +338,7 @@ function buildAnnotations(
   return annotations;
 }
 
-// --- Hook: Pierre options ---
+// --- Pierre のオプションを作る hook ---
 function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
   onGutterUtilityClick: (range: SelectedLineRange) => void,
@@ -365,7 +365,7 @@ function usePierreOptions(
   }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);
 }
 
-// --- Sub-components ---
+// --- 小さい部品 ---
 
 const ThreadDisplay: React.FC<{ thread: ReviewThread }> = ({ thread }) => {
   const { removeThread } = useReviewStore();
