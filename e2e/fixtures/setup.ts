@@ -137,3 +137,33 @@ export async function submitCommentForm(
   await expect(submitBtn).toBeEnabled();
   await submitBtn.dispatchEvent("click");
 }
+
+/**
+ * ファイルの中身を書き換えた差分に差し替える。
+ *
+ * AI がファイルを直したあとの「更新」と同じ順序 (読み込み中 → 新しい差分) を、
+ * store 経由で再現する。
+ */
+export async function refreshWithEditedFile(
+  page: Page,
+  opts: { filePath: string; from: string; to: string },
+): Promise<void> {
+  await page.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).__zustandStore.getState().setIsLoading(true);
+  });
+  await page.locator("[data-file-path]").first().waitFor({ state: "detached" });
+
+  await page.evaluate(({ filePath, from, to }) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const state = (window as any).__zustandStore.getState();
+    const diffResult = structuredClone(state.diffResult);
+    const target = diffResult.files.find(
+      (f: { file: { path: string } }) => f.file.path === filePath,
+    );
+    if (!target) throw new Error(`File not found in the mock diff: ${filePath}`);
+    target.new_content = target.new_content.replaceAll(from, to);
+    state.setDiffResult(diffResult);
+    state.setIsLoading(false);
+  }, opts);
+}

@@ -1,4 +1,9 @@
-import { test, expect, waitForAppReady } from "../fixtures/setup";
+import {
+  test,
+  expect,
+  waitForAppReady,
+  refreshWithEditedFile,
+} from "../fixtures/setup";
 
 test.describe("UX1: Diff Review", () => {
   test.beforeEach(async ({ page }) => {
@@ -41,5 +46,22 @@ test.describe("UX1: Diff Review", () => {
     const splitBtn = page.locator('button.layout-btn[title="Split view (side-by-side)"]');
     await splitBtn.click();
     await expect(splitBtn).toHaveClass(/active/);
+  });
+
+  test("refreshing after a file changed shows the new content", async ({ page }) => {
+    const filePath = "src/components/DiffViewer.tsx";
+    const diff = page.locator(`[data-file-path="${filePath}"]`);
+
+    // 色付けが終わると、識別子が 1 つの要素になる (= 描いた結果が保存されたあと)
+    await expect(diff.getByText("handleLineSelect", { exact: true }).first()).toBeVisible();
+
+    await refreshWithEditedFile(page, {
+      filePath,
+      from: "handleLineSelect",
+      to: "handleLinePick",
+    });
+
+    await expect(diff.getByText("handleLinePick", { exact: true }).first()).toBeVisible();
+    await expect(diff.getByText("handleLineSelect")).toHaveCount(0);
   });
 });
