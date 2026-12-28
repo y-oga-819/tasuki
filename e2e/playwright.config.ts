@@ -15,7 +15,7 @@ export default defineConfig({
     {
       name: "chromium",
       use: {
-        browserName: "chromium",
+        browserName: (process.env.E2E_BROWSER ?? "chromium") as "chromium" | "webkit",
         launchOptions: {
           executablePath:
             process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
