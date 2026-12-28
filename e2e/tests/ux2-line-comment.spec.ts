@@ -20,15 +20,19 @@ test.describe("UX2: Line Comment", () => {
     await expect(diffLine).toBeVisible();
   });
 
-  test("clicking the + button on a selected line opens the form", async ({ page }) => {
+  test("clicking the + button on a hovered line opens the form", async ({ page }) => {
     // Pierre silently ignores unknown props, so a renamed prop would only show
     // up here: the "+" button would stop appearing.
     const file = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
-    await file.locator("[data-column-number]").first().click();
-
     const addButton = file.getByRole("button", { name: "+", exact: true });
-    await expect(addButton).toBeVisible();
-    await addButton.click();
+
+    // Pierre rebuilds the lines once highlighting finishes, which drops the
+    // hover state, so move the mouse again until the click goes through.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await file.locator("[data-line]").first().hover({ timeout: 1000 });
+      await addButton.click({ timeout: 1000 });
+    }).toPass({ timeout: 8000 });
 
     await expect(page.getByPlaceholder("Write a review comment...")).toBeVisible();
   });
