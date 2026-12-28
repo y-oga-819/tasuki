@@ -6,12 +6,18 @@ import { CodePreviewModal } from "./CodePreviewModal";
 import type { CallHierarchyCall, InspectorProgress } from "../types";
 import s from "./InspectorPanel.module.css";
 
+interface PreviewTarget {
+  call: CallHierarchyCall;
+  /** 呼び出し元をたどり始めた関数の名前。呼び出し先を開いたときは null */
+  origin: string | null;
+}
+
 /** Right-pane panel showing auto-analyzed method inspections. */
 export const InspectorPanel: React.FC = () => {
   const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml } =
     useInspectorStore();
   const diffResult = useDiffStore((state) => state.diffResult);
-  const [previewCall, setPreviewCall] = useState<CallHierarchyCall | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
 
   const updateProgress = useInspectorStore((state) => state.updateProgress);
 
@@ -115,13 +121,17 @@ export const InspectorPanel: React.FC = () => {
             key={`${method.file_path}:${method.start_line}`}
             method={method}
             index={index}
-            onPreview={setPreviewCall}
+            onPreview={setPreviewTarget}
           />
         ))}
       </div>
 
-      {previewCall && (
-        <CodePreviewModal call={previewCall} onClose={() => setPreviewCall(null)} />
+      {previewTarget && (
+        <CodePreviewModal
+          call={previewTarget.call}
+          origin={previewTarget.origin}
+          onClose={() => setPreviewTarget(null)}
+        />
       )}
     </div>
   );
@@ -132,7 +142,7 @@ export const InspectorPanel: React.FC = () => {
 const MethodCardView: React.FC<{
   method: MethodCard;
   index: number;
-  onPreview: (call: CallHierarchyCall) => void;
+  onPreview: (target: PreviewTarget) => void;
 }> = ({ method, index, onPreview }) => {
   const toggleCollapse = useInspectorStore((state) => state.toggleCollapse);
 
@@ -175,10 +185,18 @@ const MethodCardView: React.FC<{
           )}
 
           {/* Callers */}
-          <CallSection title="Callers" calls={method.callers} onClickCall={onPreview} />
+          <CallSection
+            title="Callers"
+            calls={method.callers}
+            onClickCall={(call) => onPreview({ call, origin: method.name })}
+          />
 
           {/* Callees */}
-          <CallSection title="Callees" calls={method.callees} onClickCall={onPreview} />
+          <CallSection
+            title="Callees"
+            calls={method.callees}
+            onClickCall={(call) => onPreview({ call, origin: null })}
+          />
         </div>
       )}
     </div>
