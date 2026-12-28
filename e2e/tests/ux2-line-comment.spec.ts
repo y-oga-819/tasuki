@@ -6,6 +6,32 @@ import {
   submitCommentForm,
   addCommentViaStore,
 } from "../fixtures/setup";
+import type { Page } from "@playwright/test";
+
+const file = (page: Page) =>
+  page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
+const lines = (page: Page) => file(page).locator("[data-line]");
+const addButton = (page: Page) => file(page).locator("[data-utility-button]");
+const form = (page: Page) => page.getByPlaceholder("Write a review comment...");
+
+/**
+ * Hover a line until Pierre's "+" button shows on it, and return its position.
+ * Pierre rebuilds the lines once highlighting finishes, which drops the hover
+ * state, so move the mouse again until the button is on the hovered line.
+ */
+async function hoverUntilAddButton(page: Page, index = 0) {
+  let box = { x: 0, y: 0, width: 0, height: 0 };
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    const line = lines(page).nth(index);
+    await line.hover({ timeout: 1000 });
+    await expect(addButton(page)).toBeVisible({ timeout: 500 });
+    box = (await addButton(page).boundingBox())!;
+    const lineBox = (await line.boundingBox())!;
+    expect(Math.abs(box.y - lineBox.y)).toBeLessThan(lineBox.height / 2);
+  }).toPass({ timeout: 8000 });
+  return box;
+}
 
 test.describe("UX2: Line Comment", () => {
   test.beforeEach(async ({ page }) => {
@@ -21,20 +47,32 @@ test.describe("UX2: Line Comment", () => {
   });
 
   test("clicking the + button on a hovered line opens the form", async ({ page }) => {
-    // Pierre silently ignores unknown props, so a renamed prop would only show
-    // up here: the "+" button would stop appearing.
-    const file = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
-    const addButton = file.getByRole("button", { name: "+", exact: true });
+    // Pierre silently ignores unknown options, so a renamed option would only
+    // show up here: the "+" button would stop appearing.
+    await hoverUntilAddButton(page);
+    await addButton(page).click();
+    await expect(form(page)).toBeVisible();
+    // The button stays hidden while the form is open
+    await expect(addButton(page)).toBeHidden();
 
-    // Pierre rebuilds the lines once highlighting finishes, which drops the
-    // hover state, so move the mouse again until the click goes through.
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await file.locator("[data-line]").first().hover({ timeout: 1000 });
-      await addButton.click({ timeout: 1000 });
-    }).toPass({ timeout: 8000 });
+    // After closing the form, the button follows the mouse again
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(form(page)).toBeHidden();
+    const before = await hoverUntilAddButton(page, 0);
+    const after = await hoverUntilAddButton(page, 3);
+    expect(after.y).toBeGreaterThan(before.y);
+  });
 
-    await expect(page.getByPlaceholder("Write a review comment...")).toBeVisible();
+  test("dragging from the + button selects multiple lines", async ({ page }) => {
+    const box = await hoverUntilAddButton(page);
+    const target = (await lines(page).nth(3).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x + 20, target.y + target.height / 2, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(form(page)).toBeVisible();
+    await expect(page.getByText(/^L\d+-L\d+$/)).toBeVisible();
   });
 
   test("opening comment form via store shows the form", async ({ page }) => {
