@@ -24,7 +24,7 @@ npm run tauri build
 ```
 
 ::: tip 前提条件
-ソースからのビルドには [Node.js 22+](https://nodejs.org/)、[Rust](https://rustup.rs/)、およびTauri用のプラットフォーム固有の依存関係が必要です。[Tauriの前提条件ガイド](https://v2.tauri.app/start/prerequisites/)を参照してください。
+ソースからのビルドには [Node.js 24+](https://nodejs.org/)、[Rust](https://rustup.rs/)、およびTauri用のプラットフォーム固有の依存関係が必要です。[Tauriの前提条件ガイド](https://v2.tauri.app/start/prerequisites/)を参照してください。
 :::
 
 ## クイックスタート
