@@ -5,16 +5,16 @@ import {
   addCommentViaStore,
 } from "../fixtures/setup";
 
-test.describe("UX4: Copy All", () => {
+test.describe("UX4: 全コメントのコピー", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
   });
 
-  test("Copy All button exists and is initially disabled", async ({
+  test("Copy All ボタンは、最初は押せない", async ({
     page,
   }) => {
-    // Switch to Review tab in right pane
+    // 右側を Review タブに切り替える
     await page.getByRole("tab", { name: "Review" }).click();
 
     const copyAllBtn = page.getByRole("button", { name: "Copy All" });
@@ -23,7 +23,7 @@ test.describe("UX4: Copy All", () => {
     await expect(copyAllBtn).toBeDisabled();
   });
 
-  test("Copy All copies structured review prompt after adding comments", async ({
+  test("コメントを足すと、Copy All でレビュー全体をコピーできる", async ({
     page,
   }) => {
     await addCommentViaStore(page, {
@@ -34,7 +34,7 @@ test.describe("UX4: Copy All", () => {
       codeSnippet: "const x = 1;",
     });
 
-    // Switch to Review tab in right pane
+    // 右側を Review タブに切り替える
     await page.getByRole("tab", { name: "Review" }).click();
 
     await page.getByLabel("Side panel").getByText("First comment").waitFor();

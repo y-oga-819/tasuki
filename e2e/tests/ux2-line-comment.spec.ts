@@ -15,9 +15,9 @@ const addButton = (page: Page) => file(page).locator("[data-utility-button]");
 const form = (page: Page) => page.getByPlaceholder("Write a review comment...");
 
 /**
- * Hover a line until Pierre's "+" button shows on it, and return its position.
- * Pierre rebuilds the lines once highlighting finishes, which drops the hover
- * state, so move the mouse again until the button is on the hovered line.
+ * 行に「+」ボタンが出るまでマウスを合わせ、ボタンの位置を返す。
+ * Pierre は色付けが終わると行を作り直し、マウスが乗っている状態が消える。
+ * そのため、ボタンが出るまでマウスを動かし直す。
  */
 async function hoverUntilAddButton(page: Page, index = 0) {
   let box = { x: 0, y: 0, width: 0, height: 0 };
@@ -33,29 +33,29 @@ async function hoverUntilAddButton(page: Page, index = 0) {
   return box;
 }
 
-test.describe("UX2: Line Comment", () => {
+test.describe("UX2: 行コメント", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
   });
 
-  test("diff lines are rendered inside Shadow DOM", async ({ page }) => {
-    // Pierre renders diff lines as [data-line] elements inside <diffs-container> shadow DOM.
-    // Playwright CSS selectors pierce open shadow DOM by default.
+  test("差分の行が、Shadow DOM の中に描かれる", async ({ page }) => {
+    // Pierre は差分の行を、<diffs-container> の Shadow DOM の中に [data-line] として描く。
+    // Playwright の CSS セレクタは、open な Shadow DOM の中まで届く。
     const diffLine = page.locator("[data-line]").first();
     await expect(diffLine).toBeVisible();
   });
 
-  test("clicking the + button on a hovered line opens the form", async ({ page }) => {
-    // Pierre silently ignores unknown options, so a renamed option would only
-    // show up here: the "+" button would stop appearing.
+  test("マウスを合わせた行の「+」ボタンを押すと、入力欄が開く", async ({ page }) => {
+    // Pierre は知らないオプションを黙って無視する。オプションの名前が変わると、
+    // 「+」ボタンが出なくなり、このテストだけで気づける。
     await hoverUntilAddButton(page);
     await addButton(page).click();
     await expect(form(page)).toBeVisible();
-    // The button stays hidden while the form is open
+    // 入力欄が開いている間は、ボタンが出ない
     await expect(addButton(page)).toBeHidden();
 
-    // After closing the form, the button follows the mouse again
+    // 入力欄を閉じると、ボタンはまたマウスのある行に出る
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(form(page)).toBeHidden();
     const before = await hoverUntilAddButton(page, 0);
@@ -115,7 +115,7 @@ test.describe("UX2: Line Comment", () => {
     await expect(form(page)).toHaveValue(draft);
   });
 
-  test("dragging from the + button selects multiple lines", async ({ page }) => {
+  test("「+」ボタンからドラッグすると、複数の行を選べる", async ({ page }) => {
     const box = await hoverUntilAddButton(page);
     const target = (await lines(page).nth(3).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -127,27 +127,26 @@ test.describe("UX2: Line Comment", () => {
     await expect(page.getByText(/^L\d+-L\d+$/)).toBeVisible();
   });
 
-  test("opening comment form via store shows the form", async ({ page }) => {
-    // The hover button lives inside Pierre's Shadow DOM and cannot be triggered
-    // via Playwright's hover(). Instead, open the form programmatically.
+  test("ストアから入力欄を開ける", async ({ page }) => {
+    // 「+」ボタンを使わずに、ストアから直接開く
     await openCommentForm(page, "src/components/DiffViewer.tsx", 12);
 
     const textarea = page.getByPlaceholder("Write a review comment...");
     await expect(textarea).toBeVisible();
   });
 
-  test("submitting comment form adds a comment", async ({ page }) => {
+  test("入力欄から送信すると、コメントが足される", async ({ page }) => {
     await openCommentForm(page, "src/components/DiffViewer.tsx", 12);
     await submitCommentForm(page, "This is a test comment");
 
-    // Switch to Review tab in right pane to verify the comment
+    // 右側を Review タブに切り替えて、コメントを確かめる
     await page.getByRole("tab", { name: "Review" }).click();
 
     const reviewPanel = page.getByRole("complementary", { name: "Review" });
     await expect(reviewPanel.getByText("This is a test comment")).toBeVisible();
   });
 
-  test("comment added via store appears in ReviewPanel", async ({ page }) => {
+  test("ストアからコメントを足しても、Review パネルを開ける", async ({ page }) => {
     await addCommentViaStore(page, {
       filePath: "src/components/DiffViewer.tsx",
       lineStart: 10,
@@ -156,7 +155,7 @@ test.describe("UX2: Line Comment", () => {
       codeSnippet: "const x = 1;",
     });
 
-    // Switch to Review tab in right pane
+    // 右側を Review タブに切り替える
     await page.getByRole("tab", { name: "Review" }).click();
 
     await expect(

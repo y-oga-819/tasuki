@@ -5,13 +5,13 @@ import {
   addCommentViaStore,
 } from "../fixtures/setup";
 
-test.describe("UX3: Copy Comment", () => {
+test.describe("UX3: コメントのコピー", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
   });
 
-  test("copy button copies individual comment to clipboard", async ({
+  test("コピーボタンで、コメント 1 件をクリップボードにコピーできる", async ({
     page,
   }) => {
     await addCommentViaStore(page, {
@@ -22,7 +22,7 @@ test.describe("UX3: Copy Comment", () => {
       codeSnippet: "const x = 1;",
     });
 
-    // Switch to Review tab in right pane
+    // 右側を Review タブに切り替える
     await page.getByRole("tab", { name: "Review" }).click();
 
     const copyBtn = page
@@ -37,7 +37,7 @@ test.describe("UX3: Copy Comment", () => {
     expect(clipboardText).toContain("Review: extract this to a constant");
   });
 
-  test("copied content follows the expected format", async ({ page }) => {
+  test("コピーした内容が、決まった形になっている", async ({ page }) => {
     await addCommentViaStore(page, {
       filePath: "src/components/DiffViewer.tsx",
       lineStart: 10,
@@ -46,7 +46,7 @@ test.describe("UX3: Copy Comment", () => {
       codeSnippet: "const x = 1;",
     });
 
-    // Switch to Review tab in right pane
+    // 右側を Review タブに切り替える
     await page.getByRole("tab", { name: "Review" }).click();
 
     const copyBtn = page
@@ -55,7 +55,7 @@ test.describe("UX3: Copy Comment", () => {
     await expect(copyBtn).toBeVisible();
     await copyBtn.click();
 
-    // Format: {file}:L{line}\n> {snippet}\n{body}
+    // 形: {ファイル}:L{行}\n> {コード}\n\n{本文}
     const clipboardText = await page.evaluate(() =>
       navigator.clipboard.readText(),
     );

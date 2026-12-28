@@ -1,6 +1,6 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-/** Extended test fixture with clipboard permissions */
+/** クリップボードを使える権限を付けたテストの土台 */
 export const test = base.extend({
   context: async ({ browser }, use) => {
     const context = await browser.newContext({
@@ -17,7 +17,7 @@ export const test = base.extend({
 
 export { expect };
 
-/** Wait for the app to finish loading (mock data rendered) */
+/** 読み込みが終わる(モックの差分が表示される)まで待つ */
 export async function waitForAppReady(page: Page): Promise<void> {
   await page.getByRole("heading", { level: 1 }).waitFor({ state: "visible" });
   await page
@@ -27,11 +27,10 @@ export async function waitForAppReady(page: Page): Promise<void> {
 }
 
 /**
- * Open the inline comment form on a specific file/line via the Zustand store.
+ * 指定したファイルの行で、コメントの入力欄を開く。
  *
- * Pierre's diff rendering uses Shadow DOM, so the hover-button interaction
- * cannot be triggered through Playwright's standard hover().  Instead we
- * programmatically call `setCommentFormTarget` which opens the form directly.
+ * 「+」ボタンを押して開く操作は ux2 のテストで確かめている。ここでは
+ * `setCommentFormTarget` を呼び、ストアから直接開く。
  */
 export async function openCommentForm(
   page: Page,
@@ -56,9 +55,7 @@ export async function openCommentForm(
   );
 }
 
-/**
- * Add a review thread programmatically via the Zustand store.
- */
+/** ストアから直接、レビューのスレッドを足す。 */
 export async function addCommentViaStore(
   page: Page,
   opts: {
@@ -90,9 +87,7 @@ export async function addCommentViaStore(
   );
 }
 
-/**
- * Expand a collapsed sidebar section by clicking its heading.
- */
+/** 閉じているサイドバーの欄を、見出しをクリックして開く。 */
 export async function expandSidebarSection(
   page: Page,
   sectionName: string,
@@ -102,9 +97,7 @@ export async function expandSidebarSection(
   await heading.click();
 }
 
-/**
- * Select a document from the sidebar, expanding the Documents section if needed.
- */
+/** サイドバーでドキュメントを選ぶ。Documents の欄が閉じていれば、先に開く。 */
 export async function selectDocumentFromSidebar(
   page: Page,
   docName: string,
@@ -118,12 +111,11 @@ export async function selectDocumentFromSidebar(
   await docItem.first().click();
 }
 /**
- * Fills the textarea and clicks the "Add Comment" button via dispatchEvent.
+ * 入力欄に文字を入れ、「Add Comment」ボタンを dispatchEvent で押す。
  *
- * Pierre's <diffs-container> Shadow DOM intercepts pointer events, so
- * Playwright's native click() is blocked.  Using dispatchEvent("click")
- * bypasses the pointer-event interception and fires the button's handler
- * directly — a more realistic interaction than the Ctrl+Enter shortcut.
+ * Pierre の <diffs-container> の Shadow DOM がポインターのイベントを受け取るため、
+ * Playwright の click() ではボタンを押せない。dispatchEvent("click") なら、
+ * ボタンの処理が直接動く。Ctrl+Enter を使うより、実際の操作に近い。
  */
 export async function submitCommentForm(
   page: Page,

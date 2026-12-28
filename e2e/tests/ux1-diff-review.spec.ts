@@ -5,29 +5,29 @@ import {
   refreshWithEditedFile,
 } from "../fixtures/setup";
 
-test.describe("UX1: Diff Review", () => {
+test.describe("UX1: 差分レビュー", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
   });
 
-  test("displays mock diff data on load", async ({ page }) => {
+  test("起動すると、モックの差分が表示される", async ({ page }) => {
     const diffContainers = page.locator("[data-file-path]");
     await expect(diffContainers.first()).toBeVisible();
     expect(await diffContainers.count()).toBeGreaterThan(0);
   });
 
-  test("shows changed files in sidebar", async ({ page }) => {
+  test("サイドバーに、変更したファイルが並ぶ", async ({ page }) => {
     const changedFiles = page.getByRole("tree", { name: "Changed files" });
     const fileItems = changedFiles.locator("li.file-item");
     await expect(fileItems.first()).toBeVisible();
 
-    // Mock data has at least 4 files: modified, added, deleted, renamed
+    // モックには、変更、追加、削除、名前の変更の 4 種類以上のファイルがある
     const count = await fileItems.count();
     expect(count).toBeGreaterThanOrEqual(4);
   });
 
-  test("clicking a file scrolls to its diff", async ({ page }) => {
+  test("ファイルをクリックすると、選択されて差分が表示される", async ({ page }) => {
     const changedFiles = page.getByRole("tree", { name: "Changed files" });
     const fileItem = changedFiles.locator("li.file-item:not(.tree-dir)").first();
     await fileItem.click();
@@ -38,7 +38,7 @@ test.describe("UX1: Diff Review", () => {
     await expect(diffSection).toBeVisible();
   });
 
-  test("split/unified toggle switches diff layout", async ({ page }) => {
+  test("Split / Unified のボタンで、差分の並べ方が切り替わる", async ({ page }) => {
     const unifiedBtn = page.locator('button.layout-btn[title="Unified view (stacked)"]');
     await unifiedBtn.click();
     await expect(unifiedBtn).toHaveClass(/active/);
