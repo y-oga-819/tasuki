@@ -5,7 +5,6 @@ import type {
 } from "@pierre/diffs/react";
 import type {
   SelectedLineRange,
-  AnnotationSide,
   FileContents,
   FileDiffOptions,
 } from "@pierre/diffs";
@@ -137,52 +136,20 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     [setLineSelection, filePath],
   );
 
-  // --- Gutter utility: floating "+" button ---
-  const renderGutterUtility = useCallback(
-    (
-      getHoveredLine: () =>
-        | { lineNumber: number; side: AnnotationSide }
-        | undefined,
-    ) => {
-      // Always render the button: React does not re-render on hover, and Pierre
-      // shows this slot only on the hovered line.
-      if (commentFormTarget) return null;
-
-      return (
-        <button
-          className={s.hoverBtn}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            const line = getHoveredLine();
-            if (!line) return;
-
-            if (lineSelection && lineSelection.file === filePath && lineSelection.range.start !== lineSelection.range.end) {
-              const start = Math.min(lineSelection.range.start, lineSelection.range.end);
-              const end = Math.max(lineSelection.range.start, lineSelection.range.end);
-              setCommentFormTarget({
-                filePath,
-                lineNumber: end,
-                side: lineSelection.range.side ?? line.side,
-                selectionStart: start,
-                selectionEnd: end,
-              });
-            } else {
-              setCommentFormTarget({
-                filePath,
-                lineNumber: line.lineNumber,
-                side: line.side,
-                selectionStart: line.lineNumber,
-                selectionEnd: line.lineNumber,
-              });
-            }
-            setLineSelection(null);
-          }}
-        >
-          +
-        </button>
-      );
+  // --- Gutter utility: Pierre's built-in "+" button ---
+  const handleGutterUtilityClick = useCallback(
+    (range: SelectedLineRange) => {
+      const start = Math.min(range.start, range.end);
+      const end = Math.max(range.start, range.end);
+      setCommentFormTarget({
+        filePath,
+        lineNumber: end,
+        side: range.side ?? "additions",
+        selectionStart: start,
+        selectionEnd: end,
+      });
     },
-    [commentFormTarget, lineSelection, filePath, setCommentFormTarget, setLineSelection],
+    [filePath, setCommentFormTarget],
   );
 
   // --- Render annotations ---
@@ -216,7 +183,11 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
               setCommentFormTarget(null);
               setLineSelection(null);
             }}
-            onCancel={() => setCommentFormTarget(null)}
+            onCancel={() => {
+              setCommentFormTarget(null);
+              // Pierre keeps the "+" button on the selected line until it is cleared
+              setLineSelection(null);
+            }}
           />
         );
       }
@@ -241,8 +212,12 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     return null;
   }, [lineSelection, commentFormTarget, filePath]);
 
-  // --- Shared Pierre options (UI-only deps, stable across comment changes) ---
-  const options = usePierreOptions(handleLineSelected);
+  // --- Shared Pierre options (rebuilt only when the UI settings change or the form opens/closes) ---
+  const options = usePierreOptions(
+    handleLineSelected,
+    handleGutterUtilityClick,
+    commentFormTarget === null,
+  );
 
   // Shared render props
   const sharedProps = {
@@ -250,7 +225,6 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     selectedLines,
     lineAnnotations,
     renderAnnotation,
-    renderGutterUtility,
   };
 
   // --- Custom file header (shared between collapsed and expanded) ---
@@ -362,9 +336,11 @@ function buildAnnotations(
   return annotations;
 }
 
-// --- Hook: Pierre options with UI-only dependencies ---
+// --- Hook: Pierre options ---
 function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
+  onGutterUtilityClick: (range: SelectedLineRange) => void,
+  enableGutterUtility: boolean,
 ): FileDiffOptions<AnnotationMeta> {
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
@@ -377,13 +353,14 @@ function usePierreOptions(
     disableFileHeader: true,
     enableLineSelection: true,
     onLineSelected,
-    enableGutterUtility: true,
+    enableGutterUtility,
+    onGutterUtilityClick,
     expandUnchanged,
     diffIndicators: "bars",
     lineDiffType: "word-alt",
     overflow,
     hunkSeparators: "metadata",
-  }), [diffStyle, overflow, expandUnchanged, onLineSelected]);
+  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);
 }
 
 // --- Sub-components ---
