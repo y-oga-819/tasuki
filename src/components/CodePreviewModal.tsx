@@ -1,23 +1,16 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { readFile } from "../utils/tauri-api";
+import { addLineHighlights, previewRange } from "../utils/code-preview";
 import { highlightCode } from "../utils/shiki";
+import type { CallHierarchyCall } from "../types";
 import s from "./CodePreviewModal.module.css";
 
 interface CodePreviewModalProps {
-  filePath: string;
-  line: number;
-  name: string;
+  call: CallHierarchyCall;
   onClose: () => void;
 }
 
-const CONTEXT_LINES = 10;
-
-export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({
-  filePath,
-  line,
-  name,
-  onClose,
-}) => {
+export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({ call, onClose }) => {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [startLine, setStartLine] = useState(0);
@@ -46,24 +39,12 @@ export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({
 
     (async () => {
       try {
-        const content = await readFile(filePath);
-        const lines = content.split("\n");
-
-        // Extract context range (line is 0-based from LSP)
-        const start = Math.max(0, line - CONTEXT_LINES);
-        const end = Math.min(lines.length, line + CONTEXT_LINES + 1);
-        const snippet = lines.slice(start, end).join("\n");
-
+        const lines = (await readFile(call.file_path)).split("\n");
+        const { start, end, highlights } = previewRange(call, lines.length);
+        const highlighted = await highlightCode(lines.slice(start, end).join("\n"), call.file_path);
         if (cancelled) return;
         setStartLine(start);
-
-        const highlighted = await highlightCode(snippet, filePath);
-        if (cancelled) return;
-
-        // Add highlight attribute to the target line
-        const targetIndex = line - start;
-        const result = addLineHighlight(highlighted, targetIndex);
-        setHtml(result);
+        setHtml(addLineHighlights(highlighted, highlights.map((line) => line - start)));
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : String(e));
@@ -74,7 +55,7 @@ export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [filePath, line]);
+  }, [call]);
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
@@ -87,9 +68,9 @@ export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({
     <div className={s.modal} role="dialog" aria-label="Code preview" onClick={handleBackdropClick}>
       <div className={s.container} onClick={(e) => e.stopPropagation()}>
         <div className={s.header}>
-          <span className={s.funcName}>{name}()</span>
+          <span className={s.funcName}>{call.name}()</span>
           <span className={s.location}>
-            {filePath}:{line + 1}
+            {call.file_path}:{(call.call_lines[0] ?? call.line) + 1}
           </span>
           <button className={s.closeBtn} onClick={onClose} title="Close (Escape)">
             &#x2715;
@@ -112,16 +93,3 @@ export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({
     </div>
   );
 };
-
-/** Add data-highlight attribute to a specific line in Shiki output. */
-function addLineHighlight(html: string, targetLineIndex: number): string {
-  let lineIndex = 0;
-  return html.replace(/<span class="line"/g, (match) => {
-    const current = lineIndex;
-    lineIndex++;
-    if (current === targetLineIndex) {
-      return '<span class="line" data-highlight="true"';
-    }
-    return match;
-  });
-}

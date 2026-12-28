@@ -7,17 +7,11 @@ import type { CallHierarchyCall, InspectorProgress } from "../types";
 import s from "./InspectorPanel.module.css";
 
 /** Right-pane panel showing auto-analyzed method inspections. */
-interface PreviewTarget {
-  filePath: string;
-  line: number;
-  name: string;
-}
-
 export const InspectorPanel: React.FC = () => {
   const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml } =
     useInspectorStore();
   const diffResult = useDiffStore((state) => state.diffResult);
-  const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
+  const [previewCall, setPreviewCall] = useState<CallHierarchyCall | null>(null);
 
   const updateProgress = useInspectorStore((state) => state.updateProgress);
 
@@ -121,18 +115,13 @@ export const InspectorPanel: React.FC = () => {
             key={`${method.file_path}:${method.start_line}`}
             method={method}
             index={index}
-            onPreview={setPreviewTarget}
+            onPreview={setPreviewCall}
           />
         ))}
       </div>
 
-      {previewTarget && (
-        <CodePreviewModal
-          filePath={previewTarget.filePath}
-          line={previewTarget.line}
-          name={previewTarget.name}
-          onClose={() => setPreviewTarget(null)}
-        />
+      {previewCall && (
+        <CodePreviewModal call={previewCall} onClose={() => setPreviewCall(null)} />
       )}
     </div>
   );
@@ -143,7 +132,7 @@ export const InspectorPanel: React.FC = () => {
 const MethodCardView: React.FC<{
   method: MethodCard;
   index: number;
-  onPreview: (target: PreviewTarget) => void;
+  onPreview: (call: CallHierarchyCall) => void;
 }> = ({ method, index, onPreview }) => {
   const toggleCollapse = useInspectorStore((state) => state.toggleCollapse);
 
@@ -201,7 +190,7 @@ const MethodCardView: React.FC<{
 const CallSection: React.FC<{
   title: string;
   calls: CallHierarchyCall[];
-  onClickCall: (target: PreviewTarget) => void;
+  onClickCall: (call: CallHierarchyCall) => void;
 }> = ({ title, calls, onClickCall }) => {
   if (calls.length === 0) return null;
 
@@ -216,18 +205,12 @@ const CallSection: React.FC<{
             <button
               type="button"
               className={s.callItemClickable}
-              onClick={() =>
-                onClickCall({
-                  filePath: call.file_path,
-                  line: call.line,
-                  name: call.name,
-                })
-              }
+              onClick={() => onClickCall(call)}
               title="Click to preview code"
             >
               <span className={s.callName}>{call.name}()</span>
               <span className={s.callLocation}>
-                {call.file_path}:{call.line + 1}
+                {call.file_path}:{(call.call_lines[0] ?? call.line) + 1}
               </span>
             </button>
           </li>

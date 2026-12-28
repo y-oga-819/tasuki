@@ -150,6 +150,35 @@ test.describe("UX7: Code Inspector", () => {
     await expect(highlightedLine).toBeVisible();
   });
 
+  test("呼び出し元を開くと、呼んでいる行が光る", async ({ page }) => {
+    await openInspectorWithCards(page);
+    await inspectorPanel(page)
+      .locator('[class*="cardHeader"]')
+      .filter({ hasText: "formatLineRange()" })
+      .locator("..")
+      .getByRole("button", { name: "DiffViewer()" })
+      .click();
+
+    const modal = page.getByRole("dialog", { name: "Code preview" });
+    await expect(modal.locator('[data-highlight="true"]')).toHaveText(
+      /const range = formatLineRange\(/,
+    );
+  });
+
+  test("空の行でも、行番号が次の行と重ならない", async ({ page }) => {
+    await openInspectorWithCards(page);
+    await inspectorPanel(page)
+      .locator('[class*="callItemClickable"]')
+      .filter({ hasText: "copyToClipboard()" })
+      .first()
+      .click();
+
+    const lines = page.getByRole("dialog", { name: "Code preview" }).locator(".line");
+    await expect(lines.first()).toBeVisible();
+    const heights = await lines.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThan(15);
+  });
+
   test("code preview modal closes on Escape", async ({ page }) => {
     await openInspectorWithCards(page);
     const panel = inspectorPanel(page);
