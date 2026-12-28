@@ -28,6 +28,31 @@ export function getCodeSnippet(
   return lines.join("\n");
 }
 
+/**
+ * Build a `cacheKey` for @pierre/diffs from the file name and its contents.
+ *
+ * Pierre reuses the rendered result while the key stays the same, so the key
+ * must change whenever the contents change. Otherwise a refresh keeps showing
+ * the old code. The hash is cyrb53 (53 bits, not for security).
+ */
+export function getContentCacheKey(
+  side: "old" | "new",
+  name: string,
+  contents: string,
+): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < contents.length; i++) {
+    const code = contents.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const hash = 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  return `${side}:${name}:${hash.toString(36)}`;
+}
+
 /** Format a line reference string (e.g. "L10" or "L10-15") */
 export function formatLineRef(lineStart: number, lineEnd: number): string {
   return lineStart === lineEnd
