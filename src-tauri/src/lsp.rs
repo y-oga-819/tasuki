@@ -30,6 +30,8 @@ pub struct DocumentSymbol {
     pub start_character: u32,
     pub end_line: u32,
     pub end_character: u32,
+    /// 名前の位置 (行、文字)。呼び出し元を聞くときは、この位置を渡す
+    pub name_position: (u32, u32),
     pub children: Vec<DocumentSymbol>,
 }
 
@@ -80,6 +82,7 @@ pub(crate) struct ChangedMethod {
     file_path: String,
     start_line: u32,
     end_line: u32,
+    name_position: (u32, u32),
     changed_lines: Vec<u32>,
     change_type: String,
 }
@@ -367,6 +370,7 @@ impl LspState {
                         file_path: file_path.to_string(),
                         start_line: sym.start_line,
                         end_line: sym.end_line,
+                        name_position: sym.name_position,
                         changed_lines: vec![],
                         change_type: change_type.to_string(),
                     });
@@ -424,19 +428,20 @@ impl LspState {
             // Read definition code from file
             let definition_code = read_method_code(root_path, &method.file_path, method.start_line, method.end_line);
 
-            // Get callers and callees (use the method's start position)
+            // 行の先頭 (export など) を渡すと、TypeScript では何も返ってこないので、名前の位置を渡す
+            let (name_line, name_character) = method.name_position;
             let callers = self
-                .incoming_calls(&method.file_path, method.start_line, 0)
+                .incoming_calls(&method.file_path, name_line, name_character)
                 .await
                 .unwrap_or_default();
 
             let callees = self
-                .outgoing_calls(&method.file_path, method.start_line, 0)
+                .outgoing_calls(&method.file_path, name_line, name_character)
                 .await
                 .unwrap_or_default();
 
             let hover_info = self
-                .hover(&method.file_path, method.start_line, 0)
+                .hover(&method.file_path, name_line, name_character)
                 .await
                 .unwrap_or(None);
 
@@ -719,6 +724,7 @@ fn parse_one_symbol(value: &Value, file_path: &str) -> Option<DocumentSymbol> {
     let range = value.get("range")?;
     let start = range.get("start")?;
     let end = range.get("end")?;
+    let name_start = value.get("selectionRange").unwrap_or(range).get("start")?;
 
     let children_val = value.get("children").cloned().unwrap_or(Value::Null);
     let children = parse_document_symbols(&children_val, file_path);
@@ -731,6 +737,10 @@ fn parse_one_symbol(value: &Value, file_path: &str) -> Option<DocumentSymbol> {
         start_character: start.get("character")?.as_u64()? as u32,
         end_line: end.get("line")?.as_u64()? as u32,
         end_character: end.get("character")?.as_u64()? as u32,
+        name_position: (
+            name_start.get("line")?.as_u64()? as u32,
+            name_start.get("character")?.as_u64()? as u32,
+        ),
         children,
     })
 }
@@ -892,6 +902,7 @@ mod tests {
                 start_character: 0,
                 end_line: 20,
                 end_character: 1,
+                name_position: (0, 0),
                 children: vec![],
             },
             DocumentSymbol {
@@ -902,6 +913,7 @@ mod tests {
                 start_character: 0,
                 end_line: 35,
                 end_character: 1,
+                name_position: (0, 0),
                 children: vec![],
             },
         ];
@@ -929,6 +941,7 @@ mod tests {
             start_character: 0,
             end_line: 10,
             end_character: 1,
+            name_position: (0, 0),
             children: vec![],
         }];
 
@@ -941,6 +954,19 @@ mod tests {
         assert_eq!(methods.len(), 1);
         assert_eq!(methods[0].change_type, "modified");
         assert_eq!(methods[0].changed_lines.len(), 4);
+    }
+
+    #[test]
+    fn 関数の名前の位置を取り出す() {
+        // 1行目がコメントで、2行目が「export function save() {」
+        let response = json!([{
+            "name": "save",
+            "kind": 12,
+            "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 9, "character": 1 } },
+            "selectionRange": { "start": { "line": 1, "character": 16 }, "end": { "line": 1, "character": 20 } }
+        }]);
+        let symbols = parse_document_symbols(&response, "src/save.ts");
+        assert_eq!(symbols[0].name_position, (1, 16));
     }
 
     #[test]
@@ -987,6 +1013,7 @@ mod tests {
             start_character: 0,
             end_line: 50,
             end_character: 1,
+            name_position: (0, 0),
             children: vec![
                 DocumentSymbol {
                     name: "constructor".to_string(),
@@ -996,6 +1023,7 @@ mod tests {
                     start_character: 0,
                     end_line: 5,
                     end_character: 1,
+                    name_position: (0, 0),
                     children: vec![],
                 },
                 DocumentSymbol {
@@ -1006,6 +1034,7 @@ mod tests {
                     start_character: 0,
                     end_line: 15,
                     end_character: 1,
+                    name_position: (0, 0),
                     children: vec![],
                 },
             ],
