@@ -904,8 +904,25 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     })
 }
 
+/// URI をパスに戻す。言語サーバーは `[id].tsx` を `%5Bid%5D.tsx` のように書いて返す。
 fn uri_to_path(uri: &str) -> String {
-    uri.strip_prefix("file://").unwrap_or(uri).to_string()
+    let encoded = uri.strip_prefix("file://").unwrap_or(uri);
+    let mut bytes = Vec::with_capacity(encoded.len());
+    let mut rest = encoded.as_bytes();
+    while let Some((&first, tail)) = rest.split_first() {
+        let hex = tail.get(..2).and_then(|h| std::str::from_utf8(h).ok());
+        match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(byte) if first == b'%' => {
+                bytes.push(byte);
+                rest = &tail[2..];
+            }
+            _ => {
+                bytes.push(first);
+                rest = tail;
+            }
+        }
+    }
+    String::from_utf8(bytes).unwrap_or_else(|_| encoded.to_string())
 }
 
 /// Read method code from a source file given line range.
@@ -1083,6 +1100,12 @@ mod tests {
             "README.md".to_string(),
         ];
         assert_eq!(detect_primary_language(&files), Some("typescript".to_string()));
+    }
+
+    #[test]
+    fn 記号や日本語の入った_uri_をパスに戻す() {
+        assert_eq!(uri_to_path("file:///repo/src/%5Bid%5D/%E7%94%BB%E9%9D%A2.tsx"), "/repo/src/[id]/画面.tsx");
+        assert_eq!(uri_to_path("file:///repo/100%.ts"), "/repo/100%.ts");
     }
 
     #[test]
