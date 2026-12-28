@@ -23,12 +23,10 @@ export default defineConfig({
       },
     },
   ],
-  webServer: [
-    { command: "npm run dev", url: "http://localhost:1420", reuseExistingServer: true, timeout: 120_000 },
-    {
-      command: "npm run build:demo && rm -rf /tmp/site && mkdir -p /tmp/site/tasuki && cp -r ../dist /tmp/site/tasuki/app && python3 -m http.server 4173 -d /tmp/site",
-      url: "http://localhost:4173/tasuki/app/",
-      timeout: 180_000,
-    },
-  ],
+  webServer: {
+    command: "npm run dev",
+    url: "http://localhost:1420",
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
 });

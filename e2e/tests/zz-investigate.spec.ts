@@ -1,21 +1,30 @@
-import { test, expect, waitForAppReady } from "../fixtures/setup";
+import { test, expect, waitForAppReady, refreshWithEditedFile } from "../fixtures/setup";
 
-for (const base of ["http://localhost:1420/", "http://localhost:4173/tasuki/app/"]) {
-  test(`worker と、All → Staged → Expand の表示: ${base}`, async ({ page }) => {
-    page.on("console", (m) => console.log(base, "console", m.type(), m.text().slice(0, 300)));
-    page.on("pageerror", (e) => console.log(base, "pageerror", e.message.slice(0, 300)));
-    page.on("worker", (w) => console.log(base, "worker", w.url()));
-    page.on("requestfailed", (r) => console.log(base, "failed", r.url(), r.failure()?.errorText));
-    await page.goto(base);
+const filePath = "src/components/DiffViewer.tsx";
+
+for (const wait of [0, 3000]) {
+  test(`切り替え前に ${wait}ms 待つ`, async ({ page }) => {
+    await page.goto("/");
     await waitForAppReady(page);
-    const diff = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
-    await expect(diff.getByText("handleLineSelect", { exact: true }).first()).toBeVisible();
-    console.log(base, "workers", page.workers().length);
+    const diff = page.locator(`[data-file-path="${filePath}"]`);
+    const token = diff.getByText("handleLineSelect", { exact: true }).first();
+    await expect(token).toBeVisible();
+    console.log(`INV ${wait} html@0`, await token.evaluate((e) => e.parentElement!.outerHTML.slice(0, 260)));
+    await page.waitForTimeout(wait);
+    console.log(`INV ${wait} html@wait`, await token.evaluate((e) => e.parentElement!.outerHTML.slice(0, 260)));
+
+    await refreshWithEditedFile(page, { filePath, from: "handleLineSelect", to: "handleLinePick" });
+    await page.waitForTimeout(2000);
+    console.log(`INV ${wait} refresh old`, await diff.getByText("handleLineSelect").count(), "new", await diff.getByText("handleLinePick").count());
+
+    await page.reload();
+    await waitForAppReady(page);
+    await expect(token).toBeVisible();
+    await page.waitForTimeout(wait);
     await page.getByRole("button", { name: "Staged", exact: true }).click();
-    await page.waitForTimeout(3000);
-    console.log(base, "after staged", await diff.getByText("handleLineSelect").count());
-    await page.getByRole("button", { name: /Expand/ }).first().click();
-    await page.waitForTimeout(3000);
-    console.log(base, "after expand", await diff.getByText("handleLineSelect").count(), await diff.getByText("handleClick").count());
+    await page.waitForTimeout(1000);
+    await page.getByRole("button", { name: "Expand", exact: true }).first().click();
+    await page.waitForTimeout(1000);
+    console.log(`INV ${wait} staged+expand old`, await diff.getByText("handleLineSelect").count());
   });
 }
