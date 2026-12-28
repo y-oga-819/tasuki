@@ -6,21 +6,21 @@ permissions:
   contents: read
 jobs:
   shot:
-    name: shot ${{ matrix.v }}
+    name: repeat ${{ matrix.b }} ${{ matrix.t }}
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        v: [before, after]
+        b: [chromium, webkit]
+        t: [ux2-line-comment, zz-select]
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - run: git checkout origin/main -- src
-        if: matrix.v == 'before'
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --config e2e/playwright.config.ts zz-shot
+      - run: npx playwright install --with-deps ${{ matrix.b }}
+      - run: npx playwright test --config e2e/playwright.config.ts ${{ matrix.t }} --repeat-each 12
+        env:
+          E2E_BROWSER: ${{ matrix.b }}

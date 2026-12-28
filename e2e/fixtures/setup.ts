@@ -4,7 +4,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 export const test = base.extend({
   context: async ({ browser }, use) => {
     const context = await browser.newContext({
-      permissions: ["clipboard-read", "clipboard-write"],
+      permissions: process.env.E2E_BROWSER === "webkit" ? [] : ["clipboard-read", "clipboard-write"],
     });
     await use(context);
     await context.close();
