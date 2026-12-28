@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 
 describe("useEditorStore", () => {
-  it("has correct initial state", () => {
+  it("初期状態が正しい", () => {
     const s = useEditorStore.getState();
     expect(s.lineSelection).toBeNull();
     expect(s.commentFormTarget).toBeNull();
@@ -22,38 +22,38 @@ describe("useEditorStore", () => {
     expect(s.searchMatches).toBe(0);
   });
 
-  it("setLineSelection sets unified selection object", () => {
+  it("setLineSelection で、ファイルと範囲を1つにまとめて入れる", () => {
     const range = { start: 10, end: 15 };
     useEditorStore.getState().setLineSelection(range, "src/foo.ts");
     const s = useEditorStore.getState();
     expect(s.lineSelection).toEqual({ file: "src/foo.ts", range });
   });
 
-  it("setLineSelection returns null when file is not provided", () => {
+  it("setLineSelection にファイルを渡さないと、選択は null になる", () => {
     useEditorStore.getState().setLineSelection({ start: 1, end: 1 });
     expect(useEditorStore.getState().lineSelection).toBeNull();
   });
 
-  it("setLineSelection clears selection with null", () => {
+  it("setLineSelection に null を渡すと、選択が消える", () => {
     useEditorStore.getState().setLineSelection({ start: 5, end: 10 }, "src/foo.ts");
     useEditorStore.getState().setLineSelection(null);
     const s = useEditorStore.getState();
     expect(s.lineSelection).toBeNull();
   });
 
-  it("setSearchQuery persists search state across calls", () => {
+  it("setSearchQuery で、検索する文字を入れたり消したりする", () => {
     useEditorStore.getState().setSearchQuery("hello");
     expect(useEditorStore.getState().searchQuery).toBe("hello");
     useEditorStore.getState().setSearchQuery("");
     expect(useEditorStore.getState().searchQuery).toBe("");
   });
 
-  it("setSearchMatches updates match count", () => {
+  it("setSearchMatches で、一致した件数を変える", () => {
     useEditorStore.getState().setSearchMatches(42);
     expect(useEditorStore.getState().searchMatches).toBe(42);
   });
 
-  it("setCommentFormTarget sets and clears target", () => {
+  it("setCommentFormTarget で、入力欄の位置を入れたり消したりする", () => {
     const target: CommentFormTarget = {
       filePath: "src/App.tsx",
       lineNumber: 10,

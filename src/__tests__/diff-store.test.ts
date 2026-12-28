@@ -21,7 +21,7 @@ const mockDiffResult: DiffResult = {
 };
 
 describe("useDiffStore", () => {
-  it("has correct initial state", () => {
+  it("初期状態が正しい", () => {
     const s = useDiffStore.getState();
     expect(s.diffResult).toBeNull();
     expect(s.diffSource).toEqual({ type: "uncommitted" });
@@ -32,22 +32,22 @@ describe("useDiffStore", () => {
     expect(s.repoInfo).toBeNull();
   });
 
-  it("setDiffResult sets the diff result", () => {
+  it("setDiffResult で差分を入れる", () => {
     useDiffStore.getState().setDiffResult(mockDiffResult);
     expect(useDiffStore.getState().diffResult).toEqual(mockDiffResult);
   });
 
-  it("setDiffSource changes diff source", () => {
+  it("setDiffSource で差分の種類を変える", () => {
     useDiffStore.getState().setDiffSource({ type: "staged" });
     expect(useDiffStore.getState().diffSource).toEqual({ type: "staged" });
   });
 
-  it("setSelectedFile sets selected file path", () => {
+  it("setSelectedFile で選択中のファイルを変える", () => {
     useDiffStore.getState().setSelectedFile("src/App.tsx");
     expect(useDiffStore.getState().selectedFile).toBe("src/App.tsx");
   });
 
-  it("toggleFileCollapse adds and removes from collapsed set", () => {
+  it("toggleFileCollapse で、閉じたファイルの集まりに足したり外したりする", () => {
     const path = "src/App.tsx";
     useDiffStore.getState().toggleFileCollapse(path);
     expect(useDiffStore.getState().collapsedFiles.has(path)).toBe(true);
@@ -56,7 +56,7 @@ describe("useDiffStore", () => {
     expect(useDiffStore.getState().collapsedFiles.has(path)).toBe(false);
   });
 
-  it("toggleFileCollapse creates new Set (immutable update)", () => {
+  it("toggleFileCollapse は、元の Set を書き換えずに新しい Set を作る", () => {
     const path = "src/App.tsx";
     const before = useDiffStore.getState().collapsedFiles;
     useDiffStore.getState().toggleFileCollapse(path);
@@ -64,7 +64,7 @@ describe("useDiffStore", () => {
     expect(before).not.toBe(after);
   });
 
-  it("setIsLoading and setError manage loading state", () => {
+  it("setIsLoading と setError で、読み込みの状態を変える", () => {
     useDiffStore.getState().setIsLoading(true);
     expect(useDiffStore.getState().isLoading).toBe(true);
 
@@ -72,7 +72,7 @@ describe("useDiffStore", () => {
     expect(useDiffStore.getState().error).toBe("Something went wrong");
   });
 
-  it("setRepoPath and setRepoInfo set repo info", () => {
+  it("setRepoPath と setRepoInfo で、リポジトリの情報を入れる", () => {
     useDiffStore.getState().setRepoPath("/home/user/project");
     expect(useDiffStore.getState().repoPath).toBe("/home/user/project");
 
@@ -81,19 +81,19 @@ describe("useDiffStore", () => {
     expect(useDiffStore.getState().repoInfo).toEqual(info);
   });
 
-  it("setDiffResult to null clears previous result", () => {
+  it("setDiffResult に null を渡すと、前の差分が消える", () => {
     useDiffStore.getState().setDiffResult(mockDiffResult);
     useDiffStore.getState().setDiffResult(null);
     expect(useDiffStore.getState().diffResult).toBeNull();
   });
 
-  it("setError to null clears previous error", () => {
+  it("setError に null を渡すと、前のエラーが消える", () => {
     useDiffStore.getState().setError("failure");
     useDiffStore.getState().setError(null);
     expect(useDiffStore.getState().error).toBeNull();
   });
 
-  it("toggleFileCollapse handles multiple files independently", () => {
+  it("toggleFileCollapse は、複数のファイルを別々に扱う", () => {
     useDiffStore.getState().toggleFileCollapse("a.ts");
     useDiffStore.getState().toggleFileCollapse("b.ts");
     const collapsed = useDiffStore.getState().collapsedFiles;
@@ -106,13 +106,13 @@ describe("useDiffStore", () => {
     expect(after.has("b.ts")).toBe(true);
   });
 
-  it("setSelectedFile to null clears selection", () => {
+  it("setSelectedFile に null を渡すと、選択が外れる", () => {
     useDiffStore.getState().setSelectedFile("src/App.tsx");
     useDiffStore.getState().setSelectedFile(null);
     expect(useDiffStore.getState().selectedFile).toBeNull();
   });
 
-  it("setDiffSource supports all source types", () => {
+  it("setDiffSource は、どの種類の差分も受け付ける", () => {
     const sources = [
       { type: "uncommitted" as const },
       { type: "staged" as const },

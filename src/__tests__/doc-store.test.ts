@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 describe("useDocStore", () => {
-  it("has correct initial state", () => {
+  it("初期状態が正しい", () => {
     const s = useDocStore.getState();
     expect(s.docFiles).toEqual([]);
     expect(s.designDocs).toEqual([]);
@@ -27,7 +27,7 @@ describe("useDocStore", () => {
     expect(s.externalDocs).toEqual({});
   });
 
-  it("setDocFiles and setDesignDocs set file lists", () => {
+  it("setDocFiles と setDesignDocs で、一覧を入れる", () => {
     useDocStore.getState().setDocFiles(["a.md", "b.md"]);
     expect(useDocStore.getState().docFiles).toEqual(["a.md", "b.md"]);
 
@@ -35,14 +35,14 @@ describe("useDocStore", () => {
     expect(useDocStore.getState().designDocs).toEqual(["design.md"]);
   });
 
-  it("setDocSource switches between repo, design, and external", () => {
+  it("setDocSource で、repo、design、external を切り替える", () => {
     useDocStore.getState().setDocSource("design");
     expect(useDocStore.getState().docSource).toBe("design");
     useDocStore.getState().setDocSource("external");
     expect(useDocStore.getState().docSource).toBe("external");
   });
 
-  it("setSelectedDoc sets and clears selected doc", () => {
+  it("setSelectedDoc で、ドキュメントを選んだり外したりする", () => {
     useDocStore.getState().setSelectedDoc("architecture.md");
     expect(useDocStore.getState().selectedDoc).toBe("architecture.md");
 
@@ -50,7 +50,7 @@ describe("useDocStore", () => {
     expect(useDocStore.getState().selectedDoc).toBeNull();
   });
 
-  it("setDocContent sets and clears doc content", () => {
+  it("setDocContent で、中身を入れたり消したりする", () => {
     useDocStore.getState().setDocContent("# Architecture\nSome content");
     expect(useDocStore.getState().docContent).toBe("# Architecture\nSome content");
 
@@ -58,7 +58,7 @@ describe("useDocStore", () => {
     expect(useDocStore.getState().docContent).toBeNull();
   });
 
-  it("addExternalFolder adds a folder without duplicates", () => {
+  it("addExternalFolder は、同じフォルダを重ねて足さない", () => {
     useDocStore.getState().addExternalFolder("/home/docs");
     expect(useDocStore.getState().externalFolders).toEqual(["/home/docs"]);
 
@@ -69,7 +69,7 @@ describe("useDocStore", () => {
     expect(useDocStore.getState().externalFolders).toEqual(["/home/docs", "/other"]);
   });
 
-  it("removeExternalFolder removes folder and its docs", () => {
+  it("removeExternalFolder で、フォルダとその中のドキュメントを外す", () => {
     useDocStore.getState().addExternalFolder("/home/docs");
     useDocStore.getState().setExternalDocs("/home/docs", ["a.md"]);
     useDocStore.getState().removeExternalFolder("/home/docs");
@@ -77,12 +77,12 @@ describe("useDocStore", () => {
     expect(useDocStore.getState().externalDocs).toEqual({});
   });
 
-  it("setExternalDocs sets files for a folder", () => {
+  it("setExternalDocs で、フォルダごとの一覧を入れる", () => {
     useDocStore.getState().setExternalDocs("/docs", ["a.md", "b.md"]);
     expect(useDocStore.getState().externalDocs).toEqual({ "/docs": ["a.md", "b.md"] });
   });
 
-  it("setIsDocLoading toggles loading state", () => {
+  it("setIsDocLoading で、読み込みの状態を切り替える", () => {
     useDocStore.getState().setIsDocLoading(true);
     expect(useDocStore.getState().isDocLoading).toBe(true);
     useDocStore.getState().setIsDocLoading(false);

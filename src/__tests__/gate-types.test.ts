@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { GateComment, GateThread, GateDocThread, CommitGateData } from "../types";
 
-describe("Gate file v3 types", () => {
-  it("GateComment has required fields", () => {
+describe("gate ファイル(v3)の型", () => {
+  it("GateComment に、必要な項目がある", () => {
     const comment: GateComment = {
       id: "uuid-1a",
       body: "テストコメント",
@@ -14,7 +14,7 @@ describe("Gate file v3 types", () => {
     expect(comment.type).toBe("comment");
   });
 
-  it("GateComment supports claude author", () => {
+  it("GateComment は、claude が書いたものを表せる", () => {
     const comment: GateComment = {
       id: "uuid-1b",
       body: "AI の返信",
@@ -25,7 +25,7 @@ describe("Gate file v3 types", () => {
     expect(comment.author).toBe("claude");
   });
 
-  it("GateThread has thread-level position info and comments array", () => {
+  it("GateThread は、位置の情報とコメントの配列を持つ", () => {
     const thread: GateThread = {
       id: "uuid-1",
       file: "src/App.tsx",
@@ -49,7 +49,7 @@ describe("Gate file v3 types", () => {
     expect(thread.resolved).toBe(false);
   });
 
-  it("GateThread supports resolved state", () => {
+  it("GateThread は、解決済みを表せる", () => {
     const thread: GateThread = {
       id: "uuid-2",
       file: "src/utils.ts",
@@ -80,7 +80,7 @@ describe("Gate file v3 types", () => {
     expect(thread.comments).toHaveLength(2);
   });
 
-  it("GateDocThread has section instead of line info", () => {
+  it("GateDocThread は、行の代わりに見出しを持つ", () => {
     const docThread: GateDocThread = {
       id: "uuid-3",
       file: "architecture.md",
@@ -101,7 +101,7 @@ describe("Gate file v3 types", () => {
     expect(docThread.comments).toHaveLength(1);
   });
 
-  it("CommitGateData v3 has threads and doc_threads", () => {
+  it("CommitGateData(v3)は、threads と doc_threads を持つ", () => {
     const gate: CommitGateData = {
       version: 3,
       status: "rejected",
@@ -136,7 +136,7 @@ describe("Gate file v3 types", () => {
     expect(gate.doc_threads).toHaveLength(0);
   });
 
-  it("CommitGateData supports approved status", () => {
+  it("CommitGateData は、approved を表せる", () => {
     const gate: CommitGateData = {
       version: 3,
       status: "approved",
