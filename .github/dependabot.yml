@@ -1,7 +1,7 @@
 version: 2
 
 updates:
-  # ── npm (frontend + devDependencies) ──
+  # ── npm (フロントエンドと開発用の依存) ──
   - package-ecosystem: "npm"
     directory: "/"
     schedule:

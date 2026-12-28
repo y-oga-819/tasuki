@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Gate: only maintainers (write access or above) can trigger a release
+  # リリースを始められるのは、書き込み権限のある人だけにする
   authorize:
     name: Authorize
     runs-on: ubuntu-latest
