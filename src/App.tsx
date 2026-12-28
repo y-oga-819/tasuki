@@ -150,8 +150,12 @@ const App: React.FC = () => {
   // Watch for file changes (HEAD SHA detection + stale banner + focus auto-refresh)
   useFileWatcher(refetch);
 
+  const Pool: typeof WorkerPoolContextProvider = location.search.includes("nopool")
+    ? (({ children }) => <>{children}</>) as typeof WorkerPoolContextProvider
+    : WorkerPoolContextProvider;
+
   return (
-    <WorkerPoolContextProvider
+    <Pool
       poolOptions={{
         workerFactory: () =>
           new Worker(
@@ -189,7 +193,7 @@ const App: React.FC = () => {
         </div>
       </ErrorBoundary>
       </TerminalManagerProvider>
-    </WorkerPoolContextProvider>
+    </Pool>
   );
 };
 

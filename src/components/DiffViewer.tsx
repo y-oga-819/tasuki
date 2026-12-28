@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useState } from "react";
-import { MultiFileDiff, PatchDiff, Virtualizer } from "@pierre/diffs/react";
+import { MultiFileDiff, PatchDiff, Virtualizer as PierreVirtualizer } from "@pierre/diffs/react";
 import type {
   DiffLineAnnotation,
 } from "@pierre/diffs/react";
@@ -16,6 +16,10 @@ import { useEditorStore } from "../store/editorStore";
 import { useReviewStore } from "../store/reviewStore";
 import type { CommentFormTarget } from "../store/editorStore";
 import s from "./DiffViewer.module.css";
+
+const Virtualizer: typeof PierreVirtualizer = location.search.includes("novirt")
+  ? (({ children }) => <>{children}</>) as typeof PierreVirtualizer
+  : PierreVirtualizer;
 
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
