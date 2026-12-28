@@ -1,6 +1,6 @@
-/* ReviewPanel — component-scoped styles */
+/* ReviewPanel のスタイル */
 
-/* E2E test references .review-panel by class */
+/* ReviewPanel.tsx が、クラス名を文字列で指定している */
 :global(.review-panel) {
   height: 100%;
   background: var(--color-bg-secondary);
@@ -39,7 +39,7 @@
   text-align: center;
 }
 
-/* Comment list */
+/* コメントの一覧 */
 .commentList {
   list-style: none;
 }
@@ -90,7 +90,7 @@
   white-space: pre-wrap;
 }
 
-/* Author badge */
+/* 書いた人のバッジ */
 .authorBadge {
   display: inline-block;
   font-size: var(--font-size-xs, 11px);
@@ -112,7 +112,7 @@
   background: rgba(168, 85, 247, 0.12);
 }
 
-/* Comment Resolution */
+/* 解決済みのコメント */
 .resolved {
   opacity: 0.6;
 }
@@ -127,7 +127,7 @@
   font-weight: 700;
 }
 
-/* Thread cards */
+/* スレッドのカード */
 .threadCard {
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-border-secondary);
@@ -192,7 +192,7 @@
   background: rgba(248, 81, 73, 0.1);
 }
 
-/* Thread replies — card layout with indent bar */
+/* スレッドの返信。字下げと縦線を付けたカードにする */
 .threadReply {
   display: flex;
   gap: var(--space-2);
@@ -220,7 +220,7 @@
   margin-top: 2px;
 }
 
-/* Thread footer (reply input + actions) */
+/* スレッドの下の部分(返信の入力欄とボタン) */
 .threadFooter {
   margin-top: var(--space-2);
   display: flex;
@@ -251,7 +251,7 @@
   justify-content: flex-end;
 }
 
-/* Resolved thread variant */
+/* 解決済みのスレッド */
 .threadResolved {
   opacity: 0.6;
 }
@@ -261,7 +261,7 @@
   text-decoration-color: var(--color-text-tertiary);
 }
 
-/* Resolved section (collapsible <details>) */
+/* 解決済みの欄(<details> で開け閉めする) */
 .resolvedSection {
   border-top: 1px solid var(--color-border-secondary);
 }
@@ -279,14 +279,14 @@
   background: var(--color-bg-tertiary);
 }
 
-/* Review header actions */
+/* 見出しの右のボタン */
 .headerActions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-/* Gate status badge */
+/* gate の状態のバッジ */
 .gateBadge {
   font-size: var(--font-size-sm);
   padding: var(--space-1) var(--space-2);
@@ -313,7 +313,7 @@
   color: var(--color-request-changes);
 }
 
-/* Verdict area */
+/* 承認と差し戻しの欄 */
 .verdict {
   display: flex;
   align-items: center;

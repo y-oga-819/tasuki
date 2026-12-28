@@ -1,4 +1,4 @@
-/* FileSidebar — component-scoped styles */
+/* FileSidebar のスタイル */
 
 .sidebar {
   flex-shrink: 0;
@@ -76,7 +76,7 @@
   transform: rotate(-90deg);
 }
 
-/* Collapsible content animation using grid */
+/* 欄を開け閉めする動き(grid を使う) */
 .collapse {
   display: grid;
   grid-template-rows: 1fr;
@@ -96,7 +96,7 @@
   min-height: 0;
 }
 
-/* Diff source toggle (All / Staged / Unstaged) */
+/* 差分の種類の切り替え(All / Staged / Unstaged) */
 .diffSourceToggle {
   display: flex;
   gap: 1px;
@@ -188,7 +188,7 @@
   font-size: var(--font-size-sm);
 }
 
-/* Changed Files section stretches to fill sidebar */
+/* Changed Files の欄を、サイドバーの残りの高さまで広げる */
 .section:last-child {
   flex: 1;
   min-height: 0;
@@ -221,7 +221,7 @@
   list-style: none;
 }
 
-/* E2E tests reference .file-item and .tree-dir by class */
+/* .file-item と .tree-dir は、E2E テストがクラス名で探す */
 :global(.file-item) {
   display: flex;
   align-items: center;
@@ -291,7 +291,7 @@
   font-family: var(--font-mono);
 }
 
-/* Tree directory items */
+/* 階層表示のフォルダ */
 :global(.tree-dir) {
   color: var(--color-text-secondary);
   font-weight: 500;
@@ -350,7 +350,7 @@
   padding: 0 var(--space-1);
 }
 
-/* --- Add Folder Button (Sidebar) --- */
+/* --- Add Folder ボタン --- */
 .addFolderSection {
   padding: var(--space-2) var(--space-3);
 }

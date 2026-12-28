@@ -1,4 +1,4 @@
-/* DiffPane — component-scoped styles */
+/* DiffPane のスタイル */
 
 .wrapper {
   display: flex;
@@ -13,7 +13,7 @@
   min-height: 0;
 }
 
-/* Limit paint/layout scope per diff file to prevent cross-file reflows */
+/* レイアウトと描画の範囲をファイルごとに区切り、ほかのファイルのレイアウトに影響させない */
 .scrollContainer > div > [data-file-path] {
   contain: content;
 }
