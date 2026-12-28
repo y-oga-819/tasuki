@@ -195,3 +195,7 @@
   width: 100%;
   text-align: left;
 }
+
+.callerPath {
+  color: var(--color-text-muted);
+}
