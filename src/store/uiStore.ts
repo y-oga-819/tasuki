@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { DisplayMode, RightPaneMode, DiffLayout } from "../types";
 
-/** Overflow mode for diff lines (Pierre-native) */
+/** 長い行の表示方法(Pierre の設定と同じ値) */
 export type DiffOverflow = "scroll" | "wrap";
 
 interface UiState {

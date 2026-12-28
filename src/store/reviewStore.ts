@@ -6,14 +6,14 @@ import type {
   GateStatus,
 } from "../types";
 
-/** Review status: approved or rejected (maps to gate file status) */
+/** レビューの状態。承認か差し戻し(gate ファイルの status と同じ) */
 export type ReviewStatus = "approved" | "rejected" | null;
 
-/** Empty array singleton to avoid unnecessary re-renders */
+/** 毎回新しい配列を作って描き直しが起きないように、空の配列を使い回す */
 const EMPTY_THREADS: ReviewThread[] = [];
 
 interface ReviewState {
-  // Thread-based review comments (keyed by file path)
+  // レビューのスレッド(ファイルのパスごと)
   threads: Map<string, ReviewThread[]>;
   addThread: (filePath: string, root: ReviewComment) => void;
   addReply: (threadId: string, body: string, author?: "human" | "claude") => void;
@@ -21,12 +21,12 @@ interface ReviewState {
   unresolveThread: (threadId: string) => void;
   removeThread: (threadId: string) => void;
   getFileThreads: (filePath: string) => ReviewThread[];
-  /** Flat list of all threads for iteration */
+  /** すべてのスレッドを、1つの配列で返す */
   getAllThreads: () => ReviewThread[];
-  /** Replace all threads (for persistence restore) */
+  /** すべてのスレッドを入れ替える(保存した状態の復元に使う) */
   setThreads: (threads: ReviewThread[]) => void;
 
-  // Doc comments (kept as flat array — simpler model)
+  // ドキュメントへのコメント(スレッドにせず、1つの配列で持つ)
   docComments: DocComment[];
   addDocComment: (comment: DocComment) => void;
   removeDocComment: (id: string) => void;
@@ -34,16 +34,16 @@ interface ReviewState {
   unresolveDocComment: (id: string) => void;
   setDocComments: (comments: DocComment[]) => void;
 
-  // Review status
+  // レビューの状態
   status: ReviewStatus;
   setStatus: (status: ReviewStatus) => void;
 
-  // Commit gate
+  // コミットゲート
   gateStatus: GateStatus;
   setGateStatus: (status: GateStatus) => void;
 }
 
-/** Build a new Map with an updated thread list for a given file */
+/** 指定したスレッドを書き換えた、新しい Map を作る */
 function updateThreadInMap(
   threads: Map<string, ReviewThread[]>,
   threadId: string,
@@ -56,7 +56,7 @@ function updateThreadInMap(
 
     const updated = updater(fileThreads[idx]);
     if (updated === null) {
-      // Remove thread
+      // スレッドを消す
       const filtered = fileThreads.filter((_, i) => i !== idx);
       if (filtered.length === 0) {
         next.delete(filePath);
@@ -70,10 +70,10 @@ function updateThreadInMap(
     }
     return next;
   }
-  return threads; // not found, no change
+  return threads; // 見つからなければ、何も変えない
 }
 
-/** Convert flat thread array to Map<filePath, threads[]> */
+/** スレッドの配列を、Map<ファイルのパス, スレッドの配列> に変える */
 function threadsToMap(threads: ReviewThread[]): Map<string, ReviewThread[]> {
   const map = new Map<string, ReviewThread[]>();
   for (const thread of threads) {
@@ -86,7 +86,7 @@ function threadsToMap(threads: ReviewThread[]): Map<string, ReviewThread[]> {
 }
 
 export const useReviewStore = create<ReviewState>((set, get) => ({
-  // Thread-based review comments
+  // レビューのスレッド
   threads: new Map(),
 
   addThread: (filePath, root) =>
@@ -162,7 +162,7 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
   setThreads: (threads) =>
     set({ threads: threadsToMap(threads) }),
 
-  // Doc comments
+  // ドキュメントへのコメント
   docComments: [],
   addDocComment: (comment) =>
     set((state) => ({ docComments: [...state.docComments, comment] })),
@@ -184,11 +184,11 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     })),
   setDocComments: (docComments) => set({ docComments }),
 
-  // Review status
+  // レビューの状態
   status: null,
   setStatus: (status) => set({ status }),
 
-  // Commit gate
+  // コミットゲート
   gateStatus: "none",
   setGateStatus: (status) => set({ gateStatus: status }),
 }));

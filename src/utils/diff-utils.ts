@@ -1,21 +1,21 @@
 import { cleanLastNewline } from "@pierre/diffs";
 import type { FileDiff } from "../types";
 
-/** Get a code snippet from a file diff at specified line range */
+/** ファイルの差分から、指定した行のコードを取り出す */
 export function getCodeSnippet(
   fileDiff: FileDiff,
   lineStart: number,
   lineEnd: number,
 ): string {
-  // Prefer extracting from new_content directly (Pierre-native path)
+  // new_content があれば、そこから取り出す
   if (fileDiff.new_content != null) {
     const allLines = fileDiff.new_content.split("\n");
-    // lineStart/lineEnd are 1-indexed
+    // lineStart と lineEnd は 1 から数える
     return allLines.slice(lineStart - 1, lineEnd).join("\n");
   }
 
-  // Fallback: extract from hunk line data
-  // Use new_lineno to match new-side lines; skip deleted lines (new_lineno=null)
+  // new_content がなければ、hunk の行から取り出す。
+  // new_lineno で変更後の行を選び、消した行(new_lineno=null)は飛ばす
   const lines: string[] = [];
   for (const hunk of fileDiff.hunks) {
     for (const line of hunk.lines) {
@@ -53,26 +53,26 @@ export function getContentCacheKey(
   return `${side}:${name}:${hash.toString(36)}`;
 }
 
-/** Format a line reference string (e.g. "L10" or "L10-15") */
+/** 行の表記を作る(例: "L10"、"L10-15") */
 export function formatLineRef(lineStart: number, lineEnd: number): string {
   return lineStart === lineEnd
     ? `L${lineStart}`
     : `L${lineStart}-${lineEnd}`;
 }
 
-/** Get a display-friendly file name */
+/** パスからファイル名を取り出す */
 export function getFileName(path: string): string {
   const parts = path.split("/");
   return parts[parts.length - 1];
 }
 
-/** Get the directory part of a path */
+/** パスからフォルダの部分を取り出す */
 export function getFileDir(path: string): string {
   const parts = path.split("/");
   return parts.slice(0, -1).join("/");
 }
 
-/** Status → { color, label } mapping */
+/** 状態ごとの色と記号 */
 const STATUS_MAP: Record<string, { color: string; label: string }> = {
   added:    { color: "var(--color-added)",    label: "A" },
   deleted:  { color: "var(--color-deleted)",  label: "D" },
@@ -81,19 +81,19 @@ const STATUS_MAP: Record<string, { color: string; label: string }> = {
   copied:   { color: "var(--color-text-secondary)", label: "C" },
 };
 
-/** Get status badge color */
+/** 状態の色を返す */
 export function getStatusColor(status: string): string {
   return STATUS_MAP[status]?.color ?? "var(--color-text-secondary)";
 }
 
-/** Get status label */
+/** 状態の記号を返す */
 export function getStatusLabel(status: string): string {
   return STATUS_MAP[status]?.label ?? "?";
 }
 
 /**
- * Generate a full git-format patch string for use with PatchDiff.
- * Only used as fallback when old_content/new_content are unavailable.
+ * PatchDiff に渡す、git 形式の patch を作る。
+ * old_content と new_content がないときだけ使う。
  */
 export function generateGitPatch(fileDiff: FileDiff): string {
   const lines: string[] = [];

@@ -1,7 +1,7 @@
 /**
- * Store entry point — re-exports domain-specific stores.
+ * ストアの入口。
  *
- * Import directly from the domain stores:
+ * ストアは、それぞれのファイルから直接 import する:
  *   import { useUiStore }      from "../store/uiStore";
  *   import { useDiffStore }    from "../store/diffStore";
  *   import { useDocStore }     from "../store/docStore";
@@ -17,12 +17,12 @@ import { useReviewStore } from "./reviewStore";
 
 export { useUiStore, useDiffStore, useDocStore, useEditorStore, useReviewStore };
 
-// Re-export types previously exported from this module
+// 以前からこのファイルで公開している型
 export type { CommentFormTarget } from "./editorStore";
 export type { DiffOverflow } from "./uiStore";
 
-// Expose a combined proxy for e2e tests in development mode.
-// E2E helpers call __zustandStore.getState().someAction(...).
+// 開発中だけ、E2E テスト用にすべてのストアをまとめて公開する。
+// E2E テストは __zustandStore.getState().someAction(...) の形で呼ぶ。
 if (import.meta.env.DEV && typeof window !== "undefined") {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (window as any).__zustandStore = {

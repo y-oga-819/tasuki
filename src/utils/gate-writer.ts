@@ -2,8 +2,8 @@ import type { GateThread, GateDocThread } from "../types";
 import * as api from "./tauri-api";
 
 /**
- * Module-level hash of the last gate file content we wrote.
- * Used by useReviewPersistence's watcher to skip self-triggered events.
+ * 最後に書いた gate ファイルの中身。
+ * useReviewPersistence が、自分で書いた変更を飛ばすために使う。
  */
 let lastWrittenHash: string | null = null;
 
@@ -16,8 +16,8 @@ export function clearLastWrittenHash(): void {
 }
 
 /**
- * Write gate file and update the hash so the file watcher can
- * distinguish self-writes from external changes.
+ * gate ファイルを書き、中身を覚えておく。
+ * ファイルの監視が、自分で書いた変更とほかからの変更を見分けられるようになる。
  */
 export async function writeGateFile(
   status: "approved" | "rejected",

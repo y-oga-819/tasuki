@@ -2,20 +2,19 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { InteractionManager } from "@pierre/diffs";
 import App from "./App";
-import "./store"; // side-effect: exposes __zustandStore for E2E tests in DEV
+import "./store"; // 開発中だけ、E2E テスト用に __zustandStore を公開する
 import "./styles/tokens.css";
 import "./styles/reset.css";
 import "./styles/global.css";
 import "./styles/pierre.css";
 import "./styles/responsive.css";
 
-// Patch: prevent InteractionManager.setSelection from throwing when
-// the selection cannot be mapped to the DOM after a re-render (e.g.
-// when annotations trigger a full diff rebuild). The original
-// renderSelection() throws an Error that propagates through
-// useLayoutEffect and crashes the entire React tree.
-// renderSelection is an arrow-function instance property so we patch
-// setSelection (a prototype method that calls renderSelection).
+// InteractionManager.setSelection がエラーを投げないようにする。
+// コメントを付けて差分が作り直されると、選択した行が DOM に見つからないことがある。
+// そのとき元の renderSelection() はエラーを投げ、useLayoutEffect を通って
+// React の画面全体が落ちる。
+// renderSelection はインスタンスごとの関数で差し替えられないため、
+// それを呼ぶ setSelection(プロトタイプのメソッド)を差し替える。
 const origSetSelection = InteractionManager.prototype.setSelection;
 InteractionManager.prototype.setSelection = function (...args) {
   try {

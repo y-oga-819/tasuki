@@ -1,9 +1,9 @@
 /**
- * Unified application logger.
+ * アプリ全体で使うログ。
  *
- * Provides a central place for non-fatal warnings and errors that occur in
- * hooks and background operations (file watcher, review persistence, etc.).
- * Entries are buffered in memory and can be subscribed to for UI display.
+ * hook や裏で動く処理(ファイルの監視、レビューの保存など)で起きた、
+ * 止めるほどではない警告とエラーを 1 か所に集める。
+ * 記録はメモリに残り、購読すれば画面にも出せる。
  */
 
 export interface LogEntry {
@@ -51,7 +51,7 @@ class AppLogger {
     for (const fn of this.subscribers) {
       fn(entry);
     }
-    // Mirror to console for development visibility
+    // 開発中に見えるように、コンソールにも出す
     if (entry.level === "error") {
       console.error(`[${entry.context}] ${entry.message}`, entry.error ?? "");
     } else {

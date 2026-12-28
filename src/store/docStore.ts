@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 interface DocState {
-  // Document files
+  // ドキュメントの一覧
   docFiles: string[];
   setDocFiles: (files: string[]) => void;
   designDocs: string[];
@@ -9,7 +9,7 @@ interface DocState {
   reviewDocs: string[];
   setReviewDocs: (docs: string[]) => void;
 
-  // Selected document
+  // 選択中のドキュメント
   selectedDoc: string | null;
   setSelectedDoc: (path: string | null) => void;
   docContent: string | null;
@@ -17,11 +17,11 @@ interface DocState {
   docSource: "repo" | "design" | "review" | "external";
   setDocSource: (source: "repo" | "design" | "review" | "external") => void;
 
-  // Loading state
+  // 読み込み中か
   isDocLoading: boolean;
   setIsDocLoading: (loading: boolean) => void;
 
-  // External folders
+  // 外部のフォルダ
   externalFolders: string[];
   addExternalFolder: (folder: string) => void;
   removeExternalFolder: (folder: string) => void;

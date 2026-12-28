@@ -8,7 +8,7 @@ export interface FileTreeNode {
   fileDiff?: FileDiff;
 }
 
-/** Collapse single-child directories (e.g., src/components → src/components) */
+/** 子が1つだけのフォルダをまとめる(例: src の中が components だけなら src/components) */
 export function collapseNode(node: FileTreeNode): FileTreeNode {
   if (
     node.isDir &&
@@ -28,7 +28,7 @@ export function collapseNode(node: FileTreeNode): FileTreeNode {
   };
 }
 
-/** Sort: directories first, then alphabetically */
+/** フォルダを先に、同じ種類の中はアルファベット順に並べる */
 export function sortTreeNodes(nodes: FileTreeNode[]): FileTreeNode[] {
   return nodes
     .map((n) => ({ ...n, children: sortTreeNodes(n.children) }))
@@ -38,7 +38,7 @@ export function sortTreeNodes(nodes: FileTreeNode[]): FileTreeNode[] {
     });
 }
 
-/** Build a tree from flat file paths, collapsing single-child directories */
+/** ファイルのパスから階層を作り、子が1つだけのフォルダをまとめる */
 export function buildFileTree(files: FileDiff[]): FileTreeNode[] {
   const root: FileTreeNode = {
     name: "",
@@ -84,7 +84,7 @@ export function buildFileTree(files: FileDiff[]): FileTreeNode[] {
   return sortTreeNodes(root.children.map(collapseNode));
 }
 
-/** Build a tree from plain path strings (no FileDiff) */
+/** パスの文字列から階層を作る(FileDiff は付けない) */
 export function buildPathTree(paths: string[]): FileTreeNode[] {
   const root: FileTreeNode = {
     name: "",
@@ -129,13 +129,13 @@ export function buildPathTree(paths: string[]): FileTreeNode[] {
   return sortTreeNodes(root.children.map(collapseNode));
 }
 
-/** Flattened node for virtualized rendering */
+/** 見えている分だけを描くために、階層を 1 列に並べたときの 1 行 */
 export interface FlatNode {
   node: FileTreeNode;
   depth: number;
 }
 
-/** Flatten a tree into a linear array, skipping children of collapsed dirs */
+/** 階層を 1 列に並べる。閉じたフォルダの中は飛ばす */
 export function flattenTree(
   nodes: FileTreeNode[],
   collapsedDirs: Set<string>,

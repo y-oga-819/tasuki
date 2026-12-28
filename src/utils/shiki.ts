@@ -28,13 +28,10 @@ function detectLang(filePath: string): string {
   return LANG_MAP[ext] ?? "typescript";
 }
 
-/**
- * Highlight code using Shiki.
- * Returns HTML string with syntax highlighting.
- */
+/** Shiki でコードに色を付け、HTML の文字列で返す。 */
 export async function highlightCode(code: string, filePath: string): Promise<string> {
   if (typeof window === "undefined") {
-    // Node environment (Vitest) — return plain text wrapped in pre
+    // Node(Vitest)では、色を付けずに <pre> で包んで返す
     return `<pre><code>${escapeHtml(code)}</code></pre>`;
   }
 

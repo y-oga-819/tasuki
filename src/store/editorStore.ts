@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { SelectedLineRange } from "@pierre/diffs";
 
-/** Target line where the comment form is being shown */
+/** コメントの入力欄を出している行 */
 export interface CommentFormTarget {
   filePath: string;
   lineNumber: number;
@@ -10,7 +10,7 @@ export interface CommentFormTarget {
   selectionEnd: number;
 }
 
-/** Unified line selection (file + range as single object) */
+/** 選択中の行(ファイルと範囲をまとめたもの) */
 export interface LineSelection {
   file: string;
   range: SelectedLineRange;
@@ -23,11 +23,11 @@ interface CommentForm {
 }
 
 interface EditorState {
-  // Line selection (unified)
+  // 選択中の行
   lineSelection: LineSelection | null;
   setLineSelection: (range: SelectedLineRange | null, filePath?: string | null) => void;
 
-  // Comment form
+  // コメントの入力欄
   commentFormTarget: CommentFormTarget | null;
   setCommentFormTarget: (target: CommentFormTarget | null) => void;
   commentDraft: string;
@@ -37,7 +37,7 @@ interface EditorState {
   /** 差分を切り替えるとき、今の入力欄をしまい、切り替え先の入力欄を戻す */
   switchCommentForm: (from: string, to: string) => void;
 
-  // Diff search state (persists across file switches) [M7]
+  // 差分の検索(ファイルを切り替えても残る)[M7]
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   searchMatches: number;

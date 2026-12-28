@@ -2,33 +2,33 @@ import { create } from "zustand";
 import type { DiffResult, DiffSource, RepoInfo } from "../types";
 import { useEditorStore } from "./editorStore";
 
-// Re-export types that consumers may need
+// ほかのファイルから使えるように、型を公開する
 export type { DiffResult };
 
 interface DiffState {
-  // Data
+  // 差分
   diffResult: DiffResult | null;
   setDiffResult: (result: DiffResult | null) => void;
   diffSource: DiffSource;
   setDiffSource: (source: DiffSource) => void;
 
-  // Files
+  // ファイル
   selectedFile: string | null;
   setSelectedFile: (path: string | null) => void;
   collapsedFiles: Set<string>;
   toggleFileCollapse: (path: string) => void;
 
-  // Loading
+  // 読み込み
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
   error: string | null;
   setError: (error: string | null) => void;
 
-  // Staleness (file watcher detected changes but diff not yet refreshed)
+  // 差分が古いか(ファイルの変更に気づいたが、まだ差分を更新していない)
   isStale: boolean;
   setIsStale: (stale: boolean) => void;
 
-  // Repo info
+  // リポジトリの情報
   repoPath: string;
   setRepoPath: (path: string) => void;
   repoInfo: RepoInfo | null;
@@ -36,7 +36,7 @@ interface DiffState {
 }
 
 export const useDiffStore = create<DiffState>((set, get) => ({
-  // Data
+  // 差分
   diffResult: null,
   setDiffResult: (result) => set({ diffResult: result }),
   diffSource: { type: "uncommitted" },
@@ -48,7 +48,7 @@ export const useDiffStore = create<DiffState>((set, get) => ({
     set({ diffSource: source });
   },
 
-  // Files
+  // ファイル
   selectedFile: null,
   setSelectedFile: (path) => set({ selectedFile: path }),
   collapsedFiles: new Set<string>(),
@@ -63,17 +63,17 @@ export const useDiffStore = create<DiffState>((set, get) => ({
       return { collapsedFiles: next };
     }),
 
-  // Loading
+  // 読み込み
   isLoading: false,
   setIsLoading: (loading) => set({ isLoading: loading }),
   error: null,
   setError: (error) => set({ error }),
 
-  // Staleness
+  // 差分が古いか
   isStale: false,
   setIsStale: (stale) => set({ isStale: stale }),
 
-  // Repo info
+  // リポジトリの情報
   repoPath: "",
   setRepoPath: (path) => set({ repoPath: path }),
   repoInfo: null,
