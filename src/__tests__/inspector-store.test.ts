@@ -169,10 +169,10 @@ describe("useInspectorStore", () => {
     });
 
     const newCallers = [
-      { name: "caller1", kind: "function", file_path: "a.ts", line: 1, character: 0, code_snippet: "" },
+      { name: "caller1", kind: "function", file_path: "a.ts", line: 1, character: 0, code_snippet: "", call_lines: [] },
     ];
     const newCallees = [
-      { name: "callee1", kind: "function", file_path: "b.ts", line: 5, character: 0, code_snippet: "" },
+      { name: "callee1", kind: "function", file_path: "b.ts", line: 5, character: 0, code_snippet: "", call_lines: [] },
     ];
 
     useInspectorStore.getState().updateMethodCallers(0, newCallers, newCallees);

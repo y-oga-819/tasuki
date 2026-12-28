@@ -38,9 +38,12 @@ pub struct CallHierarchyCall {
     pub name: String,
     pub kind: String,
     pub file_path: String,
+    /// 関数の名前がある位置。この位置を渡すと、さらに上の呼び出し元を調べられる
     pub line: u32,
     pub character: u32,
     pub code_snippet: String,
+    /// 呼び出し元の中で、実際に呼んでいる行 (0始まり)。呼び出し先では空
+    pub call_lines: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -771,8 +774,9 @@ fn parse_incoming_calls(value: &Value) -> Vec<CallHierarchyCall> {
         Value::Array(arr) => arr
             .iter()
             .filter_map(|v| {
-                let from = v.get("from")?;
-                parse_call_hierarchy_item(from)
+                let mut call = parse_call_hierarchy_item(v.get("from")?)?;
+                call.call_lines = parse_call_lines(v.get("fromRanges"));
+                Some(call)
             })
             .collect(),
         _ => vec![],
@@ -793,6 +797,19 @@ fn parse_outgoing_calls(value: &Value) -> Vec<CallHierarchyCall> {
     }
 }
 
+/// fromRanges から、呼んでいる行を小さい順に重複なしで取り出す。
+fn parse_call_lines(from_ranges: Option<&Value>) -> Vec<u32> {
+    let ranges = from_ranges.and_then(Value::as_array);
+    let mut lines: Vec<u32> = ranges
+        .into_iter()
+        .flatten()
+        .filter_map(|range| Some(range.get("start")?.get("line")?.as_u64()? as u32))
+        .collect();
+    lines.sort_unstable();
+    lines.dedup();
+    lines
+}
+
 fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     let name = item.get("name")?.as_str()?.to_string();
     let kind_num = item.get("kind")?.as_u64()?;
@@ -801,7 +818,8 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     let uri = item.get("uri")?.as_str()?;
     let file_path = uri_to_path(uri);
 
-    let range = item.get("range")?;
+    // range は手前のコメントや export から始まることがあるので、名前の位置を使う
+    let range = item.get("selectionRange").or_else(|| item.get("range"))?;
     let start = range.get("start")?;
 
     Some(CallHierarchyCall {
@@ -811,6 +829,7 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
         line: start.get("line")?.as_u64()? as u32,
         character: start.get("character")?.as_u64()? as u32,
         code_snippet: String::new(), // Will be filled by caller if needed
+        call_lines: Vec::new(),
     })
 }
 
@@ -922,6 +941,29 @@ mod tests {
         assert_eq!(methods.len(), 1);
         assert_eq!(methods[0].change_type, "modified");
         assert_eq!(methods[0].changed_lines.len(), 4);
+    }
+
+    #[test]
+    fn 呼び出し元の_名前の位置と_呼んでいる行を取り出す() {
+        let response = json!([{
+            "from": {
+                "name": "save",
+                "kind": 12,
+                "uri": "file:///repo/src/save.ts",
+                "range": { "start": { "line": 3, "character": 0 }, "end": { "line": 20, "character": 1 } },
+                "selectionRange": { "start": { "line": 5, "character": 16 }, "end": { "line": 5, "character": 20 } }
+            },
+            "fromRanges": [
+                { "start": { "line": 12, "character": 4 }, "end": { "line": 12, "character": 9 } },
+                { "start": { "line": 8, "character": 4 }, "end": { "line": 8, "character": 9 } },
+                { "start": { "line": 8, "character": 20 }, "end": { "line": 8, "character": 25 } }
+            ]
+        }]);
+
+        let calls = parse_incoming_calls(&response);
+        assert_eq!(calls.len(), 1);
+        assert_eq!((calls[0].line, calls[0].character), (5, 16));
+        assert_eq!(calls[0].call_lines, vec![8, 12]);
     }
 
     #[test]

@@ -203,6 +203,8 @@ export interface CallHierarchyCall {
   line: number;
   character: number;
   code_snippet: string;
+  /** 呼び出し元の中で、実際に呼んでいる行 (0始まり)。呼び出し先では空 */
+  call_lines: number[];
 }
 
 /** Result of automatic diff analysis — one per changed method */
