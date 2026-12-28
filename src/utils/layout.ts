@@ -1,15 +1,13 @@
-/** Minimum left-side ratio in split mode. */
+/** Split の画面で、左側の比率の最小 */
 export const MIN_SPLIT_RATIO = 0.5;
 
-/** Maximum left-side ratio in split mode. */
+/** Split の画面で、左側の比率の最大 */
 export const MAX_SPLIT_RATIO = 0.8;
 
-/** Maximum pixel width of the right pane (split & viewer). */
+/** 右側の最大の幅(px)。Split と Viewer で使う */
 export const MAX_RIGHT_WIDTH = 900;
 
-/**
- * Clamp a left/right split ratio so the right pane never exceeds maxRightWidth.
- */
+/** 右側の幅が maxRightWidth を超えないように、左側の比率をそろえる。 */
 export function clampSplitRatio(
   ratio: number,
   containerWidth: number,

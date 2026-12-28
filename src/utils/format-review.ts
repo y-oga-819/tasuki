@@ -2,7 +2,7 @@ import type { ReviewComment, ReviewThread, DocComment } from "../types";
 import type { ReviewStatus } from "../store/reviewStore";
 import { formatLineRef } from "./diff-utils";
 
-/** Generate the structured review prompt for Copy All */
+/** Copy All でコピーする、レビュー全体の文章を作る */
 export function formatReviewPrompt(
   threads: ReviewThread[],
   docComments: DocComment[],
@@ -10,7 +10,7 @@ export function formatReviewPrompt(
 ): string {
   const parts: string[] = [];
 
-  // Header with status
+  // 状態を入れた見出し
   const statusLabel =
     status === "approved"
       ? "Approve"
@@ -19,7 +19,7 @@ export function formatReviewPrompt(
         : "Comments";
   parts.push(`## Review Result: ${statusLabel}\n`);
 
-  // Group threads by file
+  // スレッドをファイルごとにまとめる
   const byFile = new Map<string, ReviewThread[]>();
   for (const thread of threads) {
     const filePath = thread.root.file_path;
@@ -28,7 +28,7 @@ export function formatReviewPrompt(
     byFile.set(filePath, existing);
   }
 
-  // Output code threads
+  // コードへのスレッド
   for (const [filePath, fileThreads] of byFile) {
     parts.push(`### ${filePath}`);
     for (const thread of fileThreads) {
@@ -42,7 +42,7 @@ export function formatReviewPrompt(
         parts.push(snippetLines);
       }
       parts.push(`  ${c.body}`);
-      // Include replies
+      // 返信も入れる
       for (const reply of thread.replies) {
         parts.push(`  ↳ ${reply.body} — ${reply.author}`);
       }
@@ -53,7 +53,7 @@ export function formatReviewPrompt(
     }
   }
 
-  // Output doc comments
+  // ドキュメントへのコメント
   if (docComments.length > 0) {
     const docByFile = new Map<string, DocComment[]>();
     for (const comment of docComments) {
@@ -75,7 +75,7 @@ export function formatReviewPrompt(
     }
   }
 
-  // Summary
+  // まとめ
   if (status === "approved") {
     parts.push("### Summary");
     parts.push("LGTM. Changes look good.");
@@ -87,7 +87,7 @@ export function formatReviewPrompt(
   return parts.join("\n");
 }
 
-/** Format a single comment (thread root) for Copy Prompt */
+/** スレッドの最初のコメント 1 件を、コピー用の文章にする */
 export function formatSingleComment(comment: ReviewComment): string {
   const parts = [`${comment.file_path}:${formatLineRef(comment.line_start, comment.line_end)}`];
 

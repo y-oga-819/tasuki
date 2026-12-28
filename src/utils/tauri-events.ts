@@ -1,4 +1,4 @@
-/** Unified event bus for Tauri and browser environments. */
+/** Tauri とブラウザで同じように使えるイベントの窓口 */
 export interface EventBus {
   listen<T>(event: string, handler: (payload: T) => void): Promise<() => void>;
   emit<T>(event: string, payload: T): void;
@@ -6,7 +6,7 @@ export interface EventBus {
 
 const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
 
-/** Tauri environment: wraps @tauri-apps/api/event. */
+/** Tauri 用。@tauri-apps/api/event を使う */
 function createTauriEventBus(): EventBus {
   return {
     async listen<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
@@ -14,12 +14,12 @@ function createTauriEventBus(): EventBus {
       return listen<T>(event, (e) => handler(e.payload));
     },
     emit(): void {
-      // In Tauri, events are emitted from the Rust backend; frontend emit is a no-op.
+      // Tauri では Rust 側がイベントを送るので、フロントエンドからは何も送らない
     },
   };
 }
 
-/** Browser environment: EventTarget-based implementation (allows emit from tests). */
+/** ブラウザ用。EventTarget で作る(テストからイベントを送れる) */
 function createBrowserEventBus(): EventBus {
   const target = new EventTarget();
 
@@ -35,5 +35,5 @@ function createBrowserEventBus(): EventBus {
   };
 }
 
-/** Global singleton event bus. */
+/** アプリ全体で1つだけ使う、イベントの窓口 */
 export const eventBus: EventBus = isTauri ? createTauriEventBus() : createBrowserEventBus();
