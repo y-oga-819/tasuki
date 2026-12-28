@@ -77,11 +77,11 @@ The **Copy All** button is disabled when there are no comments.
 ### Approve
 
 - Requires all comments to be resolved
-- Writes a gate file (`/tmp/tasuki/{repo}/{branch}/review.json`)
-- The git pre-commit hook checks this file and allows the commit
+- Records the content on screen as approved (`.git/tasuki/approvals.json`)
+- The commit gate hook allows commits while the files still have that content
 
 ### Reject
 
 - Available at any time, regardless of comment status
-- Blocks the commit via the gate file
+- Blocks the commit, and withdraws approval of the files on screen
 - Unresolved comments are available for export
