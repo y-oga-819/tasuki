@@ -7,7 +7,7 @@ interface ResizablePaneProps {
   defaultRatio?: number;
   minRatio?: number;
   maxRatio?: number;
-  /** Maximum width (px) for the right pane. Limits how far left the handle can be dragged. */
+  /** 右側の最大の幅(px)。つまみを左へ動かせる範囲が決まる */
   maxRightWidth?: number;
 }
 
@@ -60,7 +60,7 @@ export const ResizablePane: React.FC<ResizablePaneProps> = ({
     cancelAnimationFrame(rafIdRef.current);
   }, []);
 
-  // Clamp ratio to respect maxRightWidth on mount and window resize
+  // 表示したときとウィンドウの幅が変わったときに、maxRightWidth に収まる比率にそろえる
   useEffect(() => {
     if (maxRightWidth == null || !containerRef.current) return;
     const clamp = () => {

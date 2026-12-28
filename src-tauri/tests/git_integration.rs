@@ -5,12 +5,12 @@ use tempfile::TempDir;
 
 use tasuki_lib::git;
 
-/// Helper: create a temp git repo with an initial commit containing multiple files
+/// 複数のファイルを最初のコミットに入れた、一時的な git リポジトリを作る
 fn setup_repo() -> (TempDir, String) {
     let dir = TempDir::new().unwrap();
     let repo = Repository::init(dir.path()).unwrap();
 
-    // Create initial files
+    // 最初のファイルを作る
     fs::write(dir.path().join("hello.txt"), "hello world\n").unwrap();
     fs::create_dir_all(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.rs"), "fn main() {}\n").unwrap();
@@ -29,7 +29,7 @@ fn setup_repo() -> (TempDir, String) {
     (dir, path)
 }
 
-/// Helper: stage all changes and create a commit
+/// すべての変更をステージして、コミットする
 fn commit_all(dir: &TempDir, message: &str) {
     let repo = Repository::open(dir.path()).unwrap();
     let mut index = repo.index().unwrap();
@@ -49,7 +49,7 @@ fn commit_all(dir: &TempDir, message: &str) {
 fn staged_diff_contains_modified_file() {
     let (dir, repo_path) = setup_repo();
 
-    // Modify and stage
+    // 変更してステージする
     fs::write(dir.path().join("hello.txt"), "hello updated\n").unwrap();
     let repo = Repository::open(dir.path()).unwrap();
     let mut index = repo.index().unwrap();
@@ -66,7 +66,7 @@ fn staged_diff_contains_modified_file() {
 fn staged_diff_has_correct_hunk_structure() {
     let (dir, repo_path) = setup_repo();
 
-    // Add a multi-line file so the diff has context lines
+    // 差分に前後の行が出るように、複数行のファイルを足す
     fs::write(
         dir.path().join("multi.txt"),
         "line1\nline2\nline3\nline4\nline5\n",
@@ -74,7 +74,7 @@ fn staged_diff_has_correct_hunk_structure() {
     .unwrap();
     commit_all(&dir, "add multi.txt");
 
-    // Modify a middle line and stage
+    // 途中の行を変えて、ステージする
     fs::write(
         dir.path().join("multi.txt"),
         "line1\nline2\nchanged\nline4\nline5\n",
@@ -96,11 +96,11 @@ fn staged_diff_has_correct_hunk_structure() {
     let hunk = &file.hunks[0];
     assert!(!hunk.lines.is_empty(), "Hunk should have lines");
 
-    // File stats should reflect the change
+    // ファイルの集計に、変更が反映されている
     assert!(file.file.additions > 0, "Should have additions");
     assert!(file.file.deletions > 0, "Should have deletions");
 
-    // Check line number consistency for each origin type
+    // origin の種類ごとに、行番号の有無が正しいことを確かめる
     for line in &hunk.lines {
         match line.origin {
             '+' => {
@@ -124,7 +124,7 @@ fn staged_diff_has_correct_hunk_structure() {
 fn working_diff_contains_unstaged_changes() {
     let (dir, repo_path) = setup_repo();
 
-    // Modify without staging
+    // 変更だけして、ステージしない
     fs::write(dir.path().join("hello.txt"), "hello modified\n").unwrap();
 
     let result = git::get_working_diff(&repo_path).unwrap();
@@ -137,21 +137,21 @@ fn working_diff_contains_unstaged_changes() {
 fn uncommitted_diff_includes_staged_working_and_untracked() {
     let (dir, repo_path) = setup_repo();
 
-    // Stage a change
+    // 変更をステージする
     fs::write(dir.path().join("hello.txt"), "staged change\n").unwrap();
     let repo = Repository::open(dir.path()).unwrap();
     let mut index = repo.index().unwrap();
     index.add_path(Path::new("hello.txt")).unwrap();
     index.write().unwrap();
 
-    // Working change (different file)
+    // 別のファイルを変えて、ステージしない
     fs::write(
         dir.path().join("src/main.rs"),
         "fn main() { println!(\"hi\"); }\n",
     )
     .unwrap();
 
-    // Untracked file
+    // 未追跡のファイルを作る
     fs::write(dir.path().join("new_file.txt"), "new\n").unwrap();
 
     let result = git::get_uncommitted_diff(&repo_path).unwrap();
@@ -171,7 +171,7 @@ fn uncommitted_diff_includes_staged_working_and_untracked() {
 fn commit_diff_returns_changes_from_commit() {
     let (dir, repo_path) = setup_repo();
 
-    // Make a second commit
+    // 2つ目のコミットを作る
     fs::write(dir.path().join("hello.txt"), "updated content\n").unwrap();
     commit_all(&dir, "second commit");
 
@@ -188,11 +188,11 @@ fn commit_diff_returns_changes_from_commit() {
 fn range_diff_returns_changes_between_commits() {
     let (dir, repo_path) = setup_repo();
 
-    // Second commit
+    // 2つ目のコミット
     fs::write(dir.path().join("hello.txt"), "second version\n").unwrap();
     commit_all(&dir, "second commit");
 
-    // Third commit
+    // 3つ目のコミット
     fs::write(
         dir.path().join("src/main.rs"),
         "fn main() { println!(\"v3\"); }\n",
@@ -200,7 +200,7 @@ fn range_diff_returns_changes_between_commits() {
     .unwrap();
     commit_all(&dir, "third commit");
 
-    // Range diff: HEAD~2 to HEAD should include both changes
+    // HEAD~2 から HEAD までの差分に、両方の変更が入っている
     let result = git::get_ref_diff(&repo_path, "HEAD~2", "HEAD").unwrap();
     assert!(
         result.files.len() >= 2,
@@ -266,7 +266,7 @@ fn added_file_has_no_old_content() {
 fn deleted_file_has_no_new_content() {
     let (dir, repo_path) = setup_repo();
 
-    // Delete a tracked file and stage it
+    // 追跡しているファイルを消して、ステージする
     fs::remove_file(dir.path().join("hello.txt")).unwrap();
     let repo = Repository::open(dir.path()).unwrap();
     let mut index = repo.index().unwrap();

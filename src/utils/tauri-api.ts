@@ -2,7 +2,7 @@ import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, ChangeStatus, Ga
 import { mockDiffResult, mockStagedDiffResult, mockWorkingDiffResult } from "../__fixtures__/mock-diff-data";
 import { mockDocPaths, mockDesignDocNames, mockReviewDocNames, mockDocContents } from "../__fixtures__/mock-doc-data";
 import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fixtures__/mock-repo-data";
-import { mockSourceFiles, mockInspectorResults } from "../__fixtures__/mock-inspector-data";
+import { mockSourceFiles, mockInspectorResults, mockIncomingCalls } from "../__fixtures__/mock-inspector-data";
 
 /**
  * Bridge to Tauri backend commands.
@@ -84,6 +84,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "read_commit_gate":
       return null as T;
     case "clear_commit_gate":
+    case "update_approvals":
       return undefined as T;
 
     // Claude Code communication (no-op in browser)
@@ -101,25 +102,17 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "lsp_analyze_diff":
       return mockInspectorResults as T;
     case "lsp_incoming_calls":
-      return [
-        {
-          name: "DiffViewer",
-          kind: "function",
-          file_path: "src/components/DiffViewer.tsx",
-          line: 6,
-          character: 0,
-          code_snippet: "export function DiffViewer() {",
-        },
-      ] as T;
+      return (mockIncomingCalls[args?.filePath as string] ?? []) as T;
     case "lsp_outgoing_calls":
       return [
         {
           name: "formatLineRange",
           kind: "function",
           file_path: "src/utils/format-helpers.ts",
-          line: 5,
-          character: 0,
+          line: 4,
+          character: 16,
           code_snippet: "export function formatLineRange(start: number, end: number): string {",
+          call_lines: [],
         },
       ] as T;
 
@@ -264,6 +257,14 @@ export async function readCommitGate(): Promise<CommitGateData | null> {
 
 export async function clearCommitGate(): Promise<void> {
   return invoke<void>("clear_commit_gate");
+}
+
+/** 画面に出ていた中身を承認する。approved が false なら承認を外す */
+export async function updateApprovals(
+  shown: Record<string, string>,
+  approved: boolean,
+): Promise<void> {
+  return invoke<void>("update_approvals", { shown, approved });
 }
 
 // ---- Claude Code Communication ----

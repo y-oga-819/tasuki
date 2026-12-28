@@ -95,15 +95,19 @@ Add the following to `~/.claude/settings.json`:
 
 ```
 Claude Code runs git commit
-  → Hook checks /tmp/tasuki/{repo}/{branch}/review.json
-  → File missing or rejected → commit blocked
-  → approved → commit allowed (review.json is consumed and deleted)
+  → Hook compares every changed file with .git/tasuki/approvals.json
+  → A file is unapproved, or changed after approval → commit blocked, with its name
+  → Every changed file is what you approved → commit allowed
 ```
 
 1. Claude Code attempts `git commit` → Hook blocks it
 2. Open Tasuki, review the diff, add comments if needed
-3. Resolve all comments, then click "Approve" → `review.json` is written
+3. Resolve all comments, then click "Approve" → the content on screen is recorded as approved
 4. Claude Code retries `git commit` → Hook passes, commit succeeds
+
+Approval is tied to the content of each file, so it survives split commits, failed commits, and branch switches.
+
+When you update Tasuki, copy the hook script again (step 1 of Setup).
 
 ### Disabling
 

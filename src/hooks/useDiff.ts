@@ -3,7 +3,7 @@ import { useDiffStore } from "../store/diffStore";
 import * as api from "../utils/tauri-api";
 import type { DiffSource } from "../types";
 
-/** Fetch diff data based on the current diff source */
+/** 選んでいる差分の種類に合わせて、差分を取得する */
 export function useDiff() {
   const {
     diffSource,
@@ -53,7 +53,7 @@ export function useDiff() {
         }
         setDiffResult(result);
         loadedSourceRef.current = source;
-        // Keep the current selection if it still exists.
+        // 選択中のファイルが残っていれば、選択を保つ
         const currentSelected = selectedFileRef.current;
         const hasSelectedFile =
           currentSelected != null &&
@@ -98,7 +98,7 @@ export function useDiff() {
     sourceRef.current = diffSource;
   }, [diffSource]);
 
-  // Fetch on source change
+  // 差分の種類が変わったら取得する
   useEffect(() => {
     fetchDiff();
   }, [diffSource, fetchDiff]);

@@ -150,6 +150,46 @@ test.describe("UX7: Code Inspector", () => {
     await expect(highlightedLine).toBeVisible();
   });
 
+  test("呼び出し元を1段ずつたどれ、呼んでいる行が光る", async ({ page }) => {
+    await openInspectorWithCards(page);
+    // formatLineRange のカードの呼び出し元から始める
+    await inspectorPanel(page)
+      .locator('[class*="cardHeader"]')
+      .filter({ hasText: "formatLineRange()" })
+      .locator("..")
+      .getByRole("button", { name: "DiffViewer()" })
+      .click();
+
+    const modal = page.getByRole("dialog", { name: "Code preview" });
+    const highlighted = modal.locator('[data-highlight="true"]');
+    await expect(highlighted).toHaveText(/const range = formatLineRange\(/);
+
+    await modal.getByRole("button", { name: "App()" }).click();
+    await expect(modal.locator('[class*="funcName"]')).toHaveText("App()");
+    await expect(highlighted).toHaveText(/<DiffViewer \/>/);
+    await expect(modal.getByText("No callers found")).toBeVisible();
+
+    // 道の名前を押すと、その段に戻る
+    const trail = modal.getByRole("navigation", { name: "Caller trail" });
+    await expect(trail).toHaveText("formatLineRange←DiffViewer←App");
+    await trail.getByRole("button", { name: "DiffViewer" }).click();
+    await expect(highlighted).toHaveText(/const range = formatLineRange\(/);
+  });
+
+  test("空の行でも、行番号が次の行と重ならない", async ({ page }) => {
+    await openInspectorWithCards(page);
+    await inspectorPanel(page)
+      .locator('[class*="callItemClickable"]')
+      .filter({ hasText: "copyToClipboard()" })
+      .first()
+      .click();
+
+    const lines = page.getByRole("dialog", { name: "Code preview" }).locator(".line");
+    await expect(lines.first()).toBeVisible();
+    const heights = await lines.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThan(15);
+  });
+
   test("code preview modal closes on Escape", async ({ page }) => {
     await openInspectorWithCards(page);
     const panel = inspectorPanel(page);

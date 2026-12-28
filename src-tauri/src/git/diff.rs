@@ -5,9 +5,10 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::error::TasukiError;
+use super::approvals::{hash_working_file, DELETED};
 use super::repo::{open_repo, read_working_file};
 
-/// A single changed file in a diff
+/// 差分に含まれる、変更されたファイル1つ
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffFile {
     pub path: String,
@@ -17,9 +18,12 @@ pub struct DiffFile {
     pub deletions: usize,
     pub is_binary: bool,
     pub is_generated: bool,
+    /// 画面に出した中身のハッシュ。承認はこの中身に付ける (消したファイルは "deleted")
+    #[serde(default)]
+    pub content_hash: Option<String>,
 }
 
-/// A diff hunk (section of changes)
+/// 差分の hunk(変更のまとまり)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffHunk {
     pub header: String,
@@ -30,7 +34,7 @@ pub struct DiffHunk {
     pub lines: Vec<DiffLine>,
 }
 
-/// A single line in a diff
+/// 差分の 1 行
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffLine {
     pub origin: char,
@@ -39,7 +43,7 @@ pub struct DiffLine {
     pub content: String,
 }
 
-/// Complete diff result for a single file
+/// ファイル1つ分の差分
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileDiff {
     pub file: DiffFile,
@@ -48,14 +52,14 @@ pub struct FileDiff {
     pub new_content: Option<String>,
 }
 
-/// Complete diff result
+/// 差分全体
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffResult {
     pub files: Vec<FileDiff>,
     pub stats: DiffStats,
 }
 
-/// Diff statistics
+/// 差分の集計
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffStats {
     pub files_changed: usize,
@@ -63,7 +67,7 @@ pub struct DiffStats {
     pub deletions: usize,
 }
 
-/// Known generated file patterns
+/// 自動生成とみなすファイル名のパターン
 const GENERATED_PATTERNS: &[&str] = &[
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -98,21 +102,21 @@ fn delta_to_status(delta: Delta) -> &'static str {
     }
 }
 
-/// Get the diff between working tree and index (unstaged changes)
+/// 作業ツリーと index の差分(ステージしていない変更)を取得する
 pub fn get_working_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
     let mut opts = DiffOptions::new();
     opts.include_untracked(true);
     opts.recurse_untracked_dirs(true);
     opts.show_untracked_content(true);
-    // Never write .git/index: Claude Code may be running git in the same repo.
+    // .git/index には書き込まない。Claude Code が同じリポジトリで git を動かしているかもしれないため。
     opts.update_index(false);
 
     let mut diff = repo.diff_index_to_workdir(None, Some(&mut opts))?;
     parse_diff(&repo, &mut diff)
 }
 
-/// Get the diff of staged changes (index vs HEAD)
+/// ステージした変更の差分(index と HEAD)を取得する
 pub fn get_staged_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
     let head = repo.head().and_then(|h| h.peel_to_tree())?;
@@ -120,7 +124,7 @@ pub fn get_staged_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     parse_diff(&repo, &mut diff)
 }
 
-/// Get all uncommitted changes (staged + unstaged + untracked)
+/// コミットしていない変更をすべて取得する(ステージ済み、未ステージ、未追跡)
 pub fn get_uncommitted_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
     let head_tree = repo.head().and_then(|h| h.peel_to_tree()).ok();
@@ -129,17 +133,17 @@ pub fn get_uncommitted_diff(repo_path: &str) -> Result<DiffResult, TasukiError> 
     opts.include_untracked(true);
     opts.recurse_untracked_dirs(true);
     opts.show_untracked_content(true);
-    // Never write .git/index: Claude Code may be running git in the same repo.
+    // .git/index には書き込まない。Claude Code が同じリポジトリで git を動かしているかもしれないため。
     opts.update_index(false);
 
-    // Use diff_tree_to_workdir_with_index to get HEAD vs workdir in one pass.
-    // Unlike merge(staged, working), this preserves untracked entries.
+    // diff_tree_to_workdir_with_index を使い、HEAD と作業ツリーの差分を 1 回で取得する。
+    // merge(staged, working) と違い、未追跡のファイルが残る。
     let mut diff = repo.diff_tree_to_workdir_with_index(head_tree.as_ref(), Some(&mut opts))?;
 
     parse_diff(&repo, &mut diff)
 }
 
-/// Get diff between two refs (commits, branches, tags)
+/// 2つの ref(コミット、ブランチ、タグ)の差分を取得する
 pub fn get_ref_diff(
     repo_path: &str,
     from_ref: &str,
@@ -160,7 +164,7 @@ pub fn get_ref_diff(
     parse_diff(&repo, &mut diff)
 }
 
-/// Get diff for a specific commit (commit vs its parent)
+/// 指定したコミットと、その親との差分を取得する
 pub fn get_commit_diff(repo_path: &str, commit_ref: &str) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
 
@@ -180,7 +184,7 @@ pub fn get_commit_diff(repo_path: &str, commit_ref: &str) -> Result<DiffResult, 
     parse_diff(&repo, &mut diff)
 }
 
-/// Compute a SHA-256 hash of a DiffResult for change detection
+/// 変更を検知するために、DiffResult の SHA-256 ハッシュを求める
 pub fn compute_diff_hash(diff_result: &DiffResult) -> String {
     let json = serde_json::to_string(diff_result).unwrap_or_default();
     let hash = Sha256::digest(json.as_bytes());
@@ -188,7 +192,7 @@ pub fn compute_diff_hash(diff_result: &DiffResult) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// DiffParser: encapsulates mutable state for diff.print() callback
+// DiffParser: diff.print() のコールバックで書き換える状態をまとめる
 // ---------------------------------------------------------------------------
 
 struct DiffParser {
@@ -319,9 +323,9 @@ impl DiffParser {
     }
 }
 
-/// Parse a git2::Diff into our DiffResult structure
+/// git2::Diff を DiffResult に変換する
 fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, TasukiError> {
-    // Enable rename/copy detection (including untracked files as rename targets)
+    // 名前の変更とコピーを検出する(未追跡のファイルも、変更後の候補に入れる)
     let mut find_opts = DiffFindOptions::new();
     find_opts.renames(true);
     find_opts.copies(true);
@@ -340,7 +344,7 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
             .map(|p| p.to_string_lossy().to_string())
             .unwrap_or_default();
 
-        // Skip files inside .worktrees/ directory (git worktree checkouts)
+        // .worktrees/ の中(git worktree のファイル)は飛ばす
         if new_file_path.starts_with(".worktrees/") {
             continue;
         }
@@ -364,6 +368,7 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
             deletions: 0,
             is_binary,
             is_generated: is_generated_file(&new_file_path),
+            content_hash: content_hash(repo, &delta, &new_file_path),
         };
 
         files.push(FileDiff {
@@ -374,7 +379,7 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
         });
     }
 
-    // Parse hunks and lines using DiffParser
+    // DiffParser で、hunk と行を読み取る
     let mut parser = DiffParser::new(files);
 
     diff.print(DiffFormat::Patch, |delta, hunk, line| {
@@ -383,8 +388,8 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
 
     let mut result = parser.finish(stats);
 
-    // Get old/new content for render-friendly files only.
-    // Large or generated files still render via patch hunks without inline fulltext.
+    // 変更前後の中身は、全文を表示できるファイルだけ読み込む。
+    // 大きいファイルと自動生成のファイルは、全文なしで hunk だけを表示する。
     for file_diff in result.files.iter_mut() {
         if should_load_inline_contents(repo, &file_diff.file) {
             if file_diff.file.status != "added" {
@@ -400,6 +405,20 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
     Ok(result)
 }
 
+/// 変更後の中身のハッシュ。中身を読むより先に求めるので、読んでいる間にファイルが
+/// 変わっても、見ていない中身を承認したことにはならない。
+fn content_hash(repo: &Repository, delta: &git2::DiffDelta<'_>, path: &str) -> Option<String> {
+    if delta.status() == Delta::Deleted {
+        return Some(DELETED.to_string());
+    }
+    let id = delta.new_file().id();
+    if !id.is_zero() {
+        return Some(id.to_string());
+    }
+    // 作業ツリーのファイルには、まだ番号が付いていないことがある
+    hash_working_file(repo.workdir()?, path)
+}
+
 fn should_load_inline_contents(repo: &Repository, file: &DiffFile) -> bool {
     if file.is_binary || file.is_generated {
         return false;
@@ -410,13 +429,13 @@ fn should_load_inline_contents(repo: &Repository, file: &DiffFile) -> bool {
     let full_path = workdir.join(&file.path);
     match std::fs::metadata(full_path) {
         Ok(meta) => meta.len() <= MAX_INLINE_FILE_BYTES,
-        // Deleted files won't exist on disk; the caller guards old_content
-        // loading via get_file_content_at_ref which has its own size check.
+        // 消したファイルは、作業ツリーにない。変更前の中身の大きさは、
+        // 読み込むときに get_file_content_at_ref が調べる。
         Err(_) => true,
     }
 }
 
-/// Get file content at a specific git ref
+/// 指定した ref の時点の、ファイルの中身を取得する
 fn get_file_content_at_ref(
     repo: &Repository,
     ref_name: &str,
@@ -481,7 +500,7 @@ mod tests {
     fn test_workdir_diffs_do_not_write_index() {
         let (dir, repo_path) = setup_repo();
         let index_path = dir.path().join(".git/index");
-        // Same content, new mtime: the stat info in the index becomes stale.
+        // 中身は同じで更新日時だけが変わると、index の記録が古くなる。
         std::thread::sleep(std::time::Duration::from_millis(1100));
         fs::write(dir.path().join("hello.txt"), "hello world\n").unwrap();
         let before = fs::read(&index_path).unwrap();

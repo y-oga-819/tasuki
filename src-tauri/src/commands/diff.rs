@@ -7,14 +7,14 @@ use crate::git::{self, CommitInfo, DiffResult, RepoInfo};
 use crate::state::AppState;
 use crate::watcher;
 
-/// Lightweight change status for the "check then notify" pattern
+/// 変更の有無だけを表す軽い情報。先に変更を確かめてから知らせるために使う
 #[derive(Debug, Clone, Serialize)]
 pub struct ChangeStatus {
     pub head_sha: String,
     pub has_changes: bool,
 }
 
-/// Get uncommitted diff (default: all uncommitted changes)
+/// コミットしていない変更をすべて取得する(既定)
 #[tauri::command]
 pub async fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -23,7 +23,7 @@ pub async fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiEr
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get staged changes only
+/// ステージした変更だけを取得する
 #[tauri::command]
 pub async fn get_staged_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -32,7 +32,7 @@ pub async fn get_staged_diff(state: State<'_, AppState>) -> Result<DiffResult, T
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get working (unstaged) changes only
+/// ステージしていない変更だけを取得する
 #[tauri::command]
 pub async fn get_working_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -41,7 +41,7 @@ pub async fn get_working_diff(state: State<'_, AppState>) -> Result<DiffResult, 
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get diff between two refs
+/// 2つの ref の差分を取得する
 #[tauri::command]
 pub async fn get_ref_diff(
     state: State<'_, AppState>,
@@ -54,7 +54,7 @@ pub async fn get_ref_diff(
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get diff for a specific commit
+/// 指定したコミットの差分を取得する
 #[tauri::command]
 pub async fn get_commit_diff(
     state: State<'_, AppState>,
@@ -66,7 +66,7 @@ pub async fn get_commit_diff(
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get recent commit log
+/// 最近のコミットログを取得する
 #[tauri::command]
 pub async fn get_log(
     state: State<'_, AppState>,
@@ -79,7 +79,7 @@ pub async fn get_log(
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get repository info (name, branch, worktree status)
+/// リポジトリの情報(名前、ブランチ、worktree かどうか)を取得する
 #[tauri::command]
 pub async fn get_repo_info(state: State<'_, AppState>) -> Result<RepoInfo, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -88,13 +88,13 @@ pub async fn get_repo_info(state: State<'_, AppState>) -> Result<RepoInfo, Tasuk
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Get the current repository path
+/// いまのリポジトリのパスを取得する
 #[tauri::command]
 pub async fn get_repo_path(state: State<'_, AppState>) -> Result<String, TasukiError> {
     Ok(state.repo_path.clone())
 }
 
-/// Get the HEAD commit SHA
+/// HEAD のコミットの SHA を取得する
 #[tauri::command]
 pub async fn get_head_sha(state: State<'_, AppState>) -> Result<String, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -103,7 +103,7 @@ pub async fn get_head_sha(state: State<'_, AppState>) -> Result<String, TasukiEr
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Compute a SHA-256 hash of the current diff for change detection
+/// 変更を検知するために、差分の SHA-256 ハッシュを求める
 #[tauri::command]
 pub async fn get_diff_hash(
     _state: State<'_, AppState>,
@@ -114,7 +114,7 @@ pub async fn get_diff_hash(
         .map_err(|e| TasukiError::Io(e.to_string()))?)
 }
 
-/// Start watching the repository for file changes
+/// リポジトリのファイルの監視を始める
 #[tauri::command]
 pub async fn start_watching(
     app_handle: tauri::AppHandle,
@@ -122,7 +122,7 @@ pub async fn start_watching(
 ) -> Result<(), TasukiError> {
     let repo_path = state.repo_path.clone();
 
-    // Resolve gate file path for watching
+    // 監視する gate ファイルのパスを求める
     let gate_path = {
         let info = crate::git::get_repo_info(&repo_path)?;
         info.branch_name.map(|branch| {
@@ -130,7 +130,7 @@ pub async fn start_watching(
         })
     };
 
-    // Stop the previous watcher (if any) before creating a new one
+    // 新しい監視を作る前に、前の監視があれば止める
     let mut watcher_guard = state.watcher_handle.lock();
     watcher_guard.take();
 
@@ -139,14 +139,14 @@ pub async fn start_watching(
     Ok(())
 }
 
-/// Get the CLI arguments that were passed when launching Tasuki
+/// 起動時に渡された CLI 引数を取得する
 #[tauri::command]
 pub async fn get_cli_args(cli_args: State<'_, CliArgs>) -> Result<CliArgs, TasukiError> {
     Ok(cli_args.inner().clone())
 }
 
-/// Lightweight check for changes (HEAD SHA + working tree status).
-/// Much cheaper than generating a full diff.
+/// 変更の有無(HEAD の SHA と作業ツリーの状態)だけを調べる。
+/// 差分をすべて作るより、ずっと軽い。
 #[tauri::command]
 pub async fn check_changes(state: State<'_, AppState>) -> Result<ChangeStatus, TasukiError> {
     let repo_path = state.repo_path.clone();

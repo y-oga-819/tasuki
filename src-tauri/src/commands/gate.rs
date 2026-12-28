@@ -7,7 +7,7 @@ use crate::error::TasukiError;
 use crate::git;
 use crate::state::AppState;
 
-/// Commit gate data (v3) written to disk via serde
+/// ファイルに書き出すコミットゲートのデータ(v3)
 #[derive(Serialize)]
 struct CommitGate {
     version: u32,
@@ -19,7 +19,7 @@ struct CommitGate {
     doc_threads: serde_json::Value,
 }
 
-/// Build the path for the commit gate file: /tmp/tasuki/{repo}/{branch}/review.json
+/// コミットゲートのファイルのパスを作る: /tmp/tasuki/{repo}/{branch}/review.json
 pub fn gate_file_path(repo_name: &str, branch_name: &str) -> PathBuf {
     PathBuf::from("/tmp/tasuki")
         .join(repo_name)
@@ -27,7 +27,7 @@ pub fn gate_file_path(repo_name: &str, branch_name: &str) -> PathBuf {
         .join("review.json")
 }
 
-/// Get (repo_name, branch_name) from state
+/// state から (リポジトリ名, ブランチ名) を取得する
 fn get_gate_context(state: &State<AppState>) -> Result<(String, String), TasukiError> {
     let repo_path = state.repo_path.clone();
     let info = git::get_repo_info(&repo_path)?;
@@ -37,7 +37,7 @@ fn get_gate_context(state: &State<AppState>) -> Result<(String, String), TasukiE
     Ok((info.repo_name, branch))
 }
 
-/// Write a commit gate file (v3: thread-based).
+/// コミットゲートのファイルを書く(v3: スレッド単位)。
 #[tauri::command]
 pub async fn write_commit_gate(
     state: State<'_, AppState>,
@@ -80,7 +80,20 @@ pub async fn write_commit_gate(
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Read the current commit gate file. Returns None if it doesn't exist.
+/// 画面に出ていた中身を承認する。approved が false なら承認を外す
+#[tauri::command]
+pub async fn update_approvals(
+    state: State<'_, AppState>,
+    shown: git::Approvals,
+    approved: bool,
+) -> Result<(), TasukiError> {
+    let repo_path = state.repo_path.clone();
+    tokio::task::spawn_blocking(move || git::update_approvals(&repo_path, shown, approved))
+        .await
+        .map_err(|e| TasukiError::Io(e.to_string()))?
+}
+
+/// いまのコミットゲートのファイルを読む。なければ None を返す。
 #[tauri::command]
 pub async fn read_commit_gate(state: State<'_, AppState>) -> Result<Option<String>, TasukiError> {
     let (repo_name, branch) = get_gate_context(&state)?;
@@ -98,7 +111,7 @@ pub async fn read_commit_gate(state: State<'_, AppState>) -> Result<Option<Strin
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// Delete the commit gate file
+/// コミットゲートのファイルを消す
 #[tauri::command]
 pub async fn clear_commit_gate(state: State<'_, AppState>) -> Result<(), TasukiError> {
     let (repo_name, branch) = get_gate_context(&state)?;

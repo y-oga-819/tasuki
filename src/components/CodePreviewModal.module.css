@@ -93,6 +93,9 @@
 .codeBlock :global(.line) {
   display: inline-block;
   width: 100%;
+  /* 空の行の高さがなくなり、行番号が次の行と重なるのを防ぐ */
+  min-height: 1.6em;
+  vertical-align: top;
   padding: 0 var(--space-3) 0 3.5rem;
   position: relative;
 }
@@ -136,4 +139,63 @@
   text-align: center;
   color: var(--color-diff-del-text, #f85149);
   font-size: var(--font-size-sm);
+}
+
+/* たどってきた道と、さらに上の呼び出し元 */
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border-secondary);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.trail button,
+.caller {
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.trail button[aria-current] {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.trail button:hover,
+.caller:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.callers {
+  max-height: 30vh;
+  overflow: auto;
+  padding: var(--space-2);
+  border-top: 1px solid var(--color-border-secondary);
+  background: var(--color-bg-secondary);
+}
+
+.callersTitle {
+  padding: 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.caller {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+}
+
+.callerPath {
+  color: var(--color-text-muted);
 }

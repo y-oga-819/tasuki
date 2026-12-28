@@ -7,6 +7,8 @@ export interface DiffFile {
   deletions: number;
   is_binary: boolean;
   is_generated: boolean;
+  /** 画面に出した中身のハッシュ (消したファイルは "deleted")。取れないときは null */
+  content_hash?: string | null;
 }
 
 /** A diff hunk (section of changes) */
@@ -192,6 +194,8 @@ export interface DocumentSymbolInfo {
   start_character: number;
   end_line: number;
   end_character: number;
+  /** 名前の位置 (行、文字)。どちらも0始まり */
+  name_position: [number, number];
   children: DocumentSymbolInfo[];
 }
 
@@ -203,6 +207,8 @@ export interface CallHierarchyCall {
   line: number;
   character: number;
   code_snippet: string;
+  /** 呼び出し元の中で、実際に呼んでいる行 (0始まり)。呼び出し先では空 */
+  call_lines: number[];
 }
 
 /** Result of automatic diff analysis — one per changed method */

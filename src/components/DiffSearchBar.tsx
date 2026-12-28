@@ -11,7 +11,7 @@ const HIGHLIGHT_CSS = `
 ::highlight(diff-search-current) { background-color: rgba(255, 150, 0, 0.6); }
 `;
 
-/** Collect all text nodes, traversing into open shadow roots */
+/** すべての文字のノードを集める。open な Shadow DOM の中もたどる */
 function collectTextNodes(root: Node): Text[] {
   const nodes: Text[] = [];
   function walk(node: Node) {
@@ -32,7 +32,7 @@ function collectTextNodes(root: Node): Text[] {
   return nodes;
 }
 
-/** Inject ::highlight() styles into open shadow roots so highlights render inside them */
+/** Shadow DOM の中にも検索の色が付くように、::highlight() のスタイルを入れる */
 const styledRoots = new WeakSet<ShadowRoot>();
 function ensureShadowHighlightStyles(root: Node) {
   if (root instanceof Element && root.shadowRoot && !styledRoots.has(root.shadowRoot)) {

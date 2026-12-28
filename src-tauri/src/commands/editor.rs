@@ -4,7 +4,7 @@ use tauri::State;
 use crate::error::TasukiError;
 use crate::state::AppState;
 
-/// Open a file or the repository root in Zed editor
+/// ファイルかリポジトリのルートを Zed で開く
 #[tauri::command]
 pub async fn open_in_zed(
     state: State<'_, AppState>,
