@@ -70,9 +70,11 @@ pub struct InspectorProgress {
 
 // ---- Internal types ----
 
+/// 1つのファイルの変わった行。どちらも新しいファイルの行番号 (0始まり)
 #[derive(Debug, Clone)]
 pub struct ChangedLines {
     pub added: Vec<u32>,
+    /// 行が消えた場所。消えた行のすぐ次に来る行の番号で表す
     pub deleted: Vec<u32>,
 }
 
@@ -343,51 +345,71 @@ impl LspState {
 
     // ---- Diff analysis ----
 
-    /// Match changed lines to document symbols to find affected methods.
+    /// 変わった行を、それを含むいちばん内側の関数に割り当てる。
+    /// `arrow_functions` は、アロー関数が入った const の名前の位置。
     pub(crate) fn match_lines_to_symbols(
         file_path: &str,
         changed_lines: &ChangedLines,
         symbols: &[DocumentSymbol],
+        arrow_functions: &HashSet<(u32, u32)>,
     ) -> Vec<ChangedMethod> {
-        let mut methods: HashMap<String, ChangedMethod> = HashMap::new();
+        let functions = collect_functions(symbols, arrow_functions);
+        let added: HashSet<u32> = changed_lines.added.iter().copied().collect();
 
-        // Flatten symbols to only function/method level
-        let flat_symbols = flatten_function_symbols(symbols);
-
-        let all_lines: Vec<(u32, &str)> = changed_lines
-            .added
-            .iter()
-            .map(|&l| (l, "added"))
-            .chain(changed_lines.deleted.iter().map(|&l| (l, "deleted")))
-            .collect();
-
-        for (line, change_type) in all_lines {
-            for sym in &flat_symbols {
-                if line >= sym.start_line && line <= sym.end_line {
-                    let key = format!("{}:{}", sym.name, sym.start_line);
-                    let entry = methods.entry(key).or_insert_with(|| ChangedMethod {
-                        name: sym.name.clone(),
-                        file_path: file_path.to_string(),
-                        start_line: sym.start_line,
-                        end_line: sym.end_line,
-                        name_position: sym.name_position,
-                        changed_lines: vec![],
-                        change_type: change_type.to_string(),
-                    });
-                    if !entry.changed_lines.contains(&line) {
-                        entry.changed_lines.push(line);
-                    }
-                    // If we have both added and deleted lines, it's "modified"
-                    if entry.change_type != change_type {
-                        entry.change_type = "modified".to_string();
-                    }
+        let mut lines_by_function: HashMap<(u32, u32), Vec<u32>> = HashMap::new();
+        for &line in changed_lines.added.iter().chain(&changed_lines.deleted) {
+            let innermost = functions
+                .iter()
+                .filter(|f| {
+                    // 関数の先頭の行のすぐ上で消えた行は、その関数の外にある
+                    let starts_before = f.start_line < line || added.contains(&line);
+                    f.start_line <= line && line <= f.end_line && starts_before
+                })
+                .min_by_key(|f| f.end_line - f.start_line);
+            if let Some(function) = innermost {
+                let lines = lines_by_function.entry(function.name_position).or_default();
+                if !lines.contains(&line) {
+                    lines.push(line);
                 }
             }
         }
 
-        let mut result: Vec<ChangedMethod> = methods.into_values().collect();
-        result.sort_by_key(|m| (m.file_path.clone(), m.start_line));
+        let mut result: Vec<ChangedMethod> = functions
+            .iter()
+            .filter_map(|f| {
+                let lines = lines_by_function.remove(&f.name_position)?;
+                let is_new = (f.start_line..=f.end_line).all(|line| added.contains(&line));
+                Some(ChangedMethod {
+                    name: f.name.clone(),
+                    file_path: file_path.to_string(),
+                    start_line: f.start_line,
+                    end_line: f.end_line,
+                    name_position: f.name_position,
+                    changed_lines: lines,
+                    change_type: if is_new { "added" } else { "modified" }.to_string(),
+                })
+            })
+            .collect();
+        result.sort_by_key(|m| m.start_line);
         result
+    }
+
+    /// 変わった行を含む const のうち、アロー関数が入ったものの名前の位置を集める。
+    /// 記号の一覧だけでは値が関数かどうか分からないので、呼び出しの階層を持つかを LSP に聞く。
+    async fn find_arrow_functions(
+        &self,
+        file_path: &str,
+        changed_lines: &ChangedLines,
+        symbols: &[DocumentSymbol],
+    ) -> HashSet<(u32, u32)> {
+        let mut found = HashSet::new();
+        for (line, character) in changed_constants(symbols, changed_lines) {
+            let items = self.prepare_call_hierarchy(file_path, line, character).await;
+            if items.is_ok_and(|items| !items.is_empty()) {
+                found.insert((line, character));
+            }
+        }
+        found
     }
 
     /// Run the full diff analysis pipeline from pre-extracted changed lines.
@@ -414,7 +436,9 @@ impl LspState {
                 Err(_) => continue, // Skip files where LSP can't get symbols
             };
 
-            let methods = Self::match_lines_to_symbols(file_path, changed_lines, &symbols);
+            let arrow_functions = self.find_arrow_functions(file_path, changed_lines, &symbols).await;
+            let methods =
+                Self::match_lines_to_symbols(file_path, changed_lines, &symbols, &arrow_functions);
             all_methods.extend(methods);
         }
 
@@ -761,19 +785,56 @@ fn symbol_kind_to_string(kind: u64) -> String {
     }
 }
 
-/// Flatten a tree of DocumentSymbols to only function-level symbols.
-fn flatten_function_symbols(symbols: &[DocumentSymbol]) -> Vec<&DocumentSymbol> {
+/// 名前の付いた関数を、入れ子の中まで集める。
+fn collect_functions<'a>(
+    symbols: &'a [DocumentSymbol],
+    arrow_functions: &HashSet<(u32, u32)>,
+) -> Vec<&'a DocumentSymbol> {
     let mut result = Vec::new();
     for sym in symbols {
-        match sym.kind.as_str() {
-            "function" | "method" | "constructor" => {
-                result.push(sym);
+        let is_function = match sym.kind.as_str() {
+            "function" | "method" | "constructor" => !is_anonymous_function(&sym.name),
+            "constant" | "variable" => {
+                arrow_functions.contains(&sym.name_position) || wraps_function(sym)
             }
-            _ => {
-                // Recurse into children (e.g., methods inside classes)
-                result.extend(flatten_function_symbols(&sym.children));
-            }
+            _ => false,
+        };
+        if is_function {
+            result.push(sym);
         }
+        result.extend(collect_functions(&sym.children, arrow_functions));
+    }
+    result
+}
+
+/// typescript-language-server は、名前のない関数を「useEffect() callback」や「<function>」と呼ぶ。
+fn is_anonymous_function(name: &str) -> bool {
+    name.ends_with(" callback") || name.starts_with('<')
+}
+
+/// `const save = useCallback(() => …)` のように、関数を React の関数で包んだ const か。
+fn wraps_function(sym: &DocumentSymbol) -> bool {
+    const WRAPPERS: [&str; 3] = ["useCallback", "memo", "forwardRef"];
+    sym.children.iter().any(|child| {
+        child.name.strip_suffix("() callback").is_some_and(|callee| {
+            WRAPPERS.contains(&callee.strip_prefix("React.").unwrap_or(callee))
+        })
+    })
+}
+
+/// 変わった行を含む const の、名前の位置を集める。
+fn changed_constants(symbols: &[DocumentSymbol], changed_lines: &ChangedLines) -> Vec<(u32, u32)> {
+    let mut result = Vec::new();
+    for sym in symbols {
+        let range = sym.start_line..=sym.end_line;
+        let mut lines = changed_lines.added.iter().chain(&changed_lines.deleted);
+        if !lines.any(|line| range.contains(line)) {
+            continue;
+        }
+        if matches!(sym.kind.as_str(), "constant" | "variable") {
+            result.push(sym.name_position);
+        }
+        result.extend(changed_constants(&sym.children, changed_lines));
     }
     result
 }
@@ -891,69 +952,90 @@ fn read_method_code(root_path: &str, file_path: &str, start_line: u32, end_line:
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_match_lines_to_symbols() {
-        let symbols = vec![
-            DocumentSymbol {
-                name: "handleSubmit".to_string(),
-                kind: "function".to_string(),
-                file_path: "src/app.ts".to_string(),
-                start_line: 10,
-                start_character: 0,
-                end_line: 20,
-                end_character: 1,
-                name_position: (0, 0),
-                children: vec![],
-            },
-            DocumentSymbol {
-                name: "validate".to_string(),
-                kind: "function".to_string(),
-                file_path: "src/app.ts".to_string(),
-                start_line: 25,
-                start_character: 0,
-                end_line: 35,
-                end_character: 1,
-                name_position: (0, 0),
-                children: vec![],
-            },
-        ];
+    /// 名前の位置を (先頭の行, 6) にした記号を作る
+    fn symbol(name: &str, kind: &str, start: u32, end: u32, children: Vec<DocumentSymbol>) -> DocumentSymbol {
+        DocumentSymbol {
+            name: name.to_string(),
+            kind: kind.to_string(),
+            file_path: "src/app.tsx".to_string(),
+            start_line: start,
+            start_character: 0,
+            end_line: end,
+            end_character: 1,
+            name_position: (start, 6),
+            children,
+        }
+    }
 
-        let changed = ChangedLines {
-            added: vec![12, 14, 30],
-            deleted: vec![],
-        };
+    /// 変わった関数を「名前 変わり方 行」の形で返す
+    fn changed(
+        symbols: &[DocumentSymbol],
+        arrow_functions: &[(u32, u32)],
+        added: &[u32],
+        deleted: &[u32],
+    ) -> Vec<String> {
+        let lines = ChangedLines { added: added.to_vec(), deleted: deleted.to_vec() };
+        let arrows = arrow_functions.iter().copied().collect();
+        LspState::match_lines_to_symbols("src/app.tsx", &lines, symbols, &arrows)
+            .iter()
+            .map(|m| format!("{} {} {:?}", m.name, m.change_type, m.changed_lines))
+            .collect()
+    }
 
-        let methods = LspState::match_lines_to_symbols("src/app.ts", &changed, &symbols);
-        assert_eq!(methods.len(), 2);
-        assert_eq!(methods[0].name, "handleSubmit");
-        assert_eq!(methods[0].changed_lines, vec![12, 14]);
-        assert_eq!(methods[1].name, "validate");
-        assert_eq!(methods[1].changed_lines, vec![30]);
+    /// ```tsx
+    /// function Panel() {                    // 0
+    ///   const save = useCallback(() => {    // 2
+    ///   });                                 // 5
+    ///   useEffect(() => {                   // 7
+    ///   });                                 // 9
+    ///   const close = () => {               // 11
+    ///   };                                  // 13
+    /// }                                     // 20
+    /// ```
+    fn panel() -> Vec<DocumentSymbol> {
+        vec![symbol("Panel", "function", 0, 20, vec![
+            symbol("save", "constant", 2, 5, vec![symbol("useCallback() callback", "function", 2, 5, vec![])]),
+            symbol("useEffect() callback", "function", 7, 9, vec![]),
+            symbol("close", "constant", 11, 13, vec![]),
+        ])]
     }
 
     #[test]
-    fn test_match_deduplicates_same_method() {
-        let symbols = vec![DocumentSymbol {
-            name: "foo".to_string(),
-            kind: "function".to_string(),
-            file_path: "test.ts".to_string(),
-            start_line: 1,
-            start_character: 0,
-            end_line: 10,
-            end_character: 1,
-            name_position: (0, 0),
-            children: vec![],
-        }];
+    fn 変わった行を_いちばん内側の名前付きの関数に割り当てる() {
+        assert_eq!(
+            changed(&panel(), &[(11, 6)], &[3, 8, 12, 15], &[]),
+            ["Panel modified [8, 15]", "save modified [3]", "close modified [12]"]
+        );
+    }
 
-        let changed = ChangedLines {
-            added: vec![3, 5, 7],
-            deleted: vec![4],
-        };
+    #[test]
+    fn 関数が入っていない_const_は拾わない() {
+        assert_eq!(changed(&panel(), &[], &[12], &[]), ["Panel modified [12]"]);
+        // 結果を受け取るだけの const も関数ではない
+        let names = vec![symbol("names", "constant", 0, 3, vec![symbol("list.map() callback", "function", 0, 3, vec![])])];
+        assert!(changed(&names, &[], &[1], &[]).is_empty());
+    }
 
-        let methods = LspState::match_lines_to_symbols("test.ts", &changed, &symbols);
-        assert_eq!(methods.len(), 1);
-        assert_eq!(methods[0].change_type, "modified");
-        assert_eq!(methods[0].changed_lines.len(), 4);
+    #[test]
+    fn 全部の行が足された関数だけを_added_とする() {
+        assert_eq!(changed(&panel(), &[], &[2, 3, 4, 5], &[]), ["save added [2, 3, 4, 5]"]);
+        assert_eq!(changed(&panel(), &[], &[3], &[3]), ["save modified [3]"]);
+    }
+
+    #[test]
+    fn 消えた行は_消えた場所を含む関数に割り当てる() {
+        // 2行目のすぐ上で消えたので、save ではなく Panel の変更
+        assert_eq!(changed(&panel(), &[], &[], &[2]), ["Panel modified [2]"]);
+        // 閉じかっこのすぐ上で消えたので、save の変更
+        assert_eq!(changed(&panel(), &[], &[], &[5]), ["save modified [5]"]);
+        // 関数の外で消えたものは、どの関数の変更でもない
+        assert!(changed(&panel(), &[], &[], &[0, 21]).is_empty());
+    }
+
+    #[test]
+    fn 変わった行を含む_const_だけを_lsp_に聞く() {
+        let lines = ChangedLines { added: vec![12], deleted: vec![3] };
+        assert_eq!(changed_constants(&panel(), &lines), [(2, 6), (11, 6)]);
     }
 
     #[test]
@@ -1004,45 +1086,12 @@ mod tests {
     }
 
     #[test]
-    fn test_flatten_function_symbols() {
-        let symbols = vec![DocumentSymbol {
-            name: "MyClass".to_string(),
-            kind: "class".to_string(),
-            file_path: "test.ts".to_string(),
-            start_line: 0,
-            start_character: 0,
-            end_line: 50,
-            end_character: 1,
-            name_position: (0, 0),
-            children: vec![
-                DocumentSymbol {
-                    name: "constructor".to_string(),
-                    kind: "constructor".to_string(),
-                    file_path: "test.ts".to_string(),
-                    start_line: 2,
-                    start_character: 0,
-                    end_line: 5,
-                    end_character: 1,
-                    name_position: (0, 0),
-                    children: vec![],
-                },
-                DocumentSymbol {
-                    name: "doWork".to_string(),
-                    kind: "method".to_string(),
-                    file_path: "test.ts".to_string(),
-                    start_line: 7,
-                    start_character: 0,
-                    end_line: 15,
-                    end_character: 1,
-                    name_position: (0, 0),
-                    children: vec![],
-                },
-            ],
-        }];
-
-        let flat = flatten_function_symbols(&symbols);
-        assert_eq!(flat.len(), 2);
-        assert_eq!(flat[0].name, "constructor");
-        assert_eq!(flat[1].name, "doWork");
+    fn クラスの中のメソッドを集める() {
+        let class = vec![symbol("Store", "class", 0, 50, vec![
+            symbol("constructor", "constructor", 2, 5, vec![]),
+            symbol("save", "method", 7, 15, vec![]),
+        ])];
+        let names: Vec<_> = collect_functions(&class, &HashSet::new()).iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, ["constructor", "save"]);
     }
 }
