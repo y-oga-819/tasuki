@@ -93,6 +93,9 @@
 .codeBlock :global(.line) {
   display: inline-block;
   width: 100%;
+  /* 空の行の高さがなくなり、行番号が次の行と重なるのを防ぐ */
+  min-height: 1.6em;
+  vertical-align: top;
   padding: 0 var(--space-3) 0 3.5rem;
   position: relative;
 }
