@@ -1,17 +1,19 @@
 #!/bin/bash
 # tasuki-commit-gate.sh
-# Claude Code PreToolUse Hook: blocks git commit without Tasuki review approval.
+# Claude Code の PreToolUse Hook。Tasuki で承認していない変更の git commit を止める。
 #
-# Installation:
-#   1. Copy this file to ~/.claude/hooks/tasuki-commit-gate.sh
+# 入れ方:
+#   1. このファイルを ~/.claude/hooks/tasuki-commit-gate.sh にコピーする
 #   2. chmod +x ~/.claude/hooks/tasuki-commit-gate.sh
-#   3. Add to ~/.claude/settings.json:
+#   3. ~/.claude/settings.json に次を足す:
 #      {
 #        "hooks": {
 #          "PreToolUse": [
 #            {
 #              "matcher": "Bash",
-#              "command": "~/.claude/hooks/tasuki-commit-gate.sh"
+#              "hooks": [
+#                { "type": "command", "command": "~/.claude/hooks/tasuki-commit-gate.sh" }
+#              ]
 #            }
 #          ]
 #        }
@@ -19,16 +21,16 @@
 
 set -euo pipefail
 
-# Read tool input from stdin
+# 標準入力から、Claude Code が実行しようとしているコマンドを読む
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // ""')
 
-# Only intercept git commit commands
+# git commit のときだけ調べる
 if ! echo "$COMMAND" | grep -qE '(^|[;&|]\s*)git\s+commit'; then
   exit 0
 fi
 
-# Get repository info (resolve to absolute path so it works in both normal repos and worktrees)
+# リポジトリの情報を取得する(worktree でも同じように動くように、絶対パスにする)
 GIT_COMMON_DIR=$(cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd) || exit 0
 REPO_NAME=$(basename "$(dirname "$GIT_COMMON_DIR")")
 BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
@@ -43,7 +45,7 @@ block() {
   exit 2
 }
 
-# Rejected -> block
+# 差し戻されていたら止める
 if [ -f "$REVIEW_FILE" ] && [ "$(jq -r '.status // ""' "$REVIEW_FILE")" = "rejected" ]; then
   block "Tasuki: commit blocked - review was rejected." \
     "  Address the review comments and get approval in Tasuki."

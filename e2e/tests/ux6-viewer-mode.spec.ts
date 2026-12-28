@@ -1,56 +1,56 @@
 import { test, expect, waitForAppReady, selectDocumentFromSidebar } from "../fixtures/setup";
 
-test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
+test.describe("UX6: Viewer モードと Mermaid の拡大", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await waitForAppReady(page);
   });
 
-  test("clicking Viewer tab switches to viewer layout", async ({ page }) => {
+  test("Viewer タブを押すと、Viewer の画面に切り替わる", async ({ page }) => {
     const viewerTab = page.getByRole("tab", { name: "Viewer" });
     await expect(viewerTab).toBeVisible();
     await viewerTab.click();
     await expect(viewerTab).toHaveAttribute("aria-selected", "true");
 
-    // Viewer layout should show the resizable pane (markdown left, terminal right)
+    // Viewer の画面が出る(左が Markdown、右がターミナル)
     const viewerLayout = page.getByRole("main", { name: "Viewer" });
     await expect(viewerLayout).toBeVisible();
 
-    // Markdown viewer should be visible in the left pane
+    // 左側に Markdown が表示される
     const markdownViewer = page.getByRole("article", { name: "Document" });
     await expect(markdownViewer).toBeVisible();
   });
 
-  test("viewer mode hides diff-specific controls in toolbar", async ({ page }) => {
+  test("Viewer モードでは、差分用のツールバーのボタンが隠れる", async ({ page }) => {
     const viewerTab = page.getByRole("tab", { name: "Viewer" });
     await viewerTab.click();
 
-    // Diff layout buttons (Split/Unified) should not be visible
+    // 差分の並べ方のボタン(Split / Unified)は出ない
     const splitBtn = page.locator("button.layout-btn").filter({ hasText: "Split" });
     await expect(splitBtn).toBeHidden();
 
     const unifiedBtn = page.locator("button.layout-btn").filter({ hasText: "Unified" });
     await expect(unifiedBtn).toBeHidden();
 
-    // Stats should not be visible
+    // 変更した行数の集計は出ない
     const stats = page.locator('[aria-label="Diff statistics"]');
     await expect(stats).toBeHidden();
   });
 
-  test("viewer mode hides Changed Files in sidebar", async ({ page }) => {
-    // In default split mode, Changed Files section should be visible
+  test("Viewer モードでは、サイドバーの Changed Files が隠れる", async ({ page }) => {
+    // 最初の Split モードでは、Changed Files が出ている
     const changedSection = page.getByRole("heading", { level: 3 }).filter({ hasText: "Changed Files" });
     await expect(changedSection).toBeVisible();
 
-    // Switch to viewer
+    // Viewer に切り替える
     const viewerTab = page.getByRole("tab", { name: "Viewer" });
     await viewerTab.click();
 
-    // Changed Files should be hidden in viewer mode
+    // Viewer モードでは、Changed Files が隠れる
     await expect(changedSection).toBeHidden();
   });
 
-  test("viewer mode shows Add Folder button in sidebar", async ({ page }) => {
+  test("Viewer モードでは、サイドバーに Add Folder ボタンが出る", async ({ page }) => {
     const viewerTab = page.getByRole("tab", { name: "Viewer" });
     await viewerTab.click();
 
@@ -58,7 +58,7 @@ test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
     await expect(addFolderBtn).toBeVisible();
   });
 
-  test("viewer mode shows Documents section in sidebar", async ({ page }) => {
+  test("Viewer モードでは、サイドバーに Documents が出る", async ({ page }) => {
     const viewerTab = page.getByRole("tab", { name: "Viewer" });
     await viewerTab.click();
 
@@ -66,7 +66,7 @@ test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
     await expect(docsSection).toBeVisible();
   });
 
-  test("selecting a document in viewer mode shows content in left pane", async ({ page }) => {
+  test("Viewer モードでドキュメントを選ぶと、左側に中身が表示される", async ({ page }) => {
     const viewerTab = page.getByRole("tab", { name: "Viewer" });
     await viewerTab.click();
 
@@ -76,8 +76,8 @@ test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
     await expect(markdownViewer).toBeVisible();
   });
 
-  test("Mermaid zoom button opens modal and can be closed", async ({ page }) => {
-    // Select a document first to show MarkdownViewer
+  test("Mermaid の図を拡大表示で開き、閉じられる", async ({ page }) => {
+    // 先にドキュメントを選んで、Markdown を表示する
     await selectDocumentFromSidebar(page, "architecture");
 
     const markdownViewer = page.getByRole("article", { name: "Document" });
@@ -91,37 +91,37 @@ test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
       return;
     }
 
-    // Wait for SVG rendering (use role="img" to target Mermaid SVG, not icon SVGs)
+    // SVG が描かれるまで待つ(role="img" で、アイコンではなく Mermaid の SVG を指す)
     const svg = mermaidBlock.getByRole("img");
     await expect(svg).toBeVisible({ timeout: 10000 });
 
-    // Hover block to reveal zoom button (opacity: 0 by default)
+    // 図にマウスを合わせて、拡大ボタンを出す(ふだんは opacity: 0)
     await mermaidBlock.hover();
     const zoomBtn = page.getByTitle("Zoom diagram").first();
     await zoomBtn.click();
 
-    // Modal should appear
+    // 拡大表示が開く
     const modal = page.getByRole("dialog", { name: "Diagram zoom" });
     await expect(modal).toBeVisible();
 
-    // Zoom controls should be present
+    // 拡大と縮小のボタンがある
     await expect(page.getByTitle("Zoom in")).toBeVisible();
     await expect(page.getByTitle("Zoom out")).toBeVisible();
 
-    // Should show 100% by default
+    // 最初は 100%
     const level = page.getByTitle("Reset zoom");
     await expect(level).toHaveText("100%");
 
-    // Close button should exist
+    // 閉じるボタンがある
     await expect(page.getByTitle("Close (Escape)")).toBeVisible();
 
-    // Close via Escape
+    // Escape で閉じる
     await page.keyboard.press("Escape");
     await expect(modal).toBeHidden();
   });
 
-  test("Mermaid zoom controls work correctly", async ({ page }) => {
-    // Select a document first to show MarkdownViewer
+  test("Mermaid の図を拡大、縮小できる", async ({ page }) => {
+    // 先にドキュメントを選んで、Markdown を表示する
     await selectDocumentFromSidebar(page, "architecture");
 
     const markdownViewer = page.getByRole("article", { name: "Document" });
@@ -138,7 +138,7 @@ test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
     const svg = mermaidBlock.getByRole("img");
     await expect(svg).toBeVisible({ timeout: 10000 });
 
-    // Hover block to reveal zoom button (opacity: 0 by default), then open modal
+    // 図にマウスを合わせて拡大ボタンを出し(ふだんは opacity: 0)、拡大表示を開く
     await mermaidBlock.hover();
     const zoomBtn = page.getByTitle("Zoom diagram").first();
     await zoomBtn.click();
@@ -149,22 +149,22 @@ test.describe("UX6: Viewer Mode & Mermaid Zoom", () => {
     const level = page.getByTitle("Reset zoom");
     await expect(level).toHaveText("100%");
 
-    // Click zoom in (+)
+    // 拡大(+)を押す
     await page.getByTitle("Zoom in").click();
-    // Should be more than 100% after zoom in
+    // 拡大すると、100%より大きくなる
     const afterZoomIn = await level.textContent();
     expect(parseInt(afterZoomIn || "0")).toBeGreaterThan(100);
 
-    // Click reset (click on the percentage text)
+    // 割合の表示を押して、元の大きさに戻す
     await level.click();
     await expect(level).toHaveText("100%");
 
-    // Click zoom out (-)
+    // 縮小(-)を押す
     await page.getByTitle("Zoom out").click();
     const afterZoomOut = await level.textContent();
     expect(parseInt(afterZoomOut || "0")).toBeLessThan(100);
 
-    // Close via close button
+    // 閉じるボタンで閉じる
     await page.getByTitle("Close (Escape)").click();
     await expect(modal).toBeHidden();
   });

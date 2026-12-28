@@ -1,8 +1,8 @@
-# Default: all changes require review from the maintainer
+# 既定: すべての変更に、メンテナーのレビューが要る
 * @y-oga-819
 
-# CI/CD and release pipelines
+# CI/CD とリリース
 .github/ @y-oga-819
 
-# Rust / Tauri backend
+# Rust (Tauri のバックエンド)
 src-tauri/ @y-oga-819

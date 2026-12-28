@@ -28,13 +28,13 @@ jobs:
 
       - run: npm ci
 
-      # Build VitePress documentation site
+      # VitePress のドキュメントサイトをビルドする
       - run: npm run docs:build
 
-      # Build Tasuki demo app with /tasuki/app/ base path
+      # Tasuki のデモを、/tasuki/app/ に置く前提でビルドする
       - run: npm run build:demo
 
-      # Merge: docs site at root, demo app at /app/
+      # 1つにまとめる(ルートにドキュメント、/app/ にデモ)
       - name: Assemble site
         run: |
           mkdir -p website/.vitepress/dist/app

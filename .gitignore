@@ -1,7 +1,7 @@
-# Dependencies
+# 依存パッケージ
 node_modules/
 
-# Build
+# ビルドの結果
 dist/
 dist-ssr/
 
@@ -9,10 +9,10 @@ dist-ssr/
 src-tauri/target/
 src-tauri/gen/
 
-# Logs
+# ログ
 *.log
 
-# Editor
+# エディタ
 .vscode/
 .idea/
 *.swp
@@ -22,7 +22,7 @@ src-tauri/gen/
 .DS_Store
 Thumbs.db
 
-# Environment
+# 環境変数
 .env
 .env.local
 .env.*.local
@@ -31,7 +31,7 @@ Thumbs.db
 test-results/
 playwright-profile/
 
-# Tasuki local data
+# Tasuki のローカルのデータ
 .tasuki/
 
 # VitePress
