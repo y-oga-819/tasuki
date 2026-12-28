@@ -2,19 +2,7 @@
 
 ## Installation
 
-### Download a Release
-
-Download the latest release for your platform from [GitHub Releases](https://github.com/y-oga-819/tasuki/releases).
-
-| Platform | File |
-|----------|------|
-| macOS (Apple Silicon) | `tasuki_x.x.x_aarch64.dmg` |
-| macOS (Intel) | `tasuki_x.x.x_x64.dmg` |
-| Linux (.deb) | `tasuki_x.x.x_amd64.deb` |
-| Linux (.AppImage) | `tasuki_x.x.x_amd64.AppImage` |
-| Windows | `tasuki_x.x.x_x64-setup.exe` |
-
-### Build from Source
+Prebuilt files are not available yet. Build Tasuki from source.
 
 ```bash
 git clone https://github.com/y-oga-819/tasuki.git
@@ -22,6 +10,8 @@ cd tasuki
 npm install
 npm run tauri build
 ```
+
+The `tasuki` executable is created in `src-tauri/target/release/`. Put it in a folder on your `PATH` to run `tasuki` from anywhere.
 
 ::: tip Prerequisites
 Building from source requires [Node.js 24+](https://nodejs.org/), [Rust](https://rustup.rs/), and platform-specific dependencies for Tauri. See the [Tauri prerequisites guide](https://v2.tauri.app/start/prerequisites/).
@@ -34,21 +24,10 @@ Building from source requires [Node.js 24+](https://nodejs.org/), [Rust](https:/
 ```bash
 cd your-project
 
-# Review all uncommitted changes (default)
 tasuki
-
-# Review only staged changes
-tasuki --staged
-
-# Review diff from a branch
-tasuki --ref main
-
-# Review a specific commit
-tasuki --ref abc1234
-
-# Review a range of commits
-tasuki --ref v1.0..v2.0
 ```
+
+This shows all uncommitted changes. To see only staged changes, switch to **Staged** under **Changed Files** in the sidebar.
 
 ### 2. Navigate the Diff
 
@@ -58,17 +37,19 @@ tasuki --ref v1.0..v2.0
 
 ### 3. Add Comments
 
-1. Hover over a line number — a `+` button appears
+1. Hover over a line — a `+` button appears next to its number
 2. Click `+` to open the comment form
 3. Type your comment
 4. Press `Cmd/Ctrl+Enter` or click **Add Comment**
 
-For multi-line comments, drag to select a range of lines first.
+For multi-line comments, drag from the `+` button.
 
 ### 4. Copy and Share
 
-- **Single comment**: Click the clipboard icon next to any comment
-- **All comments**: Click **Copy All** in the Review Panel
+Comments are listed in the **Review** tab on the right.
+
+- **Single comment**: Click its clipboard icon
+- **All comments**: Click **Copy All**
 
 The copied format includes file paths, line numbers, and code context — ready to paste into Claude Code.
 
@@ -76,14 +57,20 @@ The copied format includes file paths, line numbers, and code context — ready 
 
 | Action | Condition | Effect |
 |--------|-----------|--------|
-| **Approve** | All comments resolved | Writes gate file, allows commit |
-| **Reject** | Any time | Blocks commit, exports comments |
+| **Approve** | All comments resolved | Approves the files on screen. You can commit once every change is approved |
+| **Reject** | Any time | Blocks commit, writes comments to a file |
+
+When started from the [cmux](https://github.com/manaflow-ai/cmux) pane where Claude Code is running, the result is sent to Claude Code and Tasuki closes.
+
+Blocking commits requires a Claude Code hook. See the [README](https://github.com/y-oga-819/tasuki#コミットゲート) (Japanese) for setup.
 
 ## Keyboard Shortcuts
 
 | Key | Action |
 |-----|--------|
 | `Cmd/Ctrl+F` | Search in diff |
+| `j` / `k` | Select next / previous file |
+| `c` | Open the comment form on the selected lines |
 | `Cmd/Ctrl+Enter` | Submit comment |
 | `Escape` | Close form / modal |
 
