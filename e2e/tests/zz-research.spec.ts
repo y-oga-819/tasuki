@@ -1,25 +1,26 @@
 import { test } from "@playwright/test";
 
-for (const q of ["", "?nopool", "?novirt", "?nopool&novirt"]) {
-  test(`research [${q}]`, async ({ page }) => {
+// 差分の行が最初に描画されるまでの時間を測る。5 秒を超えたら経過を出す。
+// aa-*.spec.ts は起動直後、zz-*.spec.ts は起動後に動く。
+for (let i = 0; i < 8; i++) {
+  test(`first line time ${i}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    const t0 = Date.now();
     const out: string[] = [];
-    page.on("console", (m) => out.push(`console.${m.type()}: ${m.text().slice(0, 600)}`));
-    page.on("pageerror", (e) => out.push(`pageerror: ${(e.stack ?? e.message).slice(0, 900)}`));
-    page.on("requestfailed", (r) => out.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
-    page.on("response", (r) => { if (r.status() >= 400) out.push(`http ${r.status()}: ${r.url()}`); });
-    page.on("worker", (w) => { out.push(`worker: ${w.url()}`); w.on("close", () => out.push("worker closed")); });
-    await page.goto("/" + q);
-    await page.waitForTimeout(5000);
-    const info = await page.evaluate(() => [...document.querySelectorAll("diffs-container")].map((c) => {
-      const r = c.shadowRoot;
-      const b = c.getBoundingClientRect();
-      const p = c.parentElement!.parentElement!.getBoundingClientRect();
-      return {
-        lines: r?.querySelectorAll("[data-line]").length, h: b.height, w: b.width, rootH: p.height, top: b.top,
-        tags: [...(r?.children ?? [])].map((e) => `${e.tagName}${[...e.attributes].map((a) => ` ${a.name}=${a.value.slice(0, 60)}`).join("")}`),
-        pre: r?.querySelector("pre")?.outerHTML.slice(0, 500), err: r?.querySelector("[data-error-wrapper]")?.textContent?.slice(0, 600),
-      };
-    }));
-    console.log(`@@@ [${q}] ${JSON.stringify(info, null, 1)}\n${[...new Set(out)].join("\n")}\n@@@ end`);
+    const log = (s: string) => out.push(`${Date.now() - t0}ms ${s}`);
+    page.on("console", (m) => { if (m.type() !== "info") log(`console.${m.type()}: ${m.text().slice(0, 200)}`); });
+    page.on("pageerror", (e) => log(`pageerror: ${(e.stack ?? e.message).slice(0, 900)}`));
+    page.on("requestfailed", (r) => log(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
+    page.on("response", (r) => { if (r.status() >= 400) log(`http ${r.status()}: ${r.url()}`); });
+    page.on("worker", (w) => { log(`worker start`); w.on("close", () => log("worker closed")); });
+    page.on("framenavigated", (f) => log(`navigated ${f.url()}`));
+    let n = 0; let last = "";
+    page.on("requestfinished", (r) => { n++; last = `${Date.now() - t0}ms ${r.url()}`; });
+    await page.goto("/");
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    log("heading visible");
+    const ok = await page.locator("[data-line]").first().waitFor({ timeout: 40_000 }).then(() => true, () => false);
+    const ms = Date.now() - t0;
+    console.log(`\n@@@ ${test.info().file.split("/").pop()} ${i} at=${new Date(t0).toISOString().slice(14, 23)} firstLine=${ok ? ms : "NEVER"}ms requests=${n} last=${last}` + (ms > 4000 ? `\n${out.join("\n")}` : ""));
   });
 }

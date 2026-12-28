@@ -24,7 +24,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
+    command: process.env.E2E_MODE === "build" ? "npx vite preview --port 1420 --strictPort" : "npm run dev",
+    stdout: "pipe",
     url: "http://localhost:1420",
     reuseExistingServer: true,
     timeout: 120_000,
