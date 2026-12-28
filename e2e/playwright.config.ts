@@ -23,10 +23,12 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:1420",
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  webServer: [
+    { command: "npm run dev", url: "http://localhost:1420", reuseExistingServer: true, timeout: 120_000 },
+    {
+      command: "npm run build:demo && npx vite preview --base /tasuki/app/ --port 4173 --strictPort",
+      url: "http://localhost:4173/tasuki/app/",
+      timeout: 180_000,
+    },
+  ],
 });
