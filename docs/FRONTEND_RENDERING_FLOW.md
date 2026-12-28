@@ -53,7 +53,7 @@ ReactDOM.createRoot(#root)
                                 │    │                                            ├─ renderAnnotation()
                                 │    │                                            │    ├─ CommentDisplay (保存済みコメント表示)
                                 │    │                                            │    └─ CommentFormInline (コメント入力フォーム)
-                                │    │                                            └─ renderHoverUtility()
+                                │    │                                            └─ renderGutterUtility()
                                 │    │                                                 └─ button.dv-hover-comment-btn "+"
                                 │    │
                                 │    ├─ [isSplit] div.split-handle (ドラッグでペイン幅変更)
@@ -120,7 +120,7 @@ React のコンポーネント階層はそれとは異なる。以下は React D
                 │                     ├─ renderAnnotation (callback → React要素を返す)
                 │                     │    ├─ <CommentDisplay />    ← DiffViewer 内のローカルコンポーネント
                 │                     │    └─ <CommentFormInline /> ← DiffViewer 内のローカルコンポーネント
-                │                     └─ renderHoverUtility (callback → button要素を返す)
+                │                     └─ renderGutterUtility (callback → button要素を返す)
                 │
                 │    <MarkdownViewer />                 [split-right, docs タブ]
                 │      └─ <MermaidZoomModal />          [zoomSvg 時のみ]
