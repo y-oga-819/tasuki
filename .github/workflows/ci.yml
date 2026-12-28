@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # 別の PR の上に積んだ PR でも動くように、base のブランチは絞らない
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

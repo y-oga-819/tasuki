@@ -7,6 +7,7 @@ import GithubSlugger from "github-slugger";
 import { renderMermaid, THEMES } from "beautiful-mermaid";
 import { useUiStore } from "../store/uiStore";
 import { useDocStore } from "../store/docStore";
+import { useDiffStore } from "../store/diffStore";
 import { MermaidZoomModal } from "./MermaidZoomModal";
 import * as api from "../utils/tauri-api";
 import s from "./MarkdownViewer.module.css";
@@ -18,6 +19,8 @@ function isHtmlFile(filename: string | null): boolean {
 export const MarkdownViewer: React.FC = () => {
   const { tocOpen, setTocOpen, markdownViewMode, setMarkdownViewMode } = useUiStore();
   const { selectedDoc, docContent, setDocContent, docSource } = useDocStore();
+  // 差分が更新されたら、開いている文書も読み直す
+  const diffResult = useDiffStore((s) => s.diffResult);
   const [tocItems, setTocItems] = useState<
     { id: string; text: string; level: number }[]
   >([]);
@@ -64,7 +67,7 @@ export const MarkdownViewer: React.FC = () => {
         setDocContent(`*Error loading document: ${err}*`);
       }
     })();
-  }, [selectedDoc, docSource, setDocContent]);
+  }, [selectedDoc, docSource, setDocContent, diffResult]);
 
   // Close TOC on outside click
   useEffect(() => {

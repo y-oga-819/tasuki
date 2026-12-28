@@ -28,6 +28,26 @@ test.describe("UX5: Docs Alongside", () => {
     await expect(markdownViewer).toBeVisible();
   });
 
+  test("差分を更新すると、開いている文書も読み直される", async ({ page }) => {
+    await selectDocumentFromSidebar(page, "architecture");
+    const markdownViewer = page.getByRole("article", { name: "Document" });
+    await expect(markdownViewer).toContainText("Architecture");
+
+    // 古い文書を表示しておき、新しい差分を届ける
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setDocContent("old document");
+    });
+    await expect(markdownViewer).toContainText("old document");
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const state = (window as any).__zustandStore.getState();
+      state.setDiffResult(structuredClone(state.diffResult));
+    });
+    await expect(markdownViewer).not.toContainText("old document");
+    await expect(markdownViewer).toContainText("Architecture");
+  });
+
   test("Mermaid diagrams are rendered as SVG", async ({ page }) => {
     await selectDocumentFromSidebar(page, "architecture");
 

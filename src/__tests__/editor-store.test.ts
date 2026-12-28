@@ -6,6 +6,8 @@ beforeEach(() => {
   useEditorStore.setState({
     lineSelection: null,
     commentFormTarget: null,
+    commentDraft: "",
+    parkedCommentForms: {},
     searchQuery: "",
     searchMatches: 0,
   });
@@ -64,5 +66,59 @@ describe("useEditorStore", () => {
 
     useEditorStore.getState().setCommentFormTarget(null);
     expect(useEditorStore.getState().commentFormTarget).toBeNull();
+  });
+
+  describe("差分を切り替えたときのコメントの入力欄", () => {
+    const target: CommentFormTarget = {
+      filePath: "src/App.tsx",
+      lineNumber: 10,
+      side: "additions",
+      selectionStart: 10,
+      selectionEnd: 10,
+    };
+    const form = () => {
+      const { commentFormTarget, commentDraft } = useEditorStore.getState();
+      return { target: commentFormTarget, draft: commentDraft };
+    };
+    const { setCommentFormTarget, setCommentDraft, switchCommentForm } =
+      useEditorStore.getState();
+
+    it("別の差分では閉じ、元の差分に戻ると書きかけの文字ごと戻る", () => {
+      setCommentFormTarget(target);
+      setCommentDraft("書きかけ");
+      switchCommentForm("all", "staged");
+      expect(form()).toEqual({ target: null, draft: "" });
+      switchCommentForm("staged", "all");
+      expect(form()).toEqual({ target, draft: "書きかけ" });
+    });
+
+    it("差分ごとに別の書きかけを持てる", () => {
+      const other = { ...target, lineNumber: 3 };
+      setCommentFormTarget(target);
+      setCommentDraft("All の書きかけ");
+      switchCommentForm("all", "staged");
+      setCommentFormTarget(other);
+      setCommentDraft("Staged の書きかけ");
+      switchCommentForm("staged", "all");
+      expect(form()).toEqual({ target, draft: "All の書きかけ" });
+      switchCommentForm("all", "staged");
+      expect(form()).toEqual({ target: other, draft: "Staged の書きかけ" });
+    });
+
+    it("送信か取り消しで閉じた入力欄は、切り替えても戻らない", () => {
+      setCommentFormTarget(target);
+      setCommentDraft("送信した文字");
+      setCommentFormTarget(null);
+      switchCommentForm("all", "staged");
+      switchCommentForm("staged", "all");
+      expect(form()).toEqual({ target: null, draft: "" });
+    });
+
+    it("同じ差分を選び直しても、入力欄はそのまま", () => {
+      setCommentFormTarget(target);
+      setCommentDraft("書きかけ");
+      switchCommentForm("all", "all");
+      expect(form()).toEqual({ target, draft: "書きかけ" });
+    });
   });
 });

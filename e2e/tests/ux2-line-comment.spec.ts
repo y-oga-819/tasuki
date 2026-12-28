@@ -63,6 +63,58 @@ test.describe("UX2: Line Comment", () => {
     expect(after.y).toBeGreaterThan(before.y);
   });
 
+  test("更新しても、書きかけのコメントが残る", async ({ page }) => {
+    const draft = "この分岐は要らないかも";
+    await openCommentForm(page, "src/components/DiffViewer.tsx", 14);
+    await form(page).fill(draft);
+
+    // 「ファイルが変更されました」の帯を出し、そこから更新する
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setIsStale(true);
+    });
+    await page.getByRole("button", { name: "更新", exact: true }).click();
+    await expect(page.getByText("ファイルが変更されました")).toBeHidden();
+    await expect(form(page)).toHaveValue(draft);
+
+    // モックはいつも同じ差分を返すので、中身を変えた差分に差し替える
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const state = (window as any).__zustandStore.getState();
+      const diffResult = structuredClone(state.diffResult);
+      for (const f of diffResult.files) {
+        f.new_content = f.new_content?.replaceAll("handleLineSelect", "handleLinePick");
+      }
+      state.setDiffResult(diffResult);
+    });
+    await expect(file(page).getByText("handleLinePick").first()).toBeVisible();
+    await expect(form(page)).toHaveValue(draft);
+  });
+
+  test("折りたたみや表示の切り替えから戻っても、書きかけのコメントが残る", async ({ page }) => {
+    const draft = "この分岐は要らないかも";
+    await openCommentForm(page, "src/components/DiffViewer.tsx", 14);
+    await form(page).fill(draft);
+
+    const header = file(page).getByText("src/components/DiffViewer.tsx").first();
+    await header.click();
+    await expect(form(page)).toBeHidden();
+    await header.click();
+    await expect(form(page)).toHaveValue(draft);
+
+    await page.getByRole("tab", { name: "Viewer" }).click();
+    await expect(form(page)).toBeHidden();
+    await page.getByRole("tab", { name: "Split" }).click();
+    await expect(form(page)).toHaveValue(draft);
+
+    // 別の差分では行番号の指す行が違うので、入力欄は元の差分に戻ったときだけ出す
+    await page.getByRole("button", { name: "Staged", exact: true }).click();
+    await expect(file(page).locator("[data-line]").first()).toBeVisible();
+    await expect(form(page)).toBeHidden();
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    await expect(form(page)).toHaveValue(draft);
+  });
+
   test("dragging from the + button selects multiple lines", async ({ page }) => {
     const box = await hoverUntilAddButton(page);
     const target = (await lines(page).nth(3).boundingBox())!;
