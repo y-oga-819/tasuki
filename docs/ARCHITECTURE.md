@@ -187,7 +187,11 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 
 `notify` crate と `notify-debouncer-mini` を組み合わせ、500ms のデバウンスでファイル変更を検知する。変更検知時に Tauri の `files-changed` イベントをフロントエンドへ emit する。
 
-無視対象ディレクトリ: `.git/`, `node_modules/`, `target/`, `dist/`, `.tasuki/reviews/`, `__pycache__/`, `.next/`, `.nuxt/`
+次の変更は知らせない:
+
+- `.gitignore` などで無視していて、git で管理していないファイル
+- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/` は知らせる）
+- `.worktrees/` の中と、リポジトリの外
 
 ### エラーハンドリング (`error.rs`)
 
@@ -485,7 +489,7 @@ CommitGateData
 
 ```
 1. watcher.rs: ファイル変更を検知（500ms デバウンス）
-2. 無視パターンにマッチしない変更をフィルタ
+2. 差分に出ない変更（.gitignore で無視しているファイルなど）を除く
 3. Tauri emit("files-changed", paths)
 4. useFileWatcher hook がイベントを受信
 5. useDiff の refetch() を呼び出し
