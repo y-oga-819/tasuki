@@ -144,8 +144,8 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
         | { lineNumber: number; side: AnnotationSide }
         | undefined,
     ) => {
-      const hovered = getHoveredLine();
-      if (!hovered) return null;
+      // Always render the button: React does not re-render on hover, and Pierre
+      // shows this slot only on the hovered line.
       if (commentFormTarget) return null;
 
       return (
