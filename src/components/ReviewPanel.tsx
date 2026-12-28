@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDiffStore } from "../store/diffStore";
 import { useReviewStore } from "../store/reviewStore";
 import { formatReviewPrompt, formatSingleComment } from "../utils/format-review";
 import { copyToClipboard, sendToClaudeCode, exitApp } from "../utils/tauri-api";
 import * as api from "../utils/tauri-api";
 import { threadsToGate, docCommentsToGateDoc } from "../store/gate-convert";
 import { writeGateFile } from "../utils/gate-writer";
+import { shownContents } from "../utils/shown-contents";
 import type { ReviewThread, DocComment } from "../types";
 import s from "./ReviewPanel.module.css";
 
@@ -297,6 +299,9 @@ export const ReviewPanel: React.FC = () => {
         const gateThreads = threadsToGate(allThreads);
         const gateDocThreads = docCommentsToGateDoc(docComments);
 
+        // 承認は、今のファイルではなく、押したときに画面に出ていた中身に付ける
+        const shown = shownContents(useDiffStore.getState().diffResult);
+        await api.updateApprovals(shown, gateStatus === "approved");
         const gatePath = await writeGateFile(gateStatus, gateThreads, gateDocThreads);
         setGateStatus(gateStatus);
         return gatePath;
@@ -331,6 +336,7 @@ export const ReviewPanel: React.FC = () => {
   const handleApprove = useCallback(async () => {
     if (status === "approved") {
       try {
+        await api.updateApprovals(shownContents(useDiffStore.getState().diffResult), false);
         await api.clearCommitGate();
       } catch { /* ignore */ }
       setStatus(null);

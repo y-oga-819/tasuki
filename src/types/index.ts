@@ -7,6 +7,8 @@ export interface DiffFile {
   deletions: number;
   is_binary: boolean;
   is_generated: boolean;
+  /** 画面に出した中身のハッシュ (消したファイルは "deleted")。取れないときは null */
+  content_hash?: string | null;
 }
 
 /** A diff hunk (section of changes) */

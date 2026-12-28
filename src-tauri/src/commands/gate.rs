@@ -80,6 +80,19 @@ pub async fn write_commit_gate(
     .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
+/// 画面に出ていた中身を承認する。approved が false なら承認を外す
+#[tauri::command]
+pub async fn update_approvals(
+    state: State<'_, AppState>,
+    shown: git::Approvals,
+    approved: bool,
+) -> Result<(), TasukiError> {
+    let repo_path = state.repo_path.clone();
+    tokio::task::spawn_blocking(move || git::update_approvals(&repo_path, shown, approved))
+        .await
+        .map_err(|e| TasukiError::Io(e.to_string()))?
+}
+
 /// Read the current commit gate file. Returns None if it doesn't exist.
 #[tauri::command]
 pub async fn read_commit_gate(state: State<'_, AppState>) -> Result<Option<String>, TasukiError> {
