@@ -84,6 +84,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "read_commit_gate":
       return null as T;
     case "clear_commit_gate":
+    case "update_approvals":
       return undefined as T;
 
     // Claude Code communication (no-op in browser)
@@ -256,6 +257,14 @@ export async function readCommitGate(): Promise<CommitGateData | null> {
 
 export async function clearCommitGate(): Promise<void> {
   return invoke<void>("clear_commit_gate");
+}
+
+/** 画面に出ていた中身を承認する。approved が false なら承認を外す */
+export async function updateApprovals(
+  shown: Record<string, string>,
+  approved: boolean,
+): Promise<void> {
+  return invoke<void>("update_approvals", { shown, approved });
 }
 
 // ---- Claude Code Communication ----

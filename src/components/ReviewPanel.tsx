@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useDiffStore } from "../store/diffStore";
 import { useReviewStore } from "../store/reviewStore";
 import { formatReviewPrompt, formatSingleComment } from "../utils/format-review";
 import { copyToClipboard, sendToClaudeCode, exitApp } from "../utils/tauri-api";
 import * as api from "../utils/tauri-api";
 import { threadsToGate, docCommentsToGateDoc } from "../store/gate-convert";
 import { writeGateFile } from "../utils/gate-writer";
+import { shownContents } from "../utils/shown-contents";
 import type { ReviewThread, DocComment } from "../types";
 import s from "./ReviewPanel.module.css";
 
-// --- Thread card for unresolved threads ---
+// --- 未解決のスレッドのカード ---
 
 const ThreadCard: React.FC<{
   thread: ReviewThread;
@@ -19,7 +21,7 @@ const ThreadCard: React.FC<{
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close menu on click outside
+  // メニューの外を押すと閉じる
   useEffect(() => {
     if (!showMenu) return;
     const handler = (e: MouseEvent) => {
@@ -96,7 +98,7 @@ const ThreadCard: React.FC<{
       )}
       <div className={s.commentBody}>{c.body}</div>
 
-      {/* Replies */}
+      {/* 返信 */}
       {thread.replies.map((reply) => (
         <div
           key={reply.id}
@@ -111,7 +113,7 @@ const ThreadCard: React.FC<{
         </div>
       ))}
 
-      {/* Reply input + actions */}
+      {/* 返信の入力欄とボタン */}
       <div className={s.threadFooter}>
         <textarea
           className={s.threadReplyInput}
@@ -143,7 +145,7 @@ const ThreadCard: React.FC<{
   );
 };
 
-// --- Compact resolved thread card ---
+// --- 解決済みのスレッドの、小さいカード ---
 
 const ResolvedThreadCard: React.FC<{
   thread: ReviewThread;
@@ -188,7 +190,7 @@ const ResolvedThreadCard: React.FC<{
   );
 };
 
-// --- Doc comment item (kept simpler — no thread model) ---
+// --- ドキュメントへのコメント(スレッドにはしない) ---
 
 const DocCommentItem: React.FC<{
   comment: DocComment;
@@ -237,7 +239,7 @@ const DocCommentItem: React.FC<{
   );
 };
 
-// --- Main ReviewPanel ---
+// --- ReviewPanel 本体 ---
 
 export const ReviewPanel: React.FC = () => {
   const {
@@ -253,7 +255,7 @@ export const ReviewPanel: React.FC = () => {
     threads,
   } = useReviewStore();
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- threads triggers recomputation
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- threads が変わったら計算し直す
   const allThreads = useMemo(() => getAllThreads(), [threads, getAllThreads]);
 
   const unresolvedThreads = useMemo(
@@ -297,6 +299,9 @@ export const ReviewPanel: React.FC = () => {
         const gateThreads = threadsToGate(allThreads);
         const gateDocThreads = docCommentsToGateDoc(docComments);
 
+        // 承認は、今のファイルではなく、押したときに画面に出ていた中身に付ける
+        const shown = shownContents(useDiffStore.getState().diffResult);
+        await api.updateApprovals(shown, gateStatus === "approved");
         const gatePath = await writeGateFile(gateStatus, gateThreads, gateDocThreads);
         setGateStatus(gateStatus);
         return gatePath;
@@ -331,8 +336,9 @@ export const ReviewPanel: React.FC = () => {
   const handleApprove = useCallback(async () => {
     if (status === "approved") {
       try {
+        await api.updateApprovals(shownContents(useDiffStore.getState().diffResult), false);
         await api.clearCommitGate();
-      } catch { /* ignore */ }
+      } catch { /* 失敗しても、画面の状態は戻す */ }
       setStatus(null);
       setGateStatus("none");
     } else {
@@ -347,7 +353,7 @@ export const ReviewPanel: React.FC = () => {
     if (status === "rejected") {
       try {
         await api.clearCommitGate();
-      } catch { /* ignore */ }
+      } catch { /* 失敗しても、画面の状態は戻す */ }
       setStatus(null);
       setGateStatus("none");
     } else {
@@ -397,7 +403,7 @@ export const ReviewPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Unresolved threads */}
+      {/* 未解決のスレッド */}
       {unresolvedThreads.length > 0 && (
         <ul className={s.commentList}>
           {unresolvedThreads.map((t) => (
@@ -410,7 +416,7 @@ export const ReviewPanel: React.FC = () => {
         </ul>
       )}
 
-      {/* Doc comments */}
+      {/* ドキュメントへのコメント */}
       {docComments.length > 0 && (
         <ul className={s.commentList}>
           {docComments.map((c) => (
@@ -425,7 +431,7 @@ export const ReviewPanel: React.FC = () => {
         </ul>
       )}
 
-      {/* Resolved threads (collapsible) */}
+      {/* 解決済みのスレッド(開け閉めできる) */}
       {resolvedThreads.length > 0 && (
         <details className={s.resolvedSection}>
           <summary className={s.resolvedHeader}>
@@ -439,7 +445,7 @@ export const ReviewPanel: React.FC = () => {
         </details>
       )}
 
-      {/* Verdict bar */}
+      {/* 承認と差し戻しの欄 */}
       <div className={s.verdict}>
         <div className={s.verdictInfo}>
           {totalCount > 0 && (

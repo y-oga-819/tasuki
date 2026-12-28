@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::error::TasukiError;
+use super::approvals::{hash_working_file, DELETED};
 use super::repo::{open_repo, read_working_file};
 
 /// A single changed file in a diff
@@ -17,6 +18,9 @@ pub struct DiffFile {
     pub deletions: usize,
     pub is_binary: bool,
     pub is_generated: bool,
+    /// 画面に出した中身のハッシュ。承認はこの中身に付ける (消したファイルは "deleted")
+    #[serde(default)]
+    pub content_hash: Option<String>,
 }
 
 /// A diff hunk (section of changes)
@@ -364,6 +368,7 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
             deletions: 0,
             is_binary,
             is_generated: is_generated_file(&new_file_path),
+            content_hash: content_hash(repo, &delta, &new_file_path),
         };
 
         files.push(FileDiff {
@@ -398,6 +403,20 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
     }
 
     Ok(result)
+}
+
+/// 変更後の中身のハッシュ。中身を読むより先に求めるので、読んでいる間にファイルが
+/// 変わっても、見ていない中身を承認したことにはならない。
+fn content_hash(repo: &Repository, delta: &git2::DiffDelta<'_>, path: &str) -> Option<String> {
+    if delta.status() == Delta::Deleted {
+        return Some(DELETED.to_string());
+    }
+    let id = delta.new_file().id();
+    if !id.is_zero() {
+        return Some(id.to_string());
+    }
+    // 作業ツリーのファイルには、まだ番号が付いていないことがある
+    hash_working_file(repo.workdir()?, path)
 }
 
 fn should_load_inline_contents(repo: &Repository, file: &DiffFile) -> bool {

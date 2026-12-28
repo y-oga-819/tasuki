@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-/** Race a promise against a timeout. */
+/** 時間内に終わらなければ、失敗させる */
 export function withTimeout<T>(
   promise: Promise<T>,
   ms: number,
@@ -18,10 +18,10 @@ export function withTimeout<T>(
 }
 
 /**
- * Hook for async actions with built-in loading/error state and timeout.
+ * 非同期の処理に、読み込み中とエラーの状態、時間切れを付ける hook。
  *
- * @param action  The async function to execute.
- * @param options Optional config (timeout defaults to 10 000 ms).
+ * @param action  実行する非同期の関数
+ * @param options 設定(timeout の既定は 10,000ms)
  */
 export function useAsyncAction<T>(
   action: () => Promise<T>,

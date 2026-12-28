@@ -9,13 +9,12 @@ import { appLogger } from "../utils/app-logger";
 const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
 
 /**
- * Watch for file changes and manage the "stale diff" UX.
+ * ファイルの変更を監視し、差分が古くなったことを扱う。
  *
- * Strategy:
- * - HEAD SHA changes → immediate refresh + clear all review comments
- *   (the diff code being commented on has been committed)
- * - Working tree changes → show stale banner (user manually refreshes)
- * - Window focus regain → auto-refresh if stale
+ * - HEAD の SHA が変わった → すぐに更新し、レビューのコメントをすべて消す
+ *   (コメントを付けた差分が、コミットされたため)
+ * - 作業ツリーが変わった → 更新を促すバナーを出す(更新は利用者が行う)
+ * - ウィンドウに戻った → 差分が古ければ、自動で更新する
  */
 export function useFileWatcher(refetch: () => void, debounceMs = 400) {
   const lastHeadShaRef = useRef<string | null>(null);
@@ -27,20 +26,20 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
     setGateStatus,
   } = useReviewStore();
 
-  // Wrapped refetch that clears stale state
+  // 差分を取り直し、古いという印を消す
   const refreshAndClearStale = useCallback(() => {
     setIsStale(false);
     refetch();
   }, [refetch, setIsStale]);
 
-  // Invalidate commit gate when files change
+  // ファイルが変わったら、コミットゲートを無効にする
   const invalidateGate = useCallback(async () => {
     const currentGateStatus = useReviewStore.getState().gateStatus;
     if (currentGateStatus === "approved" || currentGateStatus === "rejected") {
       try {
         await api.clearCommitGate();
       } catch {
-        /* ignore */
+        /* 失敗しても続ける */
       }
       setGateStatus("invalidated");
       setStatus(null);
@@ -55,7 +54,7 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
       try {
         const status = await api.checkChanges();
 
-        // First run: just record the HEAD SHA
+        // 初回は、HEAD の SHA を覚えるだけにする
         if (lastHeadShaRef.current === null) {
           lastHeadShaRef.current = status.head_sha;
         }
@@ -64,7 +63,7 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
         lastHeadShaRef.current = status.head_sha;
 
         if (headChanged) {
-          // HEAD changed → immediate refresh + clear all comments
+          // HEAD が変わった → すぐに更新し、コメントをすべて消す
           appLogger.warn("file-watcher", "HEAD SHA changed, refreshing and clearing comments");
           setThreads([]);
           setDocComments([]);
@@ -72,24 +71,24 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
           refreshAndClearStale();
           await invalidateGate();
         } else if (status.has_changes) {
-          // Working tree changes → mark as stale (banner will appear)
+          // 作業ツリーが変わった → 古いという印を付ける(バナーが出る)
           setIsStale(true);
           await invalidateGate();
         }
       } catch (err) {
         appLogger.warn("file-watcher", "check_changes failed, falling back to direct refresh", err);
-        // Fallback: just refresh directly
+        // 調べられないときは、そのまま更新する
         refreshAndClearStale();
       }
     };
 
     (async () => {
-      // Initialize HEAD SHA
+      // 最初の HEAD の SHA を覚える
       try {
         const status = await api.checkChanges();
         lastHeadShaRef.current = status.head_sha;
       } catch {
-        // Ignore — will get set on first change event
+        // 失敗しても、最初の変更のときに覚えるので問題ない
       }
 
       try {
@@ -117,12 +116,12 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounceMs]);
 
-  // Auto-refresh on window focus regain when stale
+  // 差分が古いときは、ウィンドウに戻ると自動で更新する
   useEffect(() => {
     let unlistenFocus: (() => void) | undefined;
 
     if (isTauri) {
-      // Tauri: listen to the window-focus-changed event emitted from Rust
+      // Tauri: Rust 側が送る window-focus-changed を受け取る
       (async () => {
         unlistenFocus = await eventBus.listen<boolean>("window-focus-changed", (focused) => {
           if (focused && useDiffStore.getState().isStale) {
@@ -132,7 +131,7 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
         });
       })();
     } else {
-      // Browser: use visibilitychange
+      // ブラウザ: visibilitychange を使う
       const onVisibilityChange = () => {
         if (document.visibilityState === "visible" && useDiffStore.getState().isStale) {
           appLogger.warn("file-watcher", "Tab visible while stale, auto-refreshing");

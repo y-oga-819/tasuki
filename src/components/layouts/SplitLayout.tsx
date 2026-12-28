@@ -52,7 +52,7 @@ export const SplitLayout: React.FC = () => {
     cancelAnimationFrame(rafIdRef.current);
   }, []);
 
-  // Clamp ratio to respect MAX_RIGHT_WIDTH on mount and window resize
+  // 表示したときとウィンドウの幅が変わったときに、MAX_RIGHT_WIDTH に収まる比率にそろえる
   useEffect(() => {
     const onResize = () => {
       if (!mainRef.current) return;
@@ -94,7 +94,7 @@ export const SplitLayout: React.FC = () => {
 
   return (
     <main className={`main-content ${l.splitLayout}`} ref={mainRef}>
-      {/* Left pane — diff */}
+      {/* 左側: 差分 */}
       <div
         className={l.splitLeft}
         aria-label="Diff"
@@ -103,7 +103,7 @@ export const SplitLayout: React.FC = () => {
         <DiffPane />
       </div>
 
-      {/* Resize handle */}
+      {/* 幅を変えるつまみ */}
       <div
         className={l.splitHandle}
         role="separator"
@@ -119,7 +119,7 @@ export const SplitLayout: React.FC = () => {
         onKeyDown={handleKeyDown}
       />
 
-      {/* Right pane — tabs */}
+      {/* 右側: タブ */}
       <div
         className={l.splitRight}
         aria-label="Side panel"
@@ -185,7 +185,7 @@ export const SplitLayout: React.FC = () => {
   );
 };
 
-/** Skeleton loading for Markdown/Review/Terminal panes */
+/** 右側のタブの中身を読み込んでいる間の、仮の表示 */
 const MarkdownSkeleton: React.FC = () => (
   <div className="skeleton-container">
     <div className="skeleton-header skeleton-pulse" style={{ width: "40%" }} />

@@ -10,7 +10,7 @@ import s from "./DiffPane.module.css";
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 
-/** Estimate placeholder height from hunk line counts to reduce layout shift */
+/** 表示位置のずれを減らすため、hunk の行数から仮の高さを求める */
 function estimateHeight(fileDiff: FileDiff): number {
   let totalLines = 0;
   for (const hunk of fileDiff.hunks) {
@@ -20,9 +20,9 @@ function estimateHeight(fileDiff: FileDiff): number {
 }
 
 /**
- * Lazy-rendered diff: mounts DiffViewer only when entering viewport.
- * Uses IntersectionObserver with a generous rootMargin for pre-loading.
- * Once mounted, stays mounted to preserve scroll position and state.
+ * 差分を、画面に近づいたときに初めて描く。
+ * 先に読み込めるように、IntersectionObserver の rootMargin を広めに取っている。
+ * 一度描いたら、スクロールの位置と状態を保つために残しておく。
  */
 const LazyDiffViewer: React.FC<{
   fileDiff: FileDiff;
@@ -30,7 +30,7 @@ const LazyDiffViewer: React.FC<{
 }> = ({ fileDiff, forceMount }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(forceMount);
-  // Adjust state during render so that the diff stays mounted from now on
+  // 描いている途中で状態を変え、これ以降は差分を残しておく
   if (forceMount && !mounted) setMounted(true);
 
   useEffect(() => {
@@ -68,24 +68,24 @@ const LazyDiffViewer: React.FC<{
   );
 };
 
-/** Number of file diffs to mount eagerly (first visible files) */
+/** 最初から描いておくファイルの数(先頭から数える) */
 const EAGER_MOUNT_COUNT = 5;
 
-/** Render all file diffs, scrolling to selectedFile on change */
+/** すべてのファイルの差分を並べる。selectedFile が変わると、そこまでスクロールする */
 const AllFileDiffs: React.FC = () => {
   const diffResult = useDiffStore((s) => s.diffResult);
   const selectedFile = useDiffStore((s) => s.selectedFile);
   const containerRef = useRef<HTMLDivElement>(null);
   const prevFileRef = useRef<string | null>(null);
 
-  // Track which files have been selected (force-mount them)
+  // 選んだことのあるファイルを覚えておき、必ず描く
   const [forceMounted, setForceMounted] = useState<ReadonlySet<string>>(new Set());
   if (selectedFile && !forceMounted.has(selectedFile)) {
     setForceMounted(new Set(forceMounted).add(selectedFile));
   }
 
-  // collapsedFiles/toggleFileCollapse are accessed via getState() to avoid
-  // subscribing AllFileDiffs to collapse changes (DiffViewer handles its own)
+  // collapsedFiles と toggleFileCollapse は getState() で読む。購読すると、
+  // 折りたたむたびに AllFileDiffs 全体が描き直される(折りたたみは DiffViewer が購読する)
   /* eslint-disable react-hooks/exhaustive-deps */
   useEffect(() => {
     if (!selectedFile || selectedFile === prevFileRef.current) return;
@@ -96,7 +96,7 @@ const AllFileDiffs: React.FC = () => {
       toggleFileCollapse(selectedFile);
     }
 
-    // Delay scroll to allow the diff to render
+    // 差分が描かれるのを待ってからスクロールする
     requestAnimationFrame(() => {
       const el = containerRef.current?.querySelector(
         `[data-file-path="${CSS.escape(selectedFile)}"]`,
@@ -134,7 +134,7 @@ const AllFileDiffs: React.FC = () => {
   );
 };
 
-/** Diff content wrapped with a find-in-diff search bar (Cmd+F) */
+/** 差分の表示。差分の中を検索する欄(Cmd+F)が付く */
 export const DiffPane: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { diffResult, selectedFile, setSelectedFile } = useDiffStore();
@@ -154,7 +154,7 @@ export const DiffPane: React.FC = () => {
         return;
       }
 
-      // Skip if user is typing in an input/textarea
+      // 入力欄に文字を打っているときは、何もしない
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -175,15 +175,15 @@ export const DiffPane: React.FC = () => {
         case "n":
         case "N": {
           e.preventDefault();
-          // Jump between file headers in the scroll container
+          // ファイルのヘッダーの間を移動する
           const headers = scrollRef.current?.querySelectorAll(".dv-file-header");
           if (!headers || headers.length === 0) break;
           const container = scrollRef.current!;
           const scrollTop = container.scrollTop;
-          const offset = 10; // small buffer to avoid sticking to current
+          const offset = 10; // 今のヘッダーで止まらないように、少し余裕を持たせる
 
           if (e.key === "n") {
-            // Next header below current scroll position
+            // 今のスクロール位置より下にある、次のヘッダー
             for (const h of headers) {
               const top = (h as HTMLElement).offsetTop;
               if (top > scrollTop + offset) {
@@ -192,7 +192,7 @@ export const DiffPane: React.FC = () => {
               }
             }
           } else {
-            // Previous header above current scroll position
+            // 今のスクロール位置より上にある、前のヘッダー
             for (let i = headers.length - 1; i >= 0; i--) {
               const top = (headers[i] as HTMLElement).offsetTop;
               if (top < scrollTop - offset) {
@@ -204,8 +204,8 @@ export const DiffPane: React.FC = () => {
           break;
         }
         case "c": {
-          // Open comment form at current line selection
-          if (commentFormTarget) break; // already open
+          // 選択中の行に、コメントの入力欄を開く
+          if (commentFormTarget) break; // もう開いている
           if (lineSelection) {
             e.preventDefault();
             setCommentFormTarget({
