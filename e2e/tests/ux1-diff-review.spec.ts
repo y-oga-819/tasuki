@@ -93,6 +93,56 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(splitBtn).toHaveClass(/active/);
   });
 
+  test("変更の前後に出る行は、git の差分と同じ", async ({ page }) => {
+    // 20 行のうち 5 行目を変えたファイル。git は前後 3 行ずつの、2〜8 行目を差分に入れる
+    await page.evaluate(() => {
+      const text = (n: number) => `const value${n} = ${n};\n`;
+      const contents = (line5: string) =>
+        Array.from({ length: 20 }, (_, i) => (i === 4 ? line5 : text(i + 1))).join("");
+      const same = (n: number) => ({ origin: " ", old_lineno: n, new_lineno: n, content: text(n) });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setDiffResult({
+        files: [
+          {
+            file: {
+              path: "src/values.ts",
+              old_path: null,
+              status: "modified",
+              additions: 1,
+              deletions: 1,
+              is_binary: false,
+              is_generated: false,
+            },
+            hunks: [
+              {
+                header: "@@ -2,7 +2,7 @@",
+                old_start: 2,
+                old_lines: 7,
+                new_start: 2,
+                new_lines: 7,
+                lines: [
+                  ...[2, 3, 4].map(same),
+                  { origin: "-", old_lineno: 5, new_lineno: null, content: "before\n" },
+                  { origin: "+", old_lineno: null, new_lineno: 5, content: "after\n" },
+                  ...[6, 7, 8].map(same),
+                ],
+              },
+            ],
+            old_content: contents("before\n"),
+            new_content: contents("after\n"),
+          },
+        ],
+        stats: { files_changed: 1, additions: 1, deletions: 1 },
+      });
+    });
+
+    const newSide = page.locator("code[data-additions] [data-line]");
+    await expect(newSide.filter({ hasText: "after" })).toBeVisible();
+    expect(await newSide.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-line")))).toEqual(
+      ["2", "3", "4", "5", "6", "7", "8"],
+    );
+  });
+
   test("Unapproved を押すと、承認のあとに変わった所だけが表示される", async ({ page }) => {
     const approved = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
     const changed = page.locator('[data-file-path="src/utils/format-helpers.ts"]');

@@ -1,14 +1,12 @@
 import React, { useMemo, useCallback } from "react";
-import { MultiFileDiff, PatchDiff, Virtualizer } from "@pierre/diffs/react";
+import { FileDiff as PierreFileDiff, Virtualizer } from "@pierre/diffs/react";
 import type {
   DiffLineAnnotation,
 } from "@pierre/diffs/react";
 import type {
   SelectedLineRange,
-  FileContents,
   FileDiffOptions,
 } from "@pierre/diffs";
-import { getFiletypeFromFileName, cleanLastNewline } from "@pierre/diffs";
 import { useUiStore } from "../store/uiStore";
 import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
@@ -19,7 +17,7 @@ import s from "./DiffViewer.module.css";
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, ReviewThread } from "../types";
-import { generateGitPatch, getCodeSnippet, getContentCacheKey } from "../utils/diff-utils";
+import { getCodeSnippet, toPierreDiff } from "../utils/diff-utils";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
 
@@ -86,43 +84,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
   );
   const addThread = useReviewStore((s) => s.addThread);
 
-  // Pierre の機能で、言語を判定する
-  const lang = useMemo(
-    () => getFiletypeFromFileName(filePath),
-    [filePath],
-  );
-
-  // old_content と new_content から、Pierre に渡す FileContents を作る
-  const hasFileContents = fileDiff.old_content != null || fileDiff.new_content != null;
-
-  const oldFile = useMemo<FileContents | undefined>(() => {
-    if (!hasFileContents) return undefined;
-    const oldName = fileDiff.file.old_path || fileDiff.file.path;
-    const contents = fileDiff.old_content ? cleanLastNewline(fileDiff.old_content) : "";
-    return {
-      name: oldName,
-      contents,
-      lang: lang || undefined,
-      cacheKey: getContentCacheKey("old", oldName, contents),
-    };
-  }, [hasFileContents, fileDiff.old_content, fileDiff.file.old_path, fileDiff.file.path, lang]);
-
-  const newFile = useMemo<FileContents | undefined>(() => {
-    if (!hasFileContents) return undefined;
-    const contents = fileDiff.new_content ? cleanLastNewline(fileDiff.new_content) : "";
-    return {
-      name: fileDiff.file.path,
-      contents,
-      lang: lang || undefined,
-      cacheKey: getContentCacheKey("new", fileDiff.file.path, contents),
-    };
-  }, [hasFileContents, fileDiff.new_content, fileDiff.file.path, lang]);
-
-  // ファイルの中身がないときだけ、代わりに patch の文字列を作る
-  const patch = useMemo(
-    () => (hasFileContents ? "" : generateGitPatch(fileDiff)),
-    [hasFileContents, fileDiff],
-  );
+  const pierreDiff = useMemo(() => toPierreDiff(fileDiff), [fileDiff]);
 
   // --- 行に付けるもの: 保存したスレッドと、開いている入力欄 ---
   const lineAnnotations = useMemo(
@@ -221,14 +183,6 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     commentFormTarget === null,
   );
 
-  // MultiFileDiff と PatchDiff の両方に渡す値
-  const sharedProps = {
-    options,
-    selectedLines,
-    lineAnnotations,
-    renderAnnotation,
-  };
-
   // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
   const fileStatus = fileDiff.file.status;
   const changeIcon = changeTypeIcons[fileStatus] ?? changeTypeIcons.modified;
@@ -274,32 +228,17 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     );
   }
 
-  // --- ファイルの中身があれば MultiFileDiff、なければ PatchDiff で描く ---
-  if (hasFileContents && oldFile && newFile) {
-    return (
-      <div>
-        {fileHeader}
-        {!isCollapsed && (
-          <Virtualizer config={VIRTUALIZER_CONFIG}>
-            <MultiFileDiff<AnnotationMeta>
-              oldFile={oldFile}
-              newFile={newFile}
-              {...sharedProps}
-            />
-          </Virtualizer>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div>
       {fileHeader}
       {!isCollapsed && (
         <Virtualizer config={VIRTUALIZER_CONFIG}>
-          <PatchDiff<AnnotationMeta>
-            patch={patch}
-            {...sharedProps}
+          <PierreFileDiff<AnnotationMeta>
+            fileDiff={pierreDiff}
+            options={options}
+            selectedLines={selectedLines}
+            lineAnnotations={lineAnnotations}
+            renderAnnotation={renderAnnotation}
           />
         </Virtualizer>
       )}
@@ -362,6 +301,8 @@ function usePierreOptions(
     lineDiffType: "word-alt",
     overflow,
     hunkSeparators: "metadata",
+    // 差分に入っていない行は、1 行だけでも出さない(Pierre は、1 行なら開いて出す)
+    collapsedContextThreshold: 0,
   }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);
 }
 
