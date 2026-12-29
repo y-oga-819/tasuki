@@ -103,6 +103,10 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "lsp_stop":
       return undefined as T;
     case "lsp_analyze_diff":
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((window as any).__shot === "empty") return [] as T;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((window as any).__shot === "dead") throw "LSP error: Language server stopped. Reopen the Inspector to try again";
       return mockInspectorResults as T;
     case "lsp_incoming_calls":
       return (mockIncomingCalls[args?.filePath as string] ?? []) as T;
