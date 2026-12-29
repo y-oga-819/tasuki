@@ -171,7 +171,7 @@ export async function showEditedFile(
   await page.evaluate(
     ({ changedLines, hasContents }) => {
       const before = Array.from({ length: 100 }, (_, i) => `const value${i + 1} = 0;\n`);
-      const after = before.map((line, i) => (changedLines.includes(i + 1) ? line.replace("0", "1") : line));
+      const after = before.map((line, i) => (changedLines.includes(i + 1) ? line.replace("= 0", "= 1") : line));
       const hunks = changedLines.map((changed) => {
         const same = (n: number) => ({ origin: " ", old_lineno: n, new_lineno: n, content: before[n - 1] });
         return {
