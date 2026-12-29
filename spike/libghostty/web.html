@@ -20,6 +20,14 @@ const V = {
   dom: { webgl: false, font: "SF Mono, Fira Code, Fira Mono, Roboto Mono, Menlo, Consolas, monospace", lh: 1.4 },
   // WebGL のまま、字と行間を Ghostty にそろえる
   webglJB: { webgl: true, font: "JB", lh: 1 },
+  // WebGL のまま、字を太らせない(下の thin)。字と行間も Ghostty にそろえる
+  webglThinJB: { webgl: true, font: "JB", lh: 1, thin: true },
+  // 今の設定で、字を太らせないことだけ変える
+  webglThin: { webgl: true, font: "SF Mono, Fira Code, Fira Mono, Roboto Mono, Menlo, Consolas, monospace", lh: 1.4, thin: true },
+  // 直したあとの案: 太らせない + 字の間隔を 16px に戻す + 字と行間を Ghostty にそろえる
+  fixed: { webgl: true, font: "JB", lh: 1, thin: true, ls: 1 },
+  // 同じ直しを、字は Menlo のままで
+  fixedMenlo: { webgl: true, font: "Menlo", lh: 1.2, thin: true, ls: 1 },
   // DOM にして、字と行間を Ghostty にそろえる
   domJB: { webgl: false, font: "JB", lh: 1 },
 };
@@ -27,10 +35,22 @@ const q = new URLSearchParams(location.search);
 const v = V[q.get("v") || "now"];
 // 右側のペインは比率で幅が決まるので、左端が小数の位置に来る
 document.getElementById("t").style.left = 8 + Number(q.get("dx") || 0) + "px";
+if (v.thin) {
+  // xterm.js の WebGL は、画面に付いていない canvas で字を描く。付いていないと
+  // CSS の -webkit-font-smoothing が届かず、WebKit は字を太らせる。隠した箱に付けて届かせる
+  const box = document.body.appendChild(document.createElement("div"));
+  box.style.display = "none";
+  const create = document.createElement.bind(document);
+  document.createElement = (name, o) => {
+    const e = create(name, o);
+    if (name === "canvas") box.append(e);
+    return e;
+  };
+}
 (async () => {
   await Promise.all([document.fonts.load("13px JB"), document.fonts.load("bold 13px JB")]);
   const term = new Terminal({
-    cols: 80, rows: 24, fontFamily: v.font, fontSize: 13, lineHeight: v.lh, allowProposedApi: true, cursorBlink: false,
+    cols: 80, rows: 24, fontFamily: v.font, fontSize: 13, lineHeight: v.lh, letterSpacing: v.ls || 0, allowProposedApi: true, cursorBlink: false,
     theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#58a6ff", green: "#3fb950" },
   });
   const u = new Unicode11Addon.Unicode11Addon();

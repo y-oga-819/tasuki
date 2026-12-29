@@ -66,6 +66,13 @@ jobs:
           ls -la harness-ghostty
           ./harness-ghostty "$PWD/out" "$PWD" 2>&1 | tee out/ghostty.log
           cat out/received.txt || true
+      - name: 写真をログに出す(手元の環境から artifact を取れないため)
+        if: always()
+        run: |
+          cd out
+          for f in *.png; do
+            echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

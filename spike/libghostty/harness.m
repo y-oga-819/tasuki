@@ -123,7 +123,7 @@ int main(int argc, char **argv) {
 
 #ifndef WITH_GHOSTTY
     // 1. xterm.js を、Retina と同じ 2 倍の細かさで描く
-    for (NSString *n in @[@"now", @"dom", @"webglJB", @"domJB"]) {
+    for (NSString *n in @[@"now", @"webglThin", @"dom", @"webglJB", @"webglThinJB", @"domJB", @"fixed", @"fixedMenlo"]) {
       NSWindow *w = window(760, 500);
       WKWebView *v = web(w, @"web.html", [@"v=" stringByAppendingString:n], 2);
       NSDictionary *r = result(v, n);
