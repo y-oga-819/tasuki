@@ -109,6 +109,8 @@ pub struct LspState {
     reader_handle: Mutex<Option<JoinHandle<()>>>,
     /// LSPサーバーと、やり取りできるか。返事を読めなくなるか、書き込みに失敗すると false になる
     alive: Arc<AtomicBool>,
+    /// 起動したコマンドの名前。落ちたときに、どのサーバーかを伝えるために持つ
+    command: Mutex<&'static str>,
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
@@ -123,6 +125,7 @@ impl LspState {
             child: Mutex::new(None),
             reader_handle: Mutex::new(None),
             alive: Arc::new(AtomicBool::new(false)),
+            command: Mutex::new("LSP server"),
             pending: Arc::new(Mutex::new(HashMap::new())),
             next_id: Mutex::new(1),
             root_uri: Mutex::new(String::new()),
@@ -156,8 +159,9 @@ impl LspState {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| TasukiError::Lsp(format!("Failed to start {cmd}: {e}")))?;
+            .map_err(|e| start_error(cmd, &e))?;
 
+        *self.command.lock() = cmd;
         self.connect(child, root_path)
     }
 
@@ -214,7 +218,9 @@ impl LspState {
     async fn initialize(&self) -> Result<(), TasukiError> {
         let result = self.handshake().await;
         if result.is_err() {
+            let stopped = self.check_alive();
             self.stop();
+            stopped?;
         }
         result
     }
@@ -567,9 +573,11 @@ impl LspState {
         if self.is_alive() {
             Ok(())
         } else {
-            Err(TasukiError::Lsp(
-                "Language server stopped. Reopen the Inspector to try again".to_string(),
-            ))
+            let cmd = *self.command.lock();
+            Err(TasukiError::Lsp(format!(
+                "{cmd} stopped. Press Retry to start it again. \
+                 If it keeps stopping, run {cmd} in a terminal to see why"
+            )))
         }
     }
 
@@ -734,6 +742,16 @@ impl LspState {
 }
 
 // ---- 状態を持たない関数 ----
+
+/// 起動できなかった理由を、次にすることが分かる文にする。
+fn start_error(cmd: &str, e: &std::io::Error) -> TasukiError {
+    TasukiError::Lsp(match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            format!("{cmd} was not found. Install it, then press Retry")
+        }
+        _ => format!("Failed to start {cmd}: {e}"),
+    })
+}
 
 fn detect_lsp_command(language_id: &str) -> Option<(&'static str, Vec<&'static str>)> {
     match language_id {
@@ -1172,6 +1190,19 @@ mod tests {
 
         assert!(!state.is_alive());
         assert!(state.pending.lock().is_empty());
+    }
+
+    #[test]
+    fn 入っていないサーバーは_入れるように伝える() {
+        let e = Command::new("tasuki-no-such-server").spawn().unwrap_err();
+        assert!(start_error("rust-analyzer", &e).to_string().contains("rust-analyzer was not found. Install it"));
+    }
+
+    #[tokio::test]
+    async fn 起動してすぐ落ちたら_落ちたことと_次にすることを伝える() {
+        let state = fake_server("exit 1");
+        let e = soon(state.initialize()).await.unwrap_err().to_string();
+        assert!(e.contains("stopped. Press Retry"), "{e}");
     }
 
     #[tokio::test]
