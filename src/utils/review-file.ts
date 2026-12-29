@@ -1,6 +1,8 @@
 import { docCommentsToGateDoc, gateDocToDocComments, gateToThreads, threadsToGate } from "../store/gate-convert";
+import { useDiffStore } from "../store/diffStore";
 import { useReviewStore } from "../store/reviewStore";
 import type { DocComment, ReviewStatus, ReviewThread } from "../types";
+import { shownContents } from "./shown-contents";
 import * as api from "./tauri-api";
 
 /** 指摘と判定を、ファイルに書く形にする */
@@ -45,7 +47,9 @@ export async function loadReview() {
   const file = await api.readCommitGate();
   // v2 以前のファイルは使わない
   const gate = file && file.version >= 3 ? file : null;
-  const status = gate?.status ?? "reviewing";
+  // 起動したときに残っている差し戻しは、前のレビューのもの。今度のレビューは、まだ判定していない
+  const lastRejected = synced === null && gate?.status === "rejected";
+  const status = lastRejected ? "reviewing" : (gate?.status ?? "reviewing");
   const threads = gateToThreads(gate?.threads ?? []);
   const docComments = gateDocToDocComments(gate?.doc_threads ?? []);
 
@@ -58,4 +62,15 @@ export async function loadReview() {
   setDocComments(docComments);
   setStatus(status);
   setGateStatus(status === "reviewing" ? "none" : status);
+}
+
+/** 指摘したファイルの承認を外す。いま出ている中身を承認していなければ、何も変わらない */
+export async function withdrawApproval(filePath: string) {
+  const { status, setStatus, setGateStatus } = useReviewStore.getState();
+  if (status === "approved") {
+    setStatus("reviewing");
+    setGateStatus("none");
+  }
+  const hash = shownContents(useDiffStore.getState().diffResult)[filePath];
+  if (hash) await api.updateApprovals({ [filePath]: hash }, false);
 }

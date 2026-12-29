@@ -93,18 +93,26 @@ describe("useReviewStore - スレッド", () => {
     expect(useReviewStore.getState().getFileThreads("src/App.tsx")).toHaveLength(1);
   });
 
-  it("resolveThread で、resolved が true になり、resolved_at が入る", () => {
-    useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
-    useReviewStore.getState().resolveThread("c1");
+  it("resolveFiles で、そのファイルの指摘だけが解決になり、取り消すと戻る", () => {
+    const store = useReviewStore.getState;
+    store().addThread("src/App.tsx", makeComment({ id: "c1" }));
+    store().addThread("src/App.tsx", makeComment({ id: "c2" }));
+    store().addThread("src/other.ts", makeComment({ id: "c3", file_path: "src/other.ts" }));
+    // 前の承認で解決にした指摘は、今度の承認を取り消しても戻さない
+    store().setThreads(
+      store().getAllThreads().map((t) => (t.root.id === "c1" ? { ...t, resolved: true, resolved_at: 1 } : t)),
+    );
+    const resolved = () => store().getAllThreads().filter((t) => t.resolved).map((t) => t.root.id);
 
-    const thread = useReviewStore.getState().getFileThreads("src/App.tsx")[0];
-    expect(thread.resolved).toBe(true);
-    expect(thread.resolved_at).toBeTypeOf("number");
+    store().resolveFiles(["src/App.tsx"]);
+    expect(resolved()).toEqual(["c1", "c2"]);
+    store().reopenLastResolved();
+    expect(resolved()).toEqual(["c1"]);
   });
 
   it("unresolveThread で、resolved が false に戻る", () => {
     useReviewStore.getState().addThread("src/App.tsx", makeComment({ id: "c1" }));
-    useReviewStore.getState().resolveThread("c1");
+    useReviewStore.getState().resolveFiles(["src/App.tsx"]);
     useReviewStore.getState().unresolveThread("c1");
 
     const thread = useReviewStore.getState().getFileThreads("src/App.tsx")[0];
