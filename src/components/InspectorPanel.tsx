@@ -17,7 +17,7 @@ interface PreviewTarget {
 
 /** 右側に出す、変わった関数の一覧。自動で調べる。 */
 export const InspectorPanel: React.FC = () => {
-  const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml, toggleCollapse, reset } =
+  const { methods, analyzing, progress, error, analyzeAll, retry, setDefinitionHtml, toggleCollapse, reset } =
     useInspectorStore();
   const diffResult = useDiffStore((state) => state.diffResult);
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
@@ -134,7 +134,12 @@ export const InspectorPanel: React.FC = () => {
         </div>
       )}
 
-      {error && <div className={s.errorState}>{error}</div>}
+      {error && (
+        <div className={s.errorState} role="alert">
+          <p>{error}</p>
+          {diffResult && <button onClick={() => retry(diffResult)}>Retry</button>}
+        </div>
+      )}
 
       {!analyzing && !error && methods.length === 0 && (
         <div className={s.emptyState}>

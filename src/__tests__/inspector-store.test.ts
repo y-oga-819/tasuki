@@ -106,6 +106,19 @@ describe("useInspectorStore", () => {
     expect(s.error).toBeNull();
   });
 
+  it("失敗したあとは、同じ差分でも retry で調べ直せる", async () => {
+    const diffResult = makeMockDiffResult([
+      { path: "src/app.ts", lines: [{ origin: "+", old_lineno: null, new_lineno: 5 }] },
+    ]);
+    vi.mocked(lspAnalyzeDiff).mockRejectedValueOnce("LSP error: rust-analyzer stopped");
+    await useInspectorStore.getState().analyzeAll(diffResult);
+    expect(useInspectorStore.getState().error).toContain("stopped");
+
+    await useInspectorStore.getState().retry(diffResult);
+    expect(useInspectorStore.getState().error).toBeNull();
+    expect(useInspectorStore.getState().methods.length).toBeGreaterThan(0);
+  });
+
   it("toggleCollapse で、関数のカードを開け閉めする", async () => {
     // 関数を 1 つ入れておく
     const method: MethodInspectionResult = {
