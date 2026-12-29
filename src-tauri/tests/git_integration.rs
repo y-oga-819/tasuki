@@ -290,3 +290,108 @@ fn deleted_file_has_no_new_content() {
         "Deleted file should have no new_content"
     );
 }
+
+/// ファイルを書き換えて、ステージする
+fn write_and_stage(dir: &TempDir, path: &str, contents: &str) {
+    fs::write(dir.path().join(path), contents).unwrap();
+    let repo = Repository::open(dir.path()).unwrap();
+    let mut index = repo.index().unwrap();
+    index.add_path(Path::new(path)).unwrap();
+    index.write().unwrap();
+}
+
+/// 差分に含まれるファイルの、変更前と変更後の全文
+fn contents_of(result: &git::DiffResult, path: &str) -> (Option<String>, Option<String>) {
+    let file = result.files.iter().find(|f| f.file.path == path).unwrap();
+    (file.old_content.clone(), file.new_content.clone())
+}
+
+fn text(s: &str) -> Option<String> {
+    Some(s.to_string())
+}
+
+#[test]
+fn ステージした差分の全文に_ステージしていない変更は混ざらない() {
+    let (dir, repo_path) = setup_repo();
+    write_and_stage(&dir, "hello.txt", "ステージした\n");
+    fs::write(dir.path().join("hello.txt"), "ステージしていない\n").unwrap();
+
+    let result = git::get_staged_diff(&repo_path).unwrap();
+
+    assert_eq!(
+        contents_of(&result, "hello.txt"),
+        (text("hello world\n"), text("ステージした\n"))
+    );
+}
+
+#[test]
+fn ステージしていない差分の変更前は_ステージした中身になる() {
+    let (dir, repo_path) = setup_repo();
+    write_and_stage(&dir, "hello.txt", "ステージした\n");
+    fs::write(dir.path().join("hello.txt"), "ステージしていない\n").unwrap();
+
+    let result = git::get_working_diff(&repo_path).unwrap();
+
+    assert_eq!(
+        contents_of(&result, "hello.txt"),
+        (text("ステージした\n"), text("ステージしていない\n"))
+    );
+}
+
+#[test]
+fn コミットの差分の全文は_そのコミットと親の中身になる() {
+    let (dir, repo_path) = setup_repo();
+    fs::write(dir.path().join("hello.txt"), "2つ目\n").unwrap();
+    commit_all(&dir, "2つ目");
+    fs::write(dir.path().join("hello.txt"), "3つ目\n").unwrap();
+    commit_all(&dir, "3つ目");
+
+    let result = git::get_commit_diff(&repo_path, "HEAD~1").unwrap();
+
+    assert_eq!(
+        contents_of(&result, "hello.txt"),
+        (text("hello world\n"), text("2つ目\n"))
+    );
+}
+
+#[test]
+fn 範囲の差分の全文は_両端のコミットの中身になる() {
+    let (dir, repo_path) = setup_repo();
+    fs::write(dir.path().join("hello.txt"), "2つ目\n").unwrap();
+    commit_all(&dir, "2つ目");
+    fs::write(dir.path().join("hello.txt"), "3つ目\n").unwrap();
+    commit_all(&dir, "3つ目");
+
+    let result = git::get_ref_diff(&repo_path, "HEAD~2", "HEAD~1").unwrap();
+
+    assert_eq!(
+        contents_of(&result, "hello.txt"),
+        (text("hello world\n"), text("2つ目\n"))
+    );
+}
+
+#[test]
+fn 名前を変えたファイルの変更前は_元の名前の中身になる() {
+    let (dir, repo_path) = setup_repo();
+    fs::rename(dir.path().join("hello.txt"), dir.path().join("renamed.txt")).unwrap();
+
+    let result = git::get_uncommitted_diff(&repo_path).unwrap();
+
+    assert_eq!(
+        contents_of(&result, "renamed.txt"),
+        (text("hello world\n"), text("hello world\n"))
+    );
+}
+
+#[test]
+fn 変更前が大きすぎるファイルは_全文なしで_hunk_だけにする() {
+    let (dir, repo_path) = setup_repo();
+    fs::write(dir.path().join("hello.txt"), "大きいファイル\n".repeat(60_000)).unwrap();
+    commit_all(&dir, "大きくする");
+    fs::write(dir.path().join("hello.txt"), "小さくした\n").unwrap();
+
+    let result = git::get_uncommitted_diff(&repo_path).unwrap();
+
+    assert_eq!(contents_of(&result, "hello.txt"), (None, None));
+    assert!(!result.files[0].hunks.is_empty());
+}
