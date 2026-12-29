@@ -104,6 +104,23 @@ fn uncommitted_diff_has_correct_hunk_structure() {
 }
 
 #[test]
+fn 離れた変更ごとに_1_つの_hunk_にまとめる() {
+    let (dir, repo_path) = setup_repo();
+    let lines: Vec<String> = (1..=20).map(|n| format!("line{n}\n")).collect();
+    fs::write(dir.path().join("multi.txt"), lines.concat()).unwrap();
+    commit_all(&dir, "add multi.txt");
+    let changed = lines.concat().replace("line2\n", "二\n").replace("line18\n", "十八\n");
+    fs::write(dir.path().join("multi.txt"), changed).unwrap();
+
+    let result = git::get_uncommitted_diff(&repo_path).unwrap();
+    let hunks = &result.files[0].hunks;
+
+    let origins: Vec<String> =
+        hunks.iter().map(|hunk| hunk.lines.iter().map(|line| line.origin).collect()).collect();
+    assert_eq!(origins, [" -+   ", "   -+  "]);
+}
+
+#[test]
 fn uncommitted_diff_includes_staged_working_and_untracked() {
     let (dir, repo_path) = setup_repo();
 
