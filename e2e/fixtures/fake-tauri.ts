@@ -23,6 +23,7 @@ export async function fakeTauri(page: Page, options: { clipboard?: string } = {}
     w.__tauriMocks.mockIPC(
       (cmd: string, args: unknown) => {
         w.__tauriCalls.push({ cmd, args });
+        if (cmd === "write_terminal") return w.__writing;
         if (cmd === "plugin:clipboard-manager|read_text") return clipboard;
         if (cmd === "get_diff") {
           return { files: [], stats: { files_changed: 0, additions: 0, deletions: 0 } };
@@ -41,6 +42,17 @@ export async function emitFromRust(page: Page, event: string, payload?: unknown)
     (args) => (window as any).__TAURI_INTERNALS__.invoke("plugin:event|emit", args),
     { event, payload },
   );
+}
+
+/** これからのターミナルへの書き込みを、返した関数を呼ぶまで終わらせない */
+export async function holdTerminalWrites(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any;
+    w.__writing = new Promise<void>((resolve) => (w.__finishWriting = resolve));
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return () => page.evaluate(() => (window as any).__finishWriting());
 }
 
 /** これまでに `cmd` が呼ばれたときの引数を、順に返す */
