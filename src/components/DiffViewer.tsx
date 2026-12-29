@@ -343,7 +343,7 @@ function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
   onGutterUtilityClick: (range: SelectedLineRange) => void,
   enableGutterUtility: boolean,
-): FileDiffOptions<AnnotationMeta> {
+): FileDiffOptions<AnnotationMeta, undefined> {
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
   const expandUnchanged = useUiStore((s) => s.expandUnchanged);
