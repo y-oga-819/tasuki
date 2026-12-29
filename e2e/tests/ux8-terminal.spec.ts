@@ -40,4 +40,24 @@ test.describe("UX8: ターミナル", () => {
 
     await expect.poll(() => sent(page)).toContain("echo 1\recho 2");
   });
+
+  test("シェルが終わっても、Enter で新しいシェルを始められる", async ({ page }) => {
+    await fakeTauri(page);
+    await openTerminal(page);
+    await output(page, "$ exit\r\n");
+
+    await emitFromRust(page, "pty-exit");
+    await expect.poll(async () => (await callsTo(page, "kill_terminal")).length).toBe(1);
+    const before = (await sent(page)).length;
+
+    // Enter のほかのキーでは始まらず、終わったシェルにも送らない
+    await page.keyboard.press("a");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await callsTo(page, "spawn_terminal")).length).toBe(2);
+    expect(await sent(page)).toHaveLength(before);
+
+    // 新しいシェルには、打った文字が届く
+    await page.keyboard.press("b");
+    await expect.poll(() => sent(page)).toContain("b");
+  });
 });
