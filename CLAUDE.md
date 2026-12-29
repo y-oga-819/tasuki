@@ -142,3 +142,4 @@
 - Tauri 環境外（`npm run dev` のブラウザ開発時）では `tauri-api.ts` がモックデータを返す。新しいコマンドを追加した場合は `mockInvoke` にもケースを追加すること
 - 指摘と判定は `.git/tasuki/review.json` に、承認した中身は `.git/tasuki/approvals.json` に書き込まれる
 - 設計書は `~/.claude/designs/{repo-name}/` から読み取られる。パストラバーサル防止のバリデーションあり
+- PR に人のコメントが付いたら、会話で答えるだけで済ませず、必ず PR の同じ場所に「**Claudeより**」で始めて返信する。「LGTM」だけのコメントには返信しなくてよい

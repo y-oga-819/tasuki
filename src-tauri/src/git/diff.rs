@@ -1,5 +1,5 @@
 use git2::{
-    Delta, DiffFindOptions, DiffFormat, DiffOptions, Index, IndexEntry, IndexTime, Oid, Repository,
+    Delta, DiffFindOptions, DiffFormat, DiffLineType, DiffOptions, Index, IndexEntry, IndexTime, Oid, Repository,
     Tree,
 };
 use serde::{Deserialize, Serialize};
@@ -292,7 +292,8 @@ impl DiffParser {
             self.current_hunk_header.clear();
         }
 
-        if let Some(h) = hunk {
+        // hunk は、その中のどの行を読むときにも渡されるので、見出しの行でだけ切り替える
+        if let (Some(h), DiffLineType::HunkHeader) = (hunk, line.origin_value()) {
             self.flush_hunk();
             self.current_hunk_header = String::from_utf8_lossy(h.header()).trim().to_string();
             self.current_hunk_old_start = h.old_start();
