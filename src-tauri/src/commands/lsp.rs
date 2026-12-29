@@ -11,7 +11,7 @@ use crate::lsp::{
 use crate::state::AppState;
 
 /// `file_path` が、リポジトリの中を指しているかを確かめる。
-fn validate_file_path(file_path: &str, root_path: &str) -> Result<(), TasukiError> {
+pub(super) fn validate_file_path(file_path: &str, root_path: &str) -> Result<(), TasukiError> {
     let root = PathBuf::from(root_path);
     let full = if file_path.starts_with('/') {
         PathBuf::from(file_path)
