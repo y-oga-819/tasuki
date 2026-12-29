@@ -32,6 +32,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
     diffResult,
     diffSource,
     setDiffSource,
+    pendingCommit,
     selectedFile,
     setSelectedFile,
     collapsedFiles,
@@ -51,6 +52,8 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
     setExternalDocs,
   } = useDocStore();
   const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
+  // Commit と All のどちらにも重ねられる絞り込み
+  const unapproved = "unapproved" in diffSource ? diffSource.unapproved : undefined;
 
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(new Set());
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
@@ -634,22 +637,46 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
             className={`${s.collapse} ${collapsedSections.has("changed-files") ? s.collapsed : ""}`}
           >
             <div className={s.collapseInner}>
-              <div className={s.diffSourceToggle}>
-                {(
-                  [
-                    { type: "uncommitted", label: "All" },
-                    { type: "unapproved", label: "Unapproved" },
-                  ] as const
-                ).map(({ type, label }) => (
-                  <button
-                    key={type}
-                    className={`${s.diffSourceBtn} ${diffSource.type === type ? s.diffSourceActive : ""}`}
-                    onClick={() => setDiffSource({ type })}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className={s.diffSourceRow}>
+                <div className={s.diffSourceToggle}>
+                  {(
+                    [
+                      { type: "pending", label: "Commit" },
+                      { type: "uncommitted", label: "All" },
+                    ] as const
+                  ).map(({ type, label }) => (
+                    <button
+                      key={type}
+                      className={`${s.diffSourceBtn} ${diffSource.type === type ? s.diffSourceActive : ""}`}
+                      onClick={() => setDiffSource({ type, unapproved })}
+                      disabled={type === "pending" && !pendingCommit}
+                      title={type === "pending" ? "What the blocked commit would contain" : undefined}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className={`${s.unapprovedBtn} ${unapproved ? s.unapprovedActive : ""}`}
+                  aria-pressed={unapproved ?? false}
+                  onClick={() =>
+                    setDiffSource({
+                      type: diffSource.type === "pending" ? "pending" : "uncommitted",
+                      unapproved: unapproved ? undefined : true,
+                    })
+                  }
+                >
+                  Unapproved
+                </button>
               </div>
+              {diffSource.type === "pending" && !!pendingCommit?.left_out && (
+                <button
+                  className={s.leftOut}
+                  onClick={() => setDiffSource({ type: "uncommitted" })}
+                >
+                  Not in this commit: {pendingCommit.left_out}
+                </button>
+              )}
               <div className={s.filter}>
                 <input
                   ref={filterInputRef}

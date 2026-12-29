@@ -111,7 +111,7 @@ test.describe("UX2: 行コメント", () => {
     await page.getByRole("button", { name: "Unapproved", exact: true }).click();
     await expect(file(page)).toHaveCount(0);
     await expect(form(page)).toBeHidden();
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: "Unapproved", exact: true }).click();
     await expect(form(page)).toHaveValue(draft);
   });
 

@@ -1,5 +1,5 @@
-import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, ChangeStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
-import { mockDiffResult, mockUnapprovedDiffResult } from "../__fixtures__/mock-diff-data";
+import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
+import { mockDiffResult, mockUnapprovedDiffResult, mockPendingCommit, mockPendingDiffResult } from "../__fixtures__/mock-diff-data";
 import { mockDocPaths, mockDesignDocNames, mockReviewDocNames, mockDocContents } from "../__fixtures__/mock-doc-data";
 import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fixtures__/mock-repo-data";
 import { mockSourceFiles, mockInspectorResults, mockIncomingCalls } from "../__fixtures__/mock-inspector-data";
@@ -23,6 +23,11 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       return mockDiffResult as T;
     case "get_unapproved_diff":
       return mockUnapprovedDiffResult as T;
+    case "get_pending_commit":
+      // ?blocked-commit を付けて開くと、コミットを止めたときの画面になる
+      return (location.search === "?blocked-commit" ? mockPendingCommit : null) as T;
+    case "get_pending_diff":
+      return (args?.unapproved ? mockUnapprovedDiffResult : mockPendingDiffResult) as T;
 
     // Repository info APIs
     case "get_repo_info":
@@ -147,6 +152,14 @@ export async function getDiff(): Promise<DiffResult> {
 
 export async function getUnapprovedDiff(): Promise<DiffResult> {
   return invoke<DiffResult>("get_unapproved_diff");
+}
+
+export async function getPendingCommit(): Promise<PendingCommit | null> {
+  return invoke<PendingCommit | null>("get_pending_commit");
+}
+
+export async function getPendingDiff(unapproved: boolean): Promise<DiffResult> {
+  return invoke<DiffResult>("get_pending_diff", { unapproved });
 }
 
 export async function getRefDiff(fromRef: string, toRef: string): Promise<DiffResult> {

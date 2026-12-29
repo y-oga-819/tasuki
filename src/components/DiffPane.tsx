@@ -108,7 +108,7 @@ const AllFileDiffs: React.FC = () => {
   /* eslint-enable react-hooks/exhaustive-deps */
 
   if (!diffResult || diffResult.files.length === 0) {
-    const unapprovedOnly = diffSource.type === "unapproved";
+    const unapprovedOnly = "unapproved" in diffSource && diffSource.unapproved;
     return (
       <div className={s.noChanges}>
         <p>{unapprovedOnly ? "Nothing left to approve." : "No changes detected."}</p>

@@ -9,6 +9,7 @@ import { useDiffStore } from "./store/diffStore";
 import { useDocStore } from "./store/docStore";
 import { useDiff } from "./hooks/useDiff";
 import { useFileWatcher } from "./hooks/useFileWatcher";
+import { usePendingCommit } from "./hooks/usePendingCommit";
 import { useReviewPersistence } from "./hooks/useReviewPersistence";
 import { TerminalManagerProvider } from "./components/TerminalManagerContext";
 import * as api from "./utils/tauri-api";
@@ -149,6 +150,7 @@ const App: React.FC = () => {
 
   // ファイルの変更を監視する(HEAD の変化、更新を促すバナー、ウィンドウに戻ったときの自動更新)
   useFileWatcher(refetch);
+  usePendingCommit();
 
   return (
     <WorkerPoolContextProvider

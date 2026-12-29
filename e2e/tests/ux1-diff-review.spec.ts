@@ -58,8 +58,22 @@ test.describe("UX1: 差分レビュー", () => {
     // All では 24 行足したファイルだが、承認のあとに足したのは 1 行だけ
     await expect(changed.getByText("+1", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "All", exact: true }).click();
+    await page.getByRole("button", { name: "Unapproved", exact: true }).click();
     await expect(approved).toBeVisible();
+  });
+
+  test("コミットが止まると、コミットに入るはずだった変更だけが表示される", async ({ page }) => {
+    await page.goto("/?blocked-commit");
+    await waitForAppReady(page);
+    const leftOut = page.locator('[data-file-path="src/hooks/useFileWatcher.ts"]');
+    const summary = page.getByRole("button", { name: "Not in this commit: 3" });
+    await expect(summary).toBeVisible();
+    await expect(leftOut).toHaveCount(0);
+
+    // 入らない変更は、数を押すと見られる
+    await summary.click();
+    await expect(leftOut.first()).toBeAttached();
+    await expect(summary).toBeHidden();
   });
 
   test("ファイルが変わったあとに更新すると、新しい中身が表示される", async ({ page }) => {
