@@ -86,6 +86,12 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(docs.getByText("cd your-project")).toBeInViewport();
     // 色分けで行が作り直されたあとも、見つけた文字に色が付いている
     await expect(docs.locator('[style*="--diffs-token"]').first()).toBeVisible();
+    for (const wait of [0, 500, 1500]) {
+      await page.waitForTimeout(wait);
+      console.log("MATCH", wait, JSON.stringify(await currentMatchText(page)), await page.evaluate(() => CSS.highlights.get("diff-search")?.size));
+    }
+    const shot = (await page.screenshot()).toString("base64");
+    for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${shot.slice(i, i + 4000)}`);
     await expect.poll(() => currentMatchText(page)).toBe("cd your-project");
 
     // "import" と "React" は、別々の色で描かれる
