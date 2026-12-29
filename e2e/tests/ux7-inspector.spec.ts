@@ -249,6 +249,25 @@ test.describe("UX7: Code Inspector", () => {
     await expect(box).toBeInViewport();
   });
 
+  test("プロジェクトの読み込みを待つ間は、待っていると分かる", async ({ page }) => {
+    await openInspectorWithCards(page);
+    const header = inspectorPanel(page).locator('[class*="header"]').first();
+    const setProgress = (done: number, total: number) =>
+      page.evaluate(async (progress) => {
+        const path = "/src/store/inspectorStore.ts";
+        const { useInspectorStore } = await import(/* @vite-ignore */ path);
+        useInspectorStore.setState({ analyzing: true, progress });
+      }, { done, total });
+
+    await setProgress(0, 0);
+    await expect(header).toContainText("Loading the project...");
+    await setProgress(2, 5);
+    await expect(header).toContainText("2/5");
+    // TypeScript の関数は調べ終わり、Rust の読み込みを待っている
+    await setProgress(5, 5);
+    await expect(header).toContainText("Loading the project...");
+  });
+
   test("調べるのに失敗したら、Retry でもう一度調べられる", async ({ page }) => {
     await openInspectorWithCards(page);
     const panel = inspectorPanel(page);
