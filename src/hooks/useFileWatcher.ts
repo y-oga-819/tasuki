@@ -11,20 +11,15 @@ const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
 /**
  * ファイルの変更を監視し、差分が古くなったことを扱う。
  *
- * - HEAD の SHA が変わった → すぐに更新し、レビューのコメントをすべて消す
- *   (コメントを付けた差分が、コミットされたため)
+ * - HEAD の SHA が変わった → すぐに更新し、解決した指摘と判定を消す
+ *   (解決した指摘の差分は、コミットされたため)
  * - 作業ツリーが変わった → 更新を促すバナーを出す(更新は利用者が行う)
  * - ウィンドウに戻った → 差分が古ければ、自動で更新する
  */
 export function useFileWatcher(refetch: () => void, debounceMs = 400) {
   const lastHeadShaRef = useRef<string | null>(null);
   const { setIsStale } = useDiffStore();
-  const {
-    setThreads,
-    setDocComments,
-    setStatus,
-    setGateStatus,
-  } = useReviewStore();
+  const { keepUnresolved, setStatus, setGateStatus } = useReviewStore();
 
   // 差分を取り直し、古いという印を消す
   const refreshAndClearStale = useCallback(() => {
@@ -32,15 +27,10 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
     refetch();
   }, [refetch, setIsStale]);
 
-  // ファイルが変わったら、コミットゲートを無効にする
-  const invalidateGate = useCallback(async () => {
+  // ファイルが変わったら、判定だけを取り消す。指摘は、直ったかを確かめるまで残す
+  const invalidateGate = useCallback(() => {
     const currentGateStatus = useReviewStore.getState().gateStatus;
     if (currentGateStatus === "approved" || currentGateStatus === "rejected") {
-      try {
-        await api.clearCommitGate();
-      } catch {
-        /* 失敗しても続ける */
-      }
       setGateStatus("invalidated");
       setStatus(null);
     }
@@ -63,17 +53,14 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
         lastHeadShaRef.current = status.head_sha;
 
         if (headChanged) {
-          // HEAD が変わった → すぐに更新し、コメントをすべて消す
-          appLogger.warn("file-watcher", "HEAD SHA changed, refreshing and clearing comments");
-          setThreads([]);
-          setDocComments([]);
-          setStatus(null);
+          // HEAD が変わった → すぐに更新し、解決した指摘と判定を消す
+          appLogger.warn("file-watcher", "HEAD SHA changed, refreshing and clearing resolved comments");
+          keepUnresolved();
           refreshAndClearStale();
-          await invalidateGate();
         } else if (status.has_changes) {
           // 作業ツリーが変わった → 古いという印を付ける(バナーが出る)
           setIsStale(true);
-          await invalidateGate();
+          invalidateGate();
         }
       } catch (err) {
         appLogger.warn("file-watcher", "check_changes failed, falling back to direct refresh", err);

@@ -34,6 +34,9 @@ interface ReviewState {
   unresolveDocComment: (id: string) => void;
   setDocComments: (comments: DocComment[]) => void;
 
+  /** コミットしたあとに、まだ解決していない指摘だけを残し、判定を消す */
+  keepUnresolved: () => void;
+
   // レビューの状態
   status: ReviewStatus;
   setStatus: (status: ReviewStatus) => void;
@@ -183,6 +186,14 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       ),
     })),
   setDocComments: (docComments) => set({ docComments }),
+
+  keepUnresolved: () =>
+    set((state) => ({
+      threads: threadsToMap(state.getAllThreads().filter((t) => !t.resolved)),
+      docComments: state.docComments.filter((c) => !c.resolved),
+      status: null,
+      gateStatus: "none",
+    })),
 
   // レビューの状態
   status: null,
