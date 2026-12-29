@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::TasukiError;
 
@@ -30,6 +30,9 @@ const FILE_CHANGED_EVENT: &str = "files-changed";
 
 /// ゲートファイルが変わったときに送るイベント
 const GATE_FILE_CHANGED_EVENT: &str = "gate-file-changed";
+
+/// 止めたコミットの記録が書かれたか、消えたときに送るイベント
+const PENDING_COMMIT_CHANGED_EVENT: &str = "pending-commit-changed";
 
 /// 届いた変更のうち、差分の更新につながるものを見分ける
 struct PathFilter {
@@ -89,6 +92,17 @@ impl PathFilter {
 /// コミットやブランチの切り替えで変わるファイルか
 fn is_watched_git_path(in_git_dir: &Path) -> bool {
     in_git_dir == Path::new("HEAD") || in_git_dir.starts_with("refs")
+}
+
+/// 止めたコミットの記録。git のディレクトリの中に、git の hook が書く
+const PENDING_COMMIT: &str = "tasuki/pending-commit.json";
+
+/// コミットが止まったときに、後ろに隠れたウィンドウを前に出す
+fn show_window(app_handle: &AppHandle) {
+    if let Some(window) = app_handle.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
 }
 
 /// .gitignore などで無視されていて、差分に出ないファイルか
@@ -156,6 +170,7 @@ pub fn start_watching(
     }
 
     let filter = PathFilter::new(&path);
+    let pending_commit = filter.repo.as_ref().map(|r| r.path().join(PENDING_COMMIT));
 
     let (tx, rx) = mpsc::channel();
 
@@ -206,6 +221,14 @@ pub fn start_watching(
                                 gate_changed = true;
                                 continue;
                             }
+                        }
+                        // コミットできると記録は消える。そのときは前に出さない
+                        if pending_commit.as_ref() == Some(&event.path) {
+                            if event.path.exists() {
+                                show_window(&app_handle);
+                            }
+                            let _ = app_handle.emit(PENDING_COMMIT_CHANGED_EVENT, ());
+                            continue;
                         }
                         if !filter.should_ignore(&event.path) {
                             file_changed.push(event.path.to_string_lossy().to_string());

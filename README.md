@@ -40,7 +40,7 @@ tasuki
 
 ## コミットゲート
 
-Claude Code が動かした git がコミットを作る直前に、コミットされる中身を調べます。承認していないファイルや、承認したあとに中身が変わったファイルがあると、コミットを止めてファイル名を伝えます。自分でターミナルから実行した `git commit` は止まりません。
+Claude Code が動かした git がコミットを作る直前に、コミットされる中身を調べます。承認していないファイルや、承認したあとに中身が変わったファイルがあると、コミットを止めて Tasuki を開き、Claude Code にファイル名を伝えます。自分でターミナルから実行した `git commit` は止まりません。
 
 承認はファイルの中身に付きます。コミットを分けても、失敗してやり直しても、ブランチを切り替えても、中身が同じなら承認し直す必要はありません。
 
@@ -52,6 +52,8 @@ Claude Code が動かした git がコミットを作る直前に、コミット
    mkdir -p ~/.claude/hooks
    cp -R hooks/tasuki-git-hooks hooks/tasuki-commit-gate.sh ~/.claude/hooks/
    ```
+
+   `tasuki` を `PATH` の通ったフォルダに置いていないと、コミットは止まりますが、Tasuki は開きません。コミットのときに Tasuki を開く設定を自分で足していたら、二重に起動しないように外します。
 
 2. `~/.claude/settings.json` に次を足します。
 
@@ -75,7 +77,7 @@ Claude Code が動かした git がコミットを作る直前に、コミット
    }
    ```
 
-`env` は、Claude Code が動かす git にだけ、`tasuki-git-hooks` の hook を使わせます。リポジトリにもともとある hook（husky なども）は、Tasuki の検査のあとに続けて動きます。`tasuki-commit-gate.sh` は、`--no-verify` のように検査を飛ばすコミットを止めます。
+`env` は、Claude Code が動かす git にだけ、`tasuki-git-hooks` の hook を使わせます。リポジトリにもともとある hook（husky なども）は、先に動きます。hook がファイルを整形したときは、整形したあとの中身を調べます。`tasuki-commit-gate.sh` は、`--no-verify` のように検査を飛ばすコミットを止めます。
 
 Tasuki を更新したときは、アプリをビルドし直してから、1 をもう一度行います。コミットゲートをやめるときは、`settings.json` に足した部分を消し、Claude Code を起動し直します。
 
