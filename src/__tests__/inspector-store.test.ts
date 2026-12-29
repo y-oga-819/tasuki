@@ -111,6 +111,7 @@ describe("useInspectorStore", () => {
       callers: [],
       callees: [],
       hover_info: null,
+      used_by: [],
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
@@ -142,6 +143,7 @@ describe("useInspectorStore", () => {
       callers: [],
       callees: [],
       hover_info: null,
+      used_by: [],
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
@@ -163,6 +165,7 @@ describe("useInspectorStore", () => {
       callers: [],
       callees: [],
       hover_info: null,
+      used_by: [],
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
@@ -200,6 +203,7 @@ describe("useInspectorStore", () => {
       callers: [],
       callees: [],
       hover_info: null,
+      used_by: [],
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
