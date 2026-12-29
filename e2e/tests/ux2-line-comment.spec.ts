@@ -123,7 +123,8 @@ test.describe("UX2: 行コメント", () => {
     await page.mouse.up();
 
     await expect(form(page)).toBeVisible();
-    await expect(page.getByText(/^L\d+-\d+$/)).toBeVisible();
+    // 左の列(変更前のコード)で選んでいる
+    await expect(page.getByText(/^L\d+-\d+ \(old\)$/)).toBeVisible();
   });
 
   test("消した行にコメントすると、消したコードがその行の下に出る", async ({ page }) => {
