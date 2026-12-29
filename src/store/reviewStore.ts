@@ -4,10 +4,8 @@ import type {
   ReviewThread,
   DocComment,
   GateStatus,
+  ReviewStatus,
 } from "../types";
-
-/** レビューの状態。承認か差し戻し(gate ファイルの status と同じ) */
-export type ReviewStatus = "approved" | "rejected" | null;
 
 /** 毎回新しい配列を作って描き直しが起きないように、空の配列を使い回す */
 const EMPTY_THREADS: ReviewThread[] = [];
@@ -33,6 +31,9 @@ interface ReviewState {
   resolveDocComment: (id: string) => void;
   unresolveDocComment: (id: string) => void;
   setDocComments: (comments: DocComment[]) => void;
+
+  /** コミットしたあとに、まだ解決していない指摘だけを残し、判定を消す */
+  keepUnresolved: () => void;
 
   // レビューの状態
   status: ReviewStatus;
@@ -184,8 +185,16 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
     })),
   setDocComments: (docComments) => set({ docComments }),
 
+  keepUnresolved: () =>
+    set((state) => ({
+      threads: threadsToMap(state.getAllThreads().filter((t) => !t.resolved)),
+      docComments: state.docComments.filter((c) => !c.resolved),
+      status: "reviewing",
+      gateStatus: "none",
+    })),
+
   // レビューの状態
-  status: null,
+  status: "reviewing",
   setStatus: (status) => set({ status }),
 
   // コミットゲート

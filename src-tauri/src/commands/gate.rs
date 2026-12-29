@@ -14,6 +14,7 @@ pub const REVIEW_FILE: &str = "tasuki/review.json";
 #[derive(Serialize)]
 struct CommitGate {
     version: u32,
+    /// "reviewing"(まだ判定していない)、"approved"、"rejected" のどれか
     status: String,
     timestamp: String,
     threads: serde_json::Value,

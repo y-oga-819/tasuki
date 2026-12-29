@@ -91,8 +91,22 @@ check_approvals() {
   fi
 }
 
-# コメントと止めたコミットの記録は、コミットできたら消す。承認の記録は残すので、分けてコミットできる
-if [ "$NAME" = post-commit ]; then rm -f "$(review_file)" "$(pending_commit)"; fi
+# コミットできたら、解決した指摘と判定を消す。まだ解決していない指摘は残す
+keep_unresolved() {
+  local review unresolved
+  review=$(review_file)
+  [ -f "$review" ] || return 0
+  unresolved=$(jq -c '.status = "reviewing"
+    | (.threads, .doc_threads) |= map(select(.resolved | not))
+    | select(.threads + .doc_threads != [])' "$review" 2>/dev/null) || true
+  if [ -n "$unresolved" ]; then printf '%s\n' "$unresolved" >"$review"; else rm -f "$review"; fi
+}
+
+# 承認の記録は残すので、分けてコミットできる
+if [ "$NAME" = post-commit ]; then
+  keep_unresolved
+  rm -f "$(pending_commit)"
+fi
 
 # リポジトリにもともとある hook を呼ぶ。Claude Code の設定から来た
 # core.hooksPath を外すと、もとの置き場所が分かる (husky などが変えていても同じ)

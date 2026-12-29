@@ -36,7 +36,7 @@ beforeEach(() => {
   useReviewStore.setState({
     threads: new Map(),
     docComments: [],
-    status: null,
+    status: "reviewing",
     gateStatus: "none",
   });
 });
@@ -199,8 +199,8 @@ describe("useReviewStore - レビューの状態と gate", () => {
     useReviewStore.getState().setStatus("rejected");
     expect(useReviewStore.getState().status).toBe("rejected");
 
-    useReviewStore.getState().setStatus(null);
-    expect(useReviewStore.getState().status).toBeNull();
+    useReviewStore.getState().setStatus("reviewing");
+    expect(useReviewStore.getState().status).toBe("reviewing");
   });
 
   it("setGateStatus で、gate の状態を変える", () => {

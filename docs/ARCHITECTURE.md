@@ -156,8 +156,6 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 | `get_repo_info` | - | `RepoInfo` | リポジトリ名・ブランチ名・worktree 状態を取得 |
 | `get_head_sha` | - | `string` | HEAD コミットの SHA を取得 |
 | `get_diff_hash` | `diff_result` | `string` | diff の SHA-256 ハッシュを計算（変更検知用） |
-| `save_review` | `head_sha`, `source_type`, `json_data` | `void` | レビューセッションをディスクに保存 |
-| `load_review` | `head_sha`, `source_type` | `string?` | 保存済みレビューセッションを読み込み |
 | `list_design_docs` | - | `string[]` | `~/.claude/designs/{repo}/` 内の設計書一覧を取得 |
 | `read_design_doc` | `filename` | `string` | 設計書の内容を読み取り（パストラバーサル検証付き） |
 | `write_commit_gate` | `status`, `threads`, `doc_threads` | `string` | コミットゲートファイルを書き込み |
@@ -397,32 +395,20 @@ ReviewComment                          DocComment
 └── resolution_memo: string | null
 ```
 
-### レビューセッション（永続化）
-
-```
-ReviewSession
-├── head_commit: string             # HEAD コミット SHA
-├── diff_hash: string               # diff の SHA-256 ハッシュ
-├── diff_source: DiffSource         # 差分取得元の指定
-├── created_at: number
-├── updated_at: number
-├── verdict: ReviewVerdict           # "approve" | "request_changes" | null
-├── comments: ReviewComment[]
-└── doc_comments: DocComment[]
-```
-
 ### コミットゲート
 
 ```
 CommitGateData
 ├── version: number                  # スキーマバージョン（現在: 3）
-├── status: "approved" | "rejected"
+├── status: "reviewing" | "approved" | "rejected"
 ├── timestamp: string                # RFC 3339
 ├── threads: [...]                   # コードへの指摘と返信
 └── doc_threads: [...]               # ドキュメントへの指摘
 ```
 
 ゲートファイルの保存先: `.git/tasuki/review.json`（worktree では、その worktree の git ディレクトリの中）
+
+指摘と判定は、変わるたびに保存されます。ファイルの中身が変わると、`status` だけが `reviewing`（まだ判定していない）に戻ります。コミットできると、`post-commit` の hook と画面が、解決した指摘と判定を消します。まだ解決していない指摘は残ります。
 
 ### 止めたコミット
 
