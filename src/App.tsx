@@ -163,6 +163,9 @@ const App: React.FC = () => {
       }}
       highlighterOptions={{
         theme: { dark: "github-dark", light: "github-light" },
+        // 既定の "shiki-js" は、WebKit の正規表現の不具合(26.0 まで)で、行の途中から始まる
+        // TypeScript のコメントに色が付かない。Mac のアプリは WebKit で動くので、WASM 版を使う
+        preferredHighlighter: "shiki-wasm",
       }}
     >
       <TerminalManagerProvider>
