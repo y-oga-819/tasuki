@@ -2,7 +2,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::error::TasukiError;
-use crate::git::{self, CommitInfo, DiffResult, PendingCommit, RepoInfo};
+use crate::git::{self, CommitInfo, DiffResult, FullContents, PendingCommit, RepoInfo};
 use crate::state::AppState;
 use crate::watcher;
 
@@ -52,6 +52,22 @@ pub async fn get_pending_diff(
     tokio::task::spawn_blocking(move || git::get_pending_diff(&repo_path, unapproved))
         .await
         .map_err(|e| TasukiError::Io(e.to_string()))?
+}
+
+/// 差分に全文を入れなかったファイルの、変更前と変更後の全文を読む
+#[tauri::command]
+pub async fn read_full_file(
+    state: State<'_, AppState>,
+    path: String,
+    old_hash: Option<String>,
+    content_hash: String,
+) -> Result<FullContents, TasukiError> {
+    let repo_path = state.repo_path.clone();
+    tokio::task::spawn_blocking(move || {
+        git::read_full_file(&repo_path, &path, old_hash.as_deref(), &content_hash)
+    })
+    .await
+    .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
 /// 最近のコミットログを取得する

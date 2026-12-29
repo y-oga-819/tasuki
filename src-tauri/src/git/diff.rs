@@ -24,6 +24,9 @@ pub struct DiffFile {
     /// 画面に出した中身のハッシュ。承認はこの中身に付ける (消したファイルは "deleted")
     #[serde(default)]
     pub content_hash: Option<String>,
+    /// 変更前の中身のハッシュ。足したファイルにはない
+    #[serde(default)]
+    pub old_hash: Option<String>,
 }
 
 /// 差分の hunk(変更のまとまり)
@@ -404,6 +407,9 @@ pub(super) fn parse_diff(
             is_binary,
             is_generated: is_generated_file(&new_file_path),
             content_hash: content_hash(repo, &delta, &new_file_path),
+            old_hash: Some(delta.old_file().id())
+                .filter(|id| !id.is_zero())
+                .map(|id| id.to_string()),
         };
 
         files.push(FileDiff {
@@ -464,10 +470,10 @@ fn load_contents(
     if file.is_binary || file.is_generated {
         return (None, None);
     }
-    let old = (file.status != "added").then(|| read_blob(repo, old_id));
+    let old = (file.status != "added").then(|| read_blob(repo, old_id, MAX_INLINE_FILE_BYTES));
     let new = (file.status != "deleted").then(|| match new_side {
         NewSide::WorkingTree => read_small_working_file(repo, &file.path),
-        NewSide::Git => read_blob(repo, new_id),
+        NewSide::Git => read_blob(repo, new_id, MAX_INLINE_FILE_BYTES),
     });
     match (old.transpose(), new.transpose()) {
         (Ok(old), Ok(new)) => (old, new),
@@ -478,27 +484,27 @@ fn load_contents(
 fn read_small_working_file(repo: &Repository, path: &str) -> Result<String, TasukiError> {
     if let Some(workdir) = repo.workdir() {
         if let Ok(meta) = std::fs::metadata(workdir.join(path)) {
-            check_size(meta.len())?;
+            check_size(meta.len(), MAX_INLINE_FILE_BYTES)?;
         }
     }
     read_working_file(repo, path)
 }
 
-/// git に保存した中身を、番号で読む
-fn read_blob(repo: &Repository, id: Oid) -> Result<String, TasukiError> {
+/// git に保存した中身を、番号で読む。limit バイトを超えるものは読まない
+pub(super) fn read_blob(repo: &Repository, id: Oid, limit: u64) -> Result<String, TasukiError> {
     let blob = repo.find_blob(id)?;
     if blob.is_binary() {
         return Err(TasukiError::Git("Binary file".to_string()));
     }
-    check_size(blob.size() as u64)?;
+    check_size(blob.size() as u64, limit)?;
     Ok(String::from_utf8_lossy(blob.content()).to_string())
 }
 
-fn check_size(bytes: u64) -> Result<(), TasukiError> {
-    if bytes > MAX_INLINE_FILE_BYTES {
+pub(super) fn check_size(bytes: u64, limit: u64) -> Result<(), TasukiError> {
+    if bytes > limit {
         return Err(TasukiError::Git(format!(
             "File too large: {} bytes (limit: {} bytes)",
-            bytes, MAX_INLINE_FILE_BYTES
+            bytes, limit
         )));
     }
     Ok(())
