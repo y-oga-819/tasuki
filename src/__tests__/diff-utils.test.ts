@@ -10,7 +10,7 @@ import {
   generateGitPatch,
   toPierreDiff,
 } from "../utils/diff-utils";
-import type { FileDiff } from "../types";
+import type { DiffHunk, FileDiff } from "../types";
 
 // --- getCodeSnippet ---------------------------------------------------------
 
@@ -475,7 +475,7 @@ describe("getContentCacheKey", () => {
 
 describe("toPierreDiff", () => {
   /** 5 行目を消して、最後に空の行を足した差分 */
-  const hunk = {
+  const hunk: DiffHunk = {
     header: "@@ -5,2 +5,2 @@",
     old_start: 5,
     old_lines: 2,
