@@ -95,7 +95,8 @@ fn save_contents(workdir: &Path, shown: &Approvals) -> std::io::Result<()> {
     Ok(())
 }
 
-/// 画面に出ていた中身を承認する。`approved` が false なら、そのファイルの承認を外す。
+/// 画面に出ていた中身を承認する。`approved` が false なら、その中身の承認を外す。
+/// 前の中身の承認は残し、そこからの変更だけを見られるようにする。
 pub fn update_approvals(
     repo_path: &str,
     shown: Approvals,
@@ -118,7 +119,7 @@ pub fn update_approvals(
         write_record(&repo, HEADS, &heads)?;
         approvals.extend(shown);
     } else {
-        approvals.retain(|file, _| !shown.contains_key(file));
+        approvals.retain(|file, hash| shown.get(file) != Some(hash));
     }
     write_record(&repo, APPROVALS, &approvals)
 }
@@ -280,10 +281,10 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn 承認を外すと_そのファイルだけが消える() {
+    fn 承認を外すと_画面に出ていた中身の承認だけが消える() {
         let (_dir, repo_path) = setup_repo();
         update_approvals(&repo_path, files(&[("a", "1"), ("b", "1")]), true).unwrap();
-        update_approvals(&repo_path, files(&[("b", "1")]), false).unwrap();
+        update_approvals(&repo_path, files(&[("a", "2"), ("b", "1")]), false).unwrap();
         assert_eq!(read(&repo_path), files(&[("a", "1")]));
     }
 }
