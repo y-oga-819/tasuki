@@ -7,7 +7,6 @@ beforeEach(() => {
     rightPaneMode: "review",
     diffLayout: "split",
     diffOverflow: "scroll",
-    expandUnchanged: false,
     tocOpen: false,
     markdownViewMode: "preview",
   });
@@ -20,7 +19,6 @@ describe("useUiStore", () => {
     expect(s.rightPaneMode).toBe("review");
     expect(s.diffLayout).toBe("split");
     expect(s.diffOverflow).toBe("scroll");
-    expect(s.expandUnchanged).toBe(false);
     expect(s.tocOpen).toBe(false);
     expect(s.markdownViewMode).toBe("preview");
   });
@@ -54,11 +52,6 @@ describe("useUiStore", () => {
   it("setDiffOverflow で、折り返し(wrap)に切り替える", () => {
     useUiStore.getState().setDiffOverflow("wrap");
     expect(useUiStore.getState().diffOverflow).toBe("wrap");
-  });
-
-  it("setExpandUnchanged で、変更のない行の表示を切り替える", () => {
-    useUiStore.getState().setExpandUnchanged(true);
-    expect(useUiStore.getState().expandUnchanged).toBe(true);
   });
 
   it("setTocOpen で、目次の表示を切り替える", () => {

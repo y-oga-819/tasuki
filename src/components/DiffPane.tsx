@@ -10,11 +10,8 @@ import { changeInView, listChanges } from "../utils/change-navigation";
 import { openCommentFormAtSelection } from "../utils/comment-form";
 import { canOpenFullFile } from "../utils/diff-utils";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
-import { isTyping } from "../utils/keyboard";
+import { isFindKey, isTyping } from "../utils/keyboard";
 import s from "./DiffPane.module.css";
-
-const isMac =
-  typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 
 /** 表示位置のずれを減らすため、hunk の行数から仮の高さを求める */
 function estimateHeight(fileDiff: FileDiff): number {
@@ -201,6 +198,8 @@ export const DiffPane: React.FC = () => {
       if (!fileDiff || !canOpenFullFile(fileDiff)) return;
       const places = listChanges(fileDiff).map((change) => virtualizer.getPlace(change));
       setOpened({ filePath, change: changeInView(places) });
+      // 検索の色は画面に 1 組しか付けられないので、一覧の検索は閉じておく
+      setSearchedDiff(null);
     },
     [virtualizer],
   );
@@ -214,7 +213,7 @@ export const DiffPane: React.FC = () => {
     // ダイアログを開いている間は、後ろの一覧を動かさない
     if (isDialogOpen) return;
     const handler = (e: KeyboardEvent) => {
-      if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "f") {
+      if (isFindKey(e)) {
         e.preventDefault();
         setSearchedDiff(diffResult);
         return;
@@ -294,7 +293,7 @@ export const DiffPane: React.FC = () => {
         <DiffSearchBar
           scrollContainerRef={scrollRef}
           virtualizer={virtualizer}
-          diffResult={diffResult}
+          diff={diffResult}
           onReveal={revealFile}
           onClose={() => setSearchedDiff(null)}
         />
