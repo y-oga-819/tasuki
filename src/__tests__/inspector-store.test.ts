@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 describe("useInspectorStore", () => {
-  it("has correct initial state", () => {
+  it("最初は、何も調べていない状態になっている", () => {
     const s = useInspectorStore.getState();
     expect(s.methods).toEqual([]);
     expect(s.analyzing).toBe(false);
@@ -66,7 +66,7 @@ describe("useInspectorStore", () => {
     expect(s.error).toBeNull();
   });
 
-  it("analyzeAll sets analyzing=true then populates methods from mock", async () => {
+  it("analyzeAll で調べると、変わった関数が入り、調べ終わった状態になる", async () => {
     const diffResult = makeMockDiffResult([
       {
         path: "src/app.ts",
@@ -77,13 +77,13 @@ describe("useInspectorStore", () => {
       },
     ]);
 
-    // analyzeAll calls lspAnalyzeDiff which returns mock data
+    // lspAnalyzeDiff のモックが返す結果が入る
     await useInspectorStore.getState().analyzeAll(diffResult);
 
     const s = useInspectorStore.getState();
     expect(s.analyzing).toBe(false);
     expect(s.methods.length).toBeGreaterThan(0);
-    // Each method should have MethodCard fields
+    // 画面のカードに使う項目も足されている
     for (const m of s.methods) {
       expect(m.definitionHtml).toBeNull();
       expect(m.collapsed).toBe(false);
@@ -92,7 +92,7 @@ describe("useInspectorStore", () => {
     }
   });
 
-  it("analyzeAll with empty diff returns no methods", async () => {
+  it("差分が空なら、analyzeAll は何も入れない", async () => {
     const diffResult: DiffResult = {
       files: [],
       stats: { files_changed: 0, additions: 0, deletions: 0 },
@@ -106,8 +106,8 @@ describe("useInspectorStore", () => {
     expect(s.error).toBeNull();
   });
 
-  it("toggleCollapse toggles collapsed state on a method", async () => {
-    // Seed with a method
+  it("toggleCollapse で、関数のカードを開け閉めする", async () => {
+    // 関数を 1 つ入れておく
     const method: MethodInspectionResult = {
       name: "foo",
       file_path: "test.ts",
@@ -132,14 +132,14 @@ describe("useInspectorStore", () => {
     expect(useInspectorStore.getState().methods[0].collapsed).toBe(false);
   });
 
-  it("toggleCollapse with out-of-range index does nothing", () => {
+  it("toggleCollapse は、範囲の外の番号では何もしない", () => {
     useInspectorStore.setState({ methods: [] });
-    // Should not throw
+    // 例外が出ないことを確かめる
     useInspectorStore.getState().toggleCollapse(99);
     expect(useInspectorStore.getState().methods).toEqual([]);
   });
 
-  it("setDefinitionHtml updates a specific method's HTML", () => {
+  it("setDefinitionHtml で、指定した関数の HTML だけを変える", () => {
     const method: MethodInspectionResult = {
       name: "bar",
       file_path: "test.ts",
@@ -161,7 +161,7 @@ describe("useInspectorStore", () => {
     expect(useInspectorStore.getState().methods[0].definitionHtml).toBe("<pre>highlighted</pre>");
   });
 
-  it("updateMethodCallers updates callers and callees", () => {
+  it("updateMethodCallers で、呼び出し元と呼び出し先を変える", () => {
     const method: MethodInspectionResult = {
       name: "baz",
       file_path: "test.ts",
@@ -193,13 +193,13 @@ describe("useInspectorStore", () => {
     expect(m.callees).toEqual(newCallees);
   });
 
-  it("updateProgress sets progress values", () => {
+  it("updateProgress で、進み具合を変える", () => {
     useInspectorStore.getState().updateProgress({ done: 3, total: 10 });
     expect(useInspectorStore.getState().progress).toEqual({ done: 3, total: 10 });
   });
 
-  it("reset clears all state", async () => {
-    // Set up some state
+  it("reset で、最初の状態に戻る", async () => {
+    // 状態を変えておく
     const method: MethodInspectionResult = {
       name: "x",
       file_path: "x.ts",
@@ -281,8 +281,8 @@ describe("差分が新しくなったとき", () => {
   });
 });
 
-describe("extractChangedFiles (via analyzeAll behavior)", () => {
-  it("filters out files with no changed lines", async () => {
+describe("analyzeAll に渡した差分から、変わったファイルを取り出す", () => {
+  it("変わった行のないファイルは除く", async () => {
     const diffResult = makeMockDiffResult([
       {
         path: "src/unchanged.ts",
@@ -295,13 +295,13 @@ describe("extractChangedFiles (via analyzeAll behavior)", () => {
 
     await useInspectorStore.getState().analyzeAll(diffResult);
 
-    // With no changed lines, analyzeAll should return early
+    // 変わった行がないので、何も調べずに終わる
     const s = useInspectorStore.getState();
     expect(s.analyzing).toBe(false);
     expect(s.methods).toEqual([]);
   });
 
-  it("correctly extracts added and deleted lines from hunks", async () => {
+  it("足した行と消した行が混ざっていても、エラーにならない", async () => {
     const diffResult = makeMockDiffResult([
       {
         path: "src/mixed.ts",
@@ -314,8 +314,8 @@ describe("extractChangedFiles (via analyzeAll behavior)", () => {
       },
     ]);
 
-    // This calls lspAnalyzeDiff with the extracted ChangedFileInfo
-    // Since the mock always returns the same data, we mainly verify no crash
+    // 取り出した行が lspAnalyzeDiff に渡る。
+    // モックはいつも同じ結果を返すので、ここではエラーにならないことだけを確かめる
     await useInspectorStore.getState().analyzeAll(diffResult);
 
     const s = useInspectorStore.getState();
