@@ -73,13 +73,13 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
     });
 
     function paint() {
-      if (!container || !current) return;
+      if (!container) return;
       for (const root of [container, ...diffRoots(container)]) {
         if (watched.has(root)) continue;
         watched.add(root);
         observer.observe(root, { childList: true, subtree: true });
       }
-      const range = paintMatches(container, matches, current);
+      const range = paintMatches(container, matches, currentIndex);
       if (range) found = true;
       if (range && jumping) scrollToRange(container, range);
     }
@@ -101,7 +101,7 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
       clearTimeout(jumpTimer);
       observer.disconnect();
     };
-  }, [matches, current, onReveal, scrollContainerRef]);
+  }, [matches, current, currentIndex, onReveal, scrollContainerRef]);
 
   const navigate = (step: 1 | -1) => {
     if (matches.length === 0) return;
