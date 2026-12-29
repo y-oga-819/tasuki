@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
+<script src="node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+<script src="lig.js"></script>
+<style>
+  html, body { margin: 0; background: #0d1117; -webkit-font-smoothing: antialiased; }
+  #t { position: absolute; left: 8px; top: 8px; width: 744px; height: 484px; }
+  @font-face { font-family: JB; src: url(jb.ttf); }
+</style>
+<div id="t"></div>
+<script>
+// v=off: 追加部品なし / on: 公式の追加部品 / full: 追加部品 + 前回の直し(太らせない、字の間隔)
+const v = new URLSearchParams(location.search).get("v"), font = new URLSearchParams(location.search).get("font") || "JB";
+if (v === "full") {
+  const box = document.body.appendChild(document.createElement("div")); box.style.display = "none";
+  const create = document.createElement.bind(document);
+  document.createElement = (n, o) => { const e = create(n, o); if (n === "canvas") box.append(e); return e; };
+}
+const G = "\x1b[32m", R = "\x1b[31m", N = "\x1b[0m";
+const TEXT = [
+  "if (a === b && c !== d) return x => x <= 10 || y >= 20;", "a == b  a != b  a -> b  a => b  a::b  a |> b  <!-- x -->",
+  `${G}+  if (status === "approved") {${N}`, `${R}-  if (status !== "approved") {${N}`, "let f = |x| -> Option<u8> { x?.y ?? 0 };",
+  "日本語と === が混ざる行 => 位置がずれないか", "|----|----|", "0123456789012345678901234567890123456789",
+].join("\r\n") + "\r\n===\x1b[D";
+(async () => {
+  await document.fonts.load("13px JB");
+  const term = new Terminal({ cols: 80, rows: 24, fontFamily: font, fontSize: 13, lineHeight: v === "full" ? 1 : 1.4, letterSpacing: v === "full" ? 1 : 0, allowProposedApi: true,
+    theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#58a6ff", green: "#3fb950", red: "#ff7b72" } });
+  const u = new Unicode11Addon.Unicode11Addon(); term.loadAddon(u); term.unicode.activeVersion = "11";
+  term.open(document.getElementById("t"));
+  if (v !== "off") term.loadAddon(new LigaturesAddon()); // WebGL より先に入れる(公式の説明)
+  let renderer = "dom"; try { term.loadAddon(new WebglAddon.WebglAddon(true)); renderer = "webgl"; } catch (e) { renderer = "失敗 " + e; }
+  await new Promise((r) => setTimeout(r, 800));
+  term.write(TEXT, () => setTimeout(async () => {
+    // つなげる処理の重さ: 5MB のログを流す時間
+    const line = "src/app.ts:12 if (a === b) => c !== d; // 0123456789 abcdefg\r\n", t0 = performance.now(), shot = new Promise((r) => (window.GO = r));
+    window.RESULT = JSON.stringify({ renderer, v, font, cell: term._core._renderService.dimensions.device.cell });
+    await shot;
+    await new Promise((r) => term.write(line.repeat(5e6 / line.length), r));
+    window.SPEED = Math.round(performance.now() - t0);
+  }, 700));
+})();
+</script>

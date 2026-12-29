@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
+<script src="node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+<script src="rec.js"></script>
+<style>html, body { margin: 0; background: #0d1117; -webkit-font-smoothing: antialiased; } #t { position: absolute; left: 8px; top: 8px; }</style>
+<div id="t"></div>
+<script>
+// 本物の Claude Code の出力の記録を流す。skew: 最後に、端末だけが PTY より何列ずれているか
+const q = new URLSearchParams(location.search), ev = REC[q.get("f")], skew = Number(q.get("skew"));
+(async () => {
+  const term = new Terminal({ cols: ev[0][1], rows: ev[0][2], fontFamily: "Menlo", fontSize: 13, lineHeight: 1.4, allowProposedApi: true, scrollback: 10000,
+    theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#58a6ff" } });
+  const u = new Unicode11Addon.Unicode11Addon(); term.loadAddon(u); term.unicode.activeVersion = "11";
+  term.open(document.getElementById("t")); term.loadAddon(new WebglAddon.WebglAddon(true));
+  const last = ev.map((e) => e[0]).lastIndexOf("resize");
+  for (let i = 1; i < ev.length; i++) {
+    if (ev[i][0] === "resize") term.resize(ev[i][1] + (i === last ? skew : 0), ev[i][2]);
+    if (ev[i][0] === "data") await new Promise((r) => term.write(Uint8Array.from(atob(ev[i][1]), (c) => c.charCodeAt(0)), r));
+  }
+  setTimeout(() => (window.RESULT = JSON.stringify({ cols: term.cols, skew })), 900);
+})();
+</script>

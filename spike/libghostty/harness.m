@@ -5,6 +5,7 @@
 #import <IOSurface/IOSurface.h>
 #import <CoreImage/CoreImage.h>
 #import <ImageIO/ImageIO.h>
+#include <mach/mach.h>
 #ifdef WITH_GHOSTTY
 #include "ghostty.h"
 #endif
@@ -80,6 +81,10 @@ static void dumpSurface(NSView *v, NSString *name) {
   savePNG(img, name);
 }
 #endif
+static double footprintMB(void) {
+  task_vm_info_data_t i; mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
+  task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&i, &n); return i.phys_footprint / 1048576.0;
+}
 static NSWindow *window(CGFloat w, CGFloat h) {
   NSWindow *n = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 40, w, h) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
   n.releasedWhenClosed = NO;
@@ -116,6 +121,12 @@ static NSDictionary *result(WKWebView *v, NSString *label) {
   return r;
 }
 
+static void snap(WKWebView *v, NSString *name) {
+  __block BOOL done = NO;
+  [v takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *i, NSError *e) { savePNG([i CGImageForProposedRect:NULL context:nil hints:nil], name); done = YES; }];
+  for (int i = 0; i < 100 && !done; i++) spin(0.1);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -126,7 +137,23 @@ int main(int argc, char **argv) {
     [NSApp activateIgnoringOtherApps:YES];
     spin(0.5);
 
+    BOOL second = argc > 3; // 2 回目の調査(横幅と、記号のつながり)だけを動かす
 #ifndef WITH_GHOSTTY
+    if (second) {
+      for (NSString *q in @[@"v=off", @"v=on", @"v=full", @"v=on&font=Menlo"]) {
+        NSWindow *w = window(760, 330); WKWebView *v = web(w, @"lig.html", q, 2); result(v, q);
+        snap(v, [NSString stringWithFormat:@"lig-%@.png", [q stringByReplacingOccurrencesOfString:@"&font=" withString:@"-"]]);
+        [v evaluateJavaScript:@"GO()" completionHandler:nil];
+        __block id ms = nil;
+        for (int i = 0; i < 160 && !ms; i++) { spin(0.25); [v evaluateJavaScript:@"window.SPEED" completionHandler:^(id x, NSError *e) { if ([x isKindOfClass:NSNumber.class]) ms = x; }]; }
+        printf("SPEED %s 5MB=%sms\n", q.UTF8String, [[ms description] UTF8String]); [w close];
+      }
+      for (NSString *k in @[@"0", @"-2"]) {
+        NSWindow *w = window(720, 620); WKWebView *v = web(w, @"replay.html", [@"f=r1&skew=" stringByAppendingString:k], 2); result(v, k);
+        snap(v, [NSString stringWithFormat:@"claude-xterm-skew%@.png", k]); [w close];
+      }
+      printf("DONE\n"); exit(0);
+    }
     // 1. xterm.js を、Retina と同じ 2 倍の細かさで描く
     for (NSString *n in @[@"now.1", @"webglThin.1", @"now.2", @"webglThin.2", @"now.3", @"webglThin.3", @"dom", @"nowJB", @"fixed.1", @"fixed.2", @"fixedMenlo"]) {
       NSWindow *w = window(760, 500);
@@ -155,6 +182,29 @@ int main(int argc, char **argv) {
     if (ghostty_init(argc, argv) != 0) { printf("NG   ghostty_init\n"); return 1; }
     NSString *cat = [NSString stringWithFormat:@"/bin/sh -c 'cat %@/sample.ans; sleep 600'", dir];
     if (!startGhostty([dir stringByAppendingPathComponent:@"ghostty.conf"].UTF8String)) { printf("NG   ghostty_app_new\n"); return 1; }
+    if (second) {
+      // 本物の Claude Code を libghostty の中で開き、幅を 1 フレームずつ変える。大きさは libghostty が自分で PTY に伝える
+      NSWindow *w = window(760, 560);
+      NSView *h = [[NSView alloc] initWithFrame:NSMakeRect(8, 8, 744, 544)]; [w.contentView addSubview:h];
+      double m0 = footprintMB();
+      ghostty_surface_t s = newSurface(h, 2, [NSString stringWithFormat:@"/bin/sh %@/run-claude.sh", dir]);
+      spin(9); ghostty_surface_draw(s); spin(0.5); dumpSurface(h, @"claude-ghostty-1-before.png");
+      printf("MEM  libghostty の画面を開く前=%.0fMB 後=%.0fMB\n", m0, footprintMB());
+      int bad = 0;
+      for (int r = 0; r < 41; r++) {
+        double a = r % 2 ? 530 : 744, b = r % 2 ? 744 : 530;
+        for (int f = 1; f <= 30; f++) { double x = a + (b - a) * f / 30; [h setFrameSize:NSMakeSize(x, 544)]; ghostty_surface_set_size(s, x * 2, 1088); spin(0.016); }
+        spin(0.4);
+        ghostty_surface_size_s z = ghostty_surface_size(s);
+        NSTask *t = [NSTask new]; t.launchPath = @"/bin/sh"; t.arguments = @[@"-c", [NSString stringWithFormat:@"stty size < $(cat %@/tty)", dir]];
+        NSPipe *p = [NSPipe pipe]; t.standardOutput = p; [t launch]; [t waitUntilExit];
+        NSString *o = [[NSString alloc] initWithData:[p.fileHandleForReading readDataToEndOfFile] encoding:NSUTF8StringEncoding];
+        int pty = [[o componentsSeparatedByString:@" "].lastObject intValue];
+        if (pty != z.columns) { bad++; printf("NG round %d surface=%d pty=%d\n", r, z.columns, pty); }
+        if (r < 2 || r == 40) { ghostty_surface_draw(s); spin(0.3); dumpSurface(h, [NSString stringWithFormat:@"claude-ghostty-round%d.png", r]); printf("round %d surface=%d pty=%d\n", r, z.columns, pty); }
+      }
+      printf("GHOSTTY-RESIZE 41回のうち食い違い=%d\nDONE\n", bad); exit(0);
+    }
     {
       NSWindow *w = window(760, 500);
       NSView *h = [[NSView alloc] initWithFrame:NSMakeRect(8, 8, 744, 484)];
