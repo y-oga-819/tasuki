@@ -42,6 +42,26 @@ test.describe("UX9: 画面で動かせるスクリプト", () => {
     expect(blocked).toEqual({ ran: undefined, violations: ["script-src-attr", "script-src-elem"] });
   });
 
+  test("止めたものがあると分かり、押すと中身が見える", async ({ page }) => {
+    const notice = page.getByText("2 blocked");
+    // コードの色付けや図も動かしたあとで、何も止めていないことを確かめる
+    await expect(page.locator("diffs-container").first()).toBeVisible();
+    await expect(page.getByText(/\d+ blocked/)).toBeHidden();
+
+    await page.evaluate(() => {
+      for (let i = 0; i < 2; i++) {
+        const script = document.createElement("script");
+        script.textContent = "0";
+        document.body.append(script);
+      }
+      return new FontFace("Blocked", "url(https://fonts.example.com/a.woff2)").load().catch(() => {});
+    });
+
+    await notice.click();
+    const items = page.locator("details", { has: notice }).getByRole("listitem");
+    await expect(items).toHaveText([/Script inline\s*script-src/, /Font https:\/\/fonts\.example\.com\/a\.woff2\s*font-src/]);
+  });
+
   test(".html の文書の中では、文書のスクリプトと、よそから読むスクリプトが動く", async ({ page }) => {
     await page.route("https://cdn.example.com/lib.js", (route) =>
       route.fulfill({ contentType: "text/javascript", body: "window.fromCdn = 'CDN';" }),
