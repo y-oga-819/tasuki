@@ -8,6 +8,7 @@ import { renderMermaid, THEMES } from "beautiful-mermaid";
 import { useUiStore } from "../store/uiStore";
 import { useDocStore } from "../store/docStore";
 import { useDiffStore } from "../store/diffStore";
+import { DocsBlockedNotice } from "./BlockedNotice";
 import { HtmlDocument } from "./HtmlDocument";
 import { MermaidZoomModal } from "./MermaidZoomModal";
 import * as api from "../utils/tauri-api";
@@ -179,6 +180,7 @@ export const MarkdownViewer: React.FC = () => {
               Raw
             </button>
           </div>
+          <DocsBlockedNotice />
         </header>
       )}
       {isHtml ? (
