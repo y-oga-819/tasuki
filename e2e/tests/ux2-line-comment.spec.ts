@@ -140,10 +140,15 @@ test.describe("UX2: 行コメント", () => {
     await expect(panel.getByText("src/components/DiffViewer.tsx:L12 (old)")).toBeVisible();
     await expect(panel.getByText("const handleClick = () => {")).toBeVisible();
 
-    // 差分の中でも、付けた行の下に出る
-    const comment = (await file(page).getByText("この関数は消して大丈夫？").boundingBox())!;
-    const removedBox = (await removed.boundingBox())!;
-    expect(comment.y).toBeGreaterThan(removedBox.y);
+    // 差分の中でも、付けた行の下に出る。
+    // 差分が描き直されている間は位置を取れないので、取れるまでくり返す
+    await expect(async () => {
+      const comment = await file(page).getByText("この関数は消して大丈夫？").boundingBox();
+      const removedBox = await removed.boundingBox();
+      expect(comment).not.toBeNull();
+      expect(removedBox).not.toBeNull();
+      expect(comment!.y).toBeGreaterThan(removedBox!.y);
+    }).toPass({ timeout: 5000 });
   });
 
   test("ストアから入力欄を開ける", async ({ page }) => {
