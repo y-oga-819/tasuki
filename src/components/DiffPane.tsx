@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
 import { DiffViewer } from "./DiffViewer";
 import { DiffSearchBar } from "./DiffSearchBar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
-import { fileContainsText } from "../utils/diff-search";
 import s from "./DiffPane.module.css";
 
 const isMac =
@@ -73,24 +72,22 @@ const LazyDiffViewer: React.FC<{
 const EAGER_MOUNT_COUNT = 5;
 
 /** すべてのファイルの差分を並べる。selectedFile が変わると、そこまでスクロールする */
-const AllFileDiffs: React.FC = () => {
+const AllFileDiffs: React.FC<{
+  /** 検索で見つけた所のファイル。離れていても描く */
+  revealedFile: string | null;
+}> = ({ revealedFile }) => {
   const diffResult = useDiffStore((s) => s.diffResult);
   const selectedFile = useDiffStore((s) => s.selectedFile);
   const containerRef = useRef<HTMLDivElement>(null);
   const prevFileRef = useRef<string | null>(null);
 
-  // 選んだことのあるファイルを覚えておき、必ず描く
+  // 選んだことのあるファイルと、検索で移動したファイルを覚えておき、必ず描く
   const [forceMounted, setForceMounted] = useState<ReadonlySet<string>>(new Set());
-  if (selectedFile && !forceMounted.has(selectedFile)) {
-    setForceMounted(new Set(forceMounted).add(selectedFile));
+  for (const path of [selectedFile, revealedFile]) {
+    if (path && !forceMounted.has(path)) {
+      setForceMounted((prev) => new Set(prev).add(path));
+    }
   }
-
-  // 検索は描いた文字から探すので、検索する文字を含むファイルは先に描く
-  const searchQuery = useEditorStore((s) => s.searchQuery);
-  const searchedFiles = useMemo(
-    () => new Set(diffResult?.files.filter((fd) => fileContainsText(fd, searchQuery))),
-    [diffResult, searchQuery],
-  );
 
   // collapsedFiles と toggleFileCollapse は getState() で読む。購読すると、
   // 折りたたむたびに AllFileDiffs 全体が描き直される(折りたたみは DiffViewer が購読する)
@@ -133,8 +130,7 @@ const AllFileDiffs: React.FC = () => {
             fileDiff={fd}
             forceMount={
               i < EAGER_MOUNT_COUNT ||
-              forceMounted.has(fd.file.path) ||
-              searchedFiles.has(fd)
+              forceMounted.has(fd.file.path)
             }
           />
         </div>
@@ -147,9 +143,15 @@ const AllFileDiffs: React.FC = () => {
 export const DiffPane: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { diffResult, selectedFile, setSelectedFile } = useDiffStore();
-  // 検索は描いた文字の位置を持っているので、差分が入れ替わったら閉じる
+  // 検索は今の差分から見つけた所を持っているので、差分が入れ替わったら閉じる
   const [searchedDiff, setSearchedDiff] = useState<DiffResult | null>(null);
   const searchVisible = searchedDiff !== null && searchedDiff === diffResult;
+  const [revealedFile, setRevealedFile] = useState<string | null>(null);
+  const revealFile = useCallback((path: string) => {
+    const { collapsedFiles, toggleFileCollapse } = useDiffStore.getState();
+    if (collapsedFiles.has(path)) toggleFileCollapse(path);
+    setRevealedFile(path);
+  }, []);
   // 1 文字打つたびに描き直さないように、使う値だけを購読する
   const lineSelection = useEditorStore((s) => s.lineSelection);
   const commentFormTarget = useEditorStore((s) => s.commentFormTarget);
@@ -241,11 +243,13 @@ export const DiffPane: React.FC = () => {
       {searchVisible && (
         <DiffSearchBar
           scrollContainerRef={scrollRef}
+          diffResult={diffResult}
+          onReveal={revealFile}
           onClose={() => setSearchedDiff(null)}
         />
       )}
       <div className={s.scrollContainer} ref={scrollRef}>
-        <AllFileDiffs />
+        <AllFileDiffs revealedFile={revealedFile} />
       </div>
     </div>
   );
