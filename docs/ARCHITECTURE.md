@@ -242,7 +242,6 @@ TasukiState
 │   ├── leftPaneMode: "docs" | "terminal" | "review"
 │   ├── diffLayout: "split" | "unified"
 │   ├── diffOverflow: "scroll" | "wrap"           # 長い行の折り返し/横スクロール
-│   ├── expandUnchanged: boolean                   # 未変更行の展開/折りたたみ
 │   ├── tocOpen: boolean                           # 目次パネルの開閉
 │   └── markdownViewMode: "preview" | "raw"        # Markdown 表示モード
 │
