@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useInspectorStore, type MethodCard } from "../store/inspectorStore";
 import { useDiffStore } from "../store/diffStore";
 import { highlightCode } from "../utils/shiki";
+import { ChangeMap } from "./ChangeMap";
 import { CodePreviewModal } from "./CodePreviewModal";
 import type { CallHierarchyCall, InspectorProgress } from "../types";
 import s from "./InspectorPanel.module.css";
@@ -14,10 +15,14 @@ interface PreviewTarget {
 
 /** Right-pane panel showing auto-analyzed method inspections. */
 export const InspectorPanel: React.FC = () => {
-  const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml } =
+  const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml, toggleCollapse } =
     useInspectorStore();
   const diffResult = useDiffStore((state) => state.diffResult);
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  // 図の箱を押すたびに新しい値になる。同じ箱をもう一度押しても、カードへ動く
+  const [jump, setJump] = useState<{ index: number } | null>(null);
+  const cardListRef = useRef<HTMLDivElement>(null);
 
   const updateProgress = useInspectorStore((state) => state.updateProgress);
 
@@ -59,14 +64,12 @@ export const InspectorPanel: React.FC = () => {
 
     for (const m of methods) {
       if (m.definition_code && !m.definitionHtml) {
-        const key = `${m.file_path}:${m.start_line}`;
+        const key = methodKey(m);
         highlightCode(m.definition_code, m.file_path).then((html) => {
           if (cancelled) return;
           // Use stable key to find the method, not array index
           const current = useInspectorStore.getState().methods;
-          const idx = current.findIndex(
-            (c) => `${c.file_path}:${c.start_line}` === key,
-          );
+          const idx = current.findIndex((c) => methodKey(c) === key);
           if (idx >= 0 && !current[idx].definitionHtml) {
             setDefinitionHtml(idx, html);
           }
@@ -78,6 +81,17 @@ export const InspectorPanel: React.FC = () => {
       cancelled = true;
     };
   }, [methods, setDefinitionHtml]);
+
+  // カードを開いたあとの位置に合わせるため、描き終わってから動かす
+  useEffect(() => {
+    if (jump) cardListRef.current?.children[jump.index]?.scrollIntoView({ block: "start" });
+  }, [jump]);
+
+  const selectFromMap = (index: number) => {
+    if (methods[index].collapsed) toggleCollapse(index);
+    setSelectedKey(methodKey(methods[index]));
+    setJump({ index });
+  };
 
   return (
     <div className={s.panel}>
@@ -115,12 +129,24 @@ export const InspectorPanel: React.FC = () => {
         </div>
       )}
 
-      <div className={s.cardList}>
+      {methods.length > 1 && (
+        <ChangeMap
+          methods={methods}
+          selected={methods.findIndex((m) => methodKey(m) === selectedKey)}
+          onSelect={selectFromMap}
+        />
+      )}
+
+      <div className={s.cardList} ref={cardListRef}>
         {methods.map((method, index) => (
           <MethodCardView
-            key={`${method.file_path}:${method.start_line}`}
+            key={methodKey(method)}
             method={method}
-            index={index}
+            selected={methodKey(method) === selectedKey}
+            onToggle={() => {
+              toggleCollapse(index);
+              setSelectedKey(methodKey(method));
+            }}
             onPreview={setPreviewTarget}
           />
         ))}
@@ -141,11 +167,10 @@ export const InspectorPanel: React.FC = () => {
 
 const MethodCardView: React.FC<{
   method: MethodCard;
-  index: number;
+  selected: boolean;
+  onToggle: () => void;
   onPreview: (target: PreviewTarget) => void;
-}> = ({ method, index, onPreview }) => {
-  const toggleCollapse = useInspectorStore((state) => state.toggleCollapse);
-
+}> = ({ method, selected, onToggle, onPreview }) => {
   const changeClass =
     method.change_type === "added"
       ? s.changeAdded
@@ -154,8 +179,8 @@ const MethodCardView: React.FC<{
         : s.changeModified;
 
   return (
-    <div className={s.card}>
-      <button type="button" className={s.cardHeader} onClick={() => toggleCollapse(index)}>
+    <div className={selected ? s.cardSelected : s.card}>
+      <button type="button" className={s.cardHeader} onClick={onToggle}>
         <span className={`${s.changeTag} ${changeClass}`}>{method.change_type}</span>
         <span className={s.methodName}>{method.name}()</span>
         <span className={s.filePath}>
@@ -237,6 +262,11 @@ const CallSection: React.FC<{
     </div>
   );
 };
+
+/** 並びや中身が変わっても、同じ関数だと分かる名前 */
+function methodKey(method: MethodCard): string {
+  return `${method.file_path}:${method.start_line}`;
+}
 
 function escapeHtml(text: string): string {
   return `<pre><code>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code></pre>`;

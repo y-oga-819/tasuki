@@ -29,28 +29,39 @@ function diffResultId(diffResult: DiffResult): string {
   return diffResult.files.map((f) => f.file.path).sort().join("\0");
 }
 
-/** Extract changed file info from a DiffResult for the backend. */
-function extractChangedFiles(diffResult: DiffResult): ChangedFileInfo[] {
-  return diffResult.files.map((fileDiff) => {
-    const addedLines: number[] = [];
-    const deletedLines: number[] = [];
+/**
+ * 変わった行を、新しいファイルの行番号 (0始まり) で取り出す。
+ * 消えた行は新しいファイルにないので、すぐ次に来る行の番号で表す。
+ */
+export function extractChangedFiles(diffResult: DiffResult): ChangedFileInfo[] {
+  return diffResult.files
+    // 消えたファイルは、もう読めないので調べられない
+    .filter((fileDiff) => fileDiff.file.status !== "deleted")
+    .map((fileDiff) => {
+      const addedLines: number[] = [];
+      const deletedLines = new Set<number>();
 
-    for (const hunk of fileDiff.hunks) {
-      for (const line of hunk.lines) {
-        if (line.origin === "+" && line.new_lineno !== null) {
-          addedLines.push(line.new_lineno - 1); // Convert to 0-based for LSP
-        } else if (line.origin === "-" && line.old_lineno !== null) {
-          deletedLines.push(line.old_lineno - 1); // Convert to 0-based for LSP
+      for (const hunk of fileDiff.hunks) {
+        // 新しい側が0行のとき、new_start は「この行のあと」を指す
+        let nextLine = hunk.new_lines === 0 ? hunk.new_start : hunk.new_start - 1;
+        for (const line of hunk.lines) {
+          if (line.origin === "-") {
+            deletedLines.add(nextLine);
+            continue;
+          }
+          if (line.new_lineno === null) continue;
+          if (line.origin === "+") addedLines.push(line.new_lineno - 1);
+          nextLine = line.new_lineno;
         }
       }
-    }
 
-    return {
-      file_path: fileDiff.file.path,
-      added_lines: addedLines,
-      deleted_lines: deletedLines,
-    };
-  }).filter((f) => f.added_lines.length > 0 || f.deleted_lines.length > 0);
+      return {
+        file_path: fileDiff.file.path,
+        added_lines: addedLines,
+        deleted_lines: [...deletedLines],
+      };
+    })
+    .filter((f) => f.added_lines.length > 0 || f.deleted_lines.length > 0);
 }
 
 export const useInspectorStore = create<InspectorState>((set, get) => ({

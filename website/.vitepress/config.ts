@@ -2,44 +2,17 @@ import { defineConfig } from "vitepress";
 
 export default defineConfig({
   title: "Tasuki",
-  description: "Code review assistant — relay the baton between Claude Code and humans",
+  lang: "ja",
+  description: "Claude Code と人間が襷を渡し合うためのレビュー補助ツール",
   base: "/tasuki/",
   cleanUrls: true,
   head: [
     ["link", { rel: "icon", type: "image/png", href: "/tasuki/logo.png" }],
   ],
 
+  // 日本語だけのサイト。README などからのリンクが切れないように、/ja/ のまま置く。
+  // ルートの index.md は /ja/ に移動するだけのページ。
   locales: {
-    root: {
-      label: "English",
-      lang: "en",
-      themeConfig: {
-        nav: [
-          { text: "Guide", link: "/guide/what-is-tasuki" },
-          { text: "Demo", link: "/demo" },
-        ],
-        sidebar: [
-          {
-            text: "Introduction",
-            items: [
-              { text: "What is Tasuki?", link: "/guide/what-is-tasuki" },
-              { text: "Getting Started", link: "/guide/getting-started" },
-            ],
-          },
-          {
-            text: "Features",
-            items: [
-              { text: "Diff Review", link: "/guide/diff-review" },
-              { text: "Comments & Verdicts", link: "/guide/comments" },
-              { text: "Document Viewer", link: "/guide/documents" },
-            ],
-          },
-        ],
-        socialLinks: [
-          { icon: "github", link: "https://github.com/y-oga-819/tasuki" },
-        ],
-      },
-    },
     ja: {
       label: "日本語",
       lang: "ja",

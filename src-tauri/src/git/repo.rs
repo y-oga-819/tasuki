@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::TasukiError;
 
-/// Commit info for log display
+/// 履歴の表示に使う、コミットの情報
 #[derive(Debug, Clone, Serialize)]
 pub struct CommitInfo {
     pub id: String,
@@ -13,7 +13,7 @@ pub struct CommitInfo {
     pub time: i64,
 }
 
-/// Repository information (branch, worktree status)
+/// リポジトリの情報(名前、ブランチ、worktree かどうか)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RepoInfo {
     pub repo_name: String,
@@ -21,12 +21,11 @@ pub struct RepoInfo {
     pub is_worktree: bool,
 }
 
-/// Discover the git workdir root from an arbitrary path.
+/// 渡したパスから、git の作業ツリーのルートを探す。
 ///
-/// Walks up the directory tree to find the `.git` directory, then returns
-/// the workdir path. This correctly resolves the repo root even when the
-/// starting path is a subdirectory (e.g. `src-tauri/` during `tauri dev`)
-/// or inside a git worktree.
+/// 親のディレクトリを順にたどって `.git` を見つけ、作業ツリーのパスを返す。
+/// 始めのパスがサブディレクトリ(`tauri dev` のときの `src-tauri/` など)や
+/// git worktree の中でも、正しいルートが見つかる。
 pub fn discover_repo_root(start: &std::path::Path) -> Result<String, TasukiError> {
     let repo = Repository::discover(start)?;
     let workdir = repo
@@ -38,12 +37,12 @@ pub fn discover_repo_root(start: &std::path::Path) -> Result<String, TasukiError
         .to_string())
 }
 
-/// Open a git repository at the given path
+/// 渡したパスの git リポジトリを開く
 pub fn open_repo(repo_path: &str) -> Result<Repository, TasukiError> {
     Ok(Repository::open(repo_path)?)
 }
 
-/// Get repository info (name, branch, worktree status)
+/// リポジトリの情報(名前、ブランチ、worktree かどうか)を取得する
 pub fn get_repo_info(repo_path: &str) -> Result<RepoInfo, TasukiError> {
     let repo = open_repo(repo_path)?;
     let repo_name = resolve_repo_name(&repo);
@@ -59,7 +58,7 @@ pub fn get_repo_info(repo_path: &str) -> Result<RepoInfo, TasukiError> {
     })
 }
 
-/// Get the HEAD commit SHA
+/// HEAD のコミットの SHA を取得する
 pub fn get_head_sha(repo_path: &str) -> Result<String, TasukiError> {
     let repo = open_repo(repo_path)?;
     let head = repo.head()?;
@@ -67,13 +66,12 @@ pub fn get_head_sha(repo_path: &str) -> Result<String, TasukiError> {
     Ok(commit.id().to_string())
 }
 
-/// Check whether the working tree has any changes.
+/// 差分に出る変更が作業ツリーにあるかを調べる。
 pub fn has_changes(repo: &Repository) -> Result<bool, TasukiError> {
-    // Same flags as `statuses(None)`, except that .git/index is never written:
-    // Claude Code may be running git in the same repo.
+    // Claude Code が同じリポジトリで git を動かしていることがあるので、.git/index は書かない
     let mut opts = StatusOptions::new();
     opts.include_untracked(true)
-        .include_ignored(true)
+        .include_ignored(false)
         .recurse_untracked_dirs(true)
         .update_index(false);
     let statuses = repo.statuses(Some(&mut opts))?;
@@ -81,7 +79,7 @@ pub fn has_changes(repo: &Repository) -> Result<bool, TasukiError> {
     Ok(has_changes)
 }
 
-/// Get recent commit log
+/// 最近のコミットの履歴を取得する
 pub fn get_log(repo_path: &str, max_count: usize) -> Result<Vec<CommitInfo>, TasukiError> {
     let repo = open_repo(repo_path)?;
     let mut revwalk = repo.revwalk()?;
@@ -114,7 +112,7 @@ pub fn get_log(repo_path: &str, max_count: usize) -> Result<Vec<CommitInfo>, Tas
     Ok(commits)
 }
 
-/// Read a file from the working directory
+/// 作業ツリーのファイルを読む
 pub(crate) fn read_working_file(repo: &Repository, file_path: &str) -> Result<String, TasukiError> {
     let workdir = repo
         .workdir()
@@ -124,8 +122,8 @@ pub(crate) fn read_working_file(repo: &Repository, file_path: &str) -> Result<St
         .map_err(|e| TasukiError::Io(format!("Cannot read {}: {}", file_path, e)))
 }
 
-/// Resolve the repository name. For worktrees, trace back through commondir()
-/// to find the original repository name.
+/// リポジトリの名前を求める。worktree では、commondir() をたどって
+/// 元のリポジトリの名前を見つける。
 fn resolve_repo_name(repo: &Repository) -> String {
     if repo.is_worktree() {
         let commondir = repo.commondir();
@@ -178,13 +176,26 @@ mod tests {
     }
 
     #[test]
+    fn gitignore_で無視しているファイルだけなら変更なしと答える() {
+        let (dir, repo_path) = setup_repo();
+        let exclude = dir.path().join(".git/info/exclude");
+        fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+        fs::write(&exclude, "*.log\n").unwrap();
+        fs::write(dir.path().join("debug.log"), "log\n").unwrap();
+        assert!(!has_changes(&open_repo(&repo_path).unwrap()).unwrap());
+
+        fs::write(dir.path().join("new.txt"), "new\n").unwrap();
+        assert!(has_changes(&open_repo(&repo_path).unwrap()).unwrap());
+    }
+
+    #[test]
     fn test_get_repo_info_not_worktree() {
         let (_dir, repo_path) = setup_repo();
         let info = get_repo_info(&repo_path).unwrap();
         assert!(!info.is_worktree);
     }
 
-    /// Canonicalize a path for comparison (resolves symlinks like /var → /private/var on macOS)
+    /// 比べるために、パスの表記をそろえる(macOS の /var → /private/var のようなシンボリックリンクをたどる)
     fn canonical(p: &str) -> String {
         std::fs::canonicalize(p)
             .unwrap()
