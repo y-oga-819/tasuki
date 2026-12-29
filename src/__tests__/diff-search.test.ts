@@ -59,6 +59,12 @@ describe("searchDiff", () => {
     ]);
   });
 
+  it("除くファイルを渡すと、そのファイルでは探さない", () => {
+    const target = diff(fileDiff("a.ts", [changedHunk]), fileDiff("b.ts", [changedHunk]));
+    const matches = searchDiff(target, "old", false, new Set(["a.ts"]));
+    expect(matches.map((m) => m.filePath)).toEqual(["b.ts"]);
+  });
+
   it("差分に出ていない行は、すべての行を表示しているときだけ探す", () => {
     const content = "first value\nsecond\nbefore value\nnew value\nlast value\n";
     const target = diff(fileDiff("a.ts", [changedHunk], content));

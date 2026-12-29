@@ -15,6 +15,9 @@ interface UiState {
   setDiffOverflow: (overflow: DiffOverflow) => void;
   expandUnchanged: boolean;
   setExpandUnchanged: (expand: boolean) => void;
+  /** 差分の検索で、折りたたんだファイルを除くか */
+  searchSkipsCollapsed: boolean;
+  setSearchSkipsCollapsed: (skip: boolean) => void;
   tocOpen: boolean;
   setTocOpen: (open: boolean) => void;
   markdownViewMode: "preview" | "raw";
@@ -32,6 +35,8 @@ export const useUiStore = create<UiState>((set) => ({
   setDiffOverflow: (overflow) => set({ diffOverflow: overflow }),
   expandUnchanged: false,
   setExpandUnchanged: (expand) => set({ expandUnchanged: expand }),
+  searchSkipsCollapsed: true,
+  setSearchSkipsCollapsed: (skip) => set({ searchSkipsCollapsed: skip }),
   tocOpen: false,
   setTocOpen: (open) => set({ tocOpen: open }),
   markdownViewMode: "preview",
