@@ -48,6 +48,38 @@ test.describe("UX5: ドキュメントの並列表示", () => {
     await expect(markdownViewer).toContainText("Architecture");
   });
 
+  test("文書を続けて切り替えると、遅れて届いた前の文書は表示されない", async ({ page }) => {
+    // 1 つ目の文書だけ、読み込みを遅らせる
+    await page.route("**/src/utils/tauri-api.ts*", async (route) => {
+      const response = await route.fetch();
+      const original = await response.text();
+      const delayed = original.replace(
+        "return mockInvoke(cmd, args);",
+        `if (args?.filePath === "docs/architecture.md") {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          window.__slowDocLoaded = true;
+        }
+        return mockInvoke(cmd, args);`,
+      );
+      expect(delayed).not.toBe(original);
+      await route.fulfill({ response, body: delayed });
+    });
+    await page.goto("/");
+    await waitForAppReady(page);
+
+    await selectDocumentFromSidebar(page, "architecture");
+    await selectDocumentFromSidebar(page, "getting-started");
+    const markdownViewer = page.getByRole("article", { name: "Document" });
+    await expect(markdownViewer).toContainText("Getting Started");
+
+    // 遅い文書が届いて、画面が描き直されるまで待つ
+    await page.waitForFunction(() => "__slowDocLoaded" in window);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await expect(markdownViewer.getByRole("heading", { level: 1 })).toHaveText("Getting Started");
+  });
+
   test("Mermaid の図が、SVG として描かれる", async ({ page }) => {
     await selectDocumentFromSidebar(page, "architecture");
 
