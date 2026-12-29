@@ -144,9 +144,9 @@ test.describe("UX1: 差分レビュー", () => {
   });
 
   test("Expand を押しても、全文を読み込んでいないファイルは、差分の行が読めるまま", async ({ page }) => {
-    // 自動生成のファイルは全文を読み込まず、はじめは折りたたまれている
+    // 自動生成のファイルは、全文を読み込まない
     const generated = page.locator('[data-file-path="package-lock.json"]').first();
-    await generated.locator(".dv-file-header").click();
+    await generated.scrollIntoViewIfNeeded();
     await expect(generated.getByText('"beautiful-mermaid": {')).toBeVisible();
 
     await page.getByRole("button", { name: "Expand", exact: true }).click();
@@ -311,7 +311,6 @@ test.describe("UX1: 差分レビュー", () => {
         console.log(`SHOT:${name}:${i}:${data.slice(i * 4000, (i + 1) * 4000)}`);
     };
     const target = page.locator('[data-file-path="package.json"]').first();
-    await page.locator('[data-file-path="package-lock.json"] .dv-file-header').first().click();
     await page.getByRole("button", { name: "Expand", exact: true }).click();
     await page.waitForTimeout(500);
     await target.evaluate((el) => el.scrollIntoView({ block: "start" }));
