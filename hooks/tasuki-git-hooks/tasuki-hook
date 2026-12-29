@@ -1,0 +1,84 @@
+#!/bin/bash
+# Tasuki で承認していない中身のコミットを止める、git の hook。
+#
+# Claude Code が動かす git だけが、このフォルダを hook の置き場所として使う
+# (入れ方は README の「コミットゲート」)。リポジトリにもともとある hook は
+# 使われなくなるので、このフォルダに同じ名前のリンクを置き、続けて呼び出す。
+
+set -euo pipefail
+
+NAME=$(basename "$0")
+
+review_file() {
+  local common_dir
+  common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)
+  echo "/tmp/tasuki/$(basename "$(dirname "$common_dir")")/$(git rev-parse --abbrev-ref HEAD)/review.json"
+}
+
+# 理由は標準エラーに出す。git がそのまま Claude Code に見せる
+block() {
+  printf '%s\n' "$@" >&2
+  exit 1
+}
+
+# これからコミットされる中身のうち、HEAD と違うものを「中身のハッシュ<TAB>パス」で出す
+committed_files() {
+  local merging meta path hash
+  merging=$(git rev-parse -q --verify MERGE_HEAD || true)
+  git diff --cached --no-renames --raw --no-abbrev -z HEAD -- |
+    while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+      # meta は「:前のmode 後のmode 前のハッシュ 後のハッシュ 種類」
+      # shellcheck disable=SC2086
+      set -- $meta
+      # シンボリックリンクとサブモジュールは、Tasuki が中身のハッシュを記録しない
+      case "$2" in 120000 | 160000) continue ;; esac
+      hash=$4
+      if [ "$5" = "D" ]; then hash="deleted"; fi
+      # マージで相手のブランチからそのまま来た中身は、ここで書いたものではない
+      if [ -n "$merging" ] &&
+        [ "$hash" = "$(git rev-parse -q --verify "MERGE_HEAD:$path" || echo deleted)" ]; then
+        continue
+      fi
+      printf '%s\t%s\n' "$hash" "$path"
+    done
+}
+
+check_approvals() {
+  # 最初のコミットは比べる相手がなく、Tasuki にも差分が出ない
+  git rev-parse -q --verify HEAD >/dev/null || return 0
+
+  local review approvals_file approvals unapproved
+  review=$(review_file)
+  if [ -f "$review" ] && [ "$(jq -r '.status // ""' "$review")" = "rejected" ]; then
+    block "Tasuki: commit blocked - review was rejected." \
+      "  Address the review comments and get approval in Tasuki."
+  fi
+
+  # 承認した中身の記録 {"パス": "中身のハッシュ"}。書くのは Tasuki で、ここでは読むだけ
+  approvals_file="$(git rev-parse --absolute-git-dir)/tasuki/approvals.json"
+  approvals=$(cat "$approvals_file" 2>/dev/null || echo '{}')
+  unapproved=$(committed_files | jq -Rr --argjson approvals "$approvals" '
+    index("\t") as $tab | .[:$tab] as $hash | .[$tab + 1:] as $path
+    | select($approvals[$path] != $hash) | $path') ||
+    block "Tasuki: commit blocked - could not compare the changes with ${approvals_file}."
+
+  if [ -n "$unapproved" ]; then
+    block "Tasuki: commit blocked - these files are not approved, or changed after approval:" \
+      "$(printf '%s\n' "$unapproved" | sed 's/^/  /')" \
+      "  Open Tasuki to review and approve them." \
+      "  If you already did, the staged content may be old: run git add and commit again."
+  fi
+}
+
+case "$NAME" in
+  pre-commit) check_approvals ;;
+  # コメントの記録は、コミットできたら消す。承認の記録は残すので、分けてコミットできる
+  post-commit) rm -f "$(review_file)" ;;
+esac
+
+# リポジトリにもともとある hook を続けて呼ぶ。Claude Code の設定から来た
+# core.hooksPath を外すと、もとの置き場所が分かる (husky などが変えていても同じ)
+ORIGINAL="$(env -u GIT_CONFIG_COUNT git rev-parse --git-path hooks)/$NAME"
+if [ -x "$ORIGINAL" ] && ! [ "$ORIGINAL" -ef "$0" ]; then
+  exec "$ORIGINAL" "$@"
+fi

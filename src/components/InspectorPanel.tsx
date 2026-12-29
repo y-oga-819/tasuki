@@ -17,7 +17,7 @@ interface PreviewTarget {
 
 /** Right-pane panel showing auto-analyzed method inspections. */
 export const InspectorPanel: React.FC = () => {
-  const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml, toggleCollapse } =
+  const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml, toggleCollapse, reset } =
     useInspectorStore();
   const diffResult = useDiffStore((state) => state.diffResult);
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
@@ -52,6 +52,11 @@ export const InspectorPanel: React.FC = () => {
       unlistenFn?.();
     };
   }, [updateProgress]);
+
+  // 前に失敗していたら、タブを開き直したときにもう一度調べる
+  useEffect(() => {
+    if (useInspectorStore.getState().error) reset();
+  }, [reset]);
 
   // Auto-trigger analysis when diff data is available
   useEffect(() => {

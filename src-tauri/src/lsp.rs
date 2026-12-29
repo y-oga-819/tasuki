@@ -110,7 +110,8 @@ pub struct LspState {
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
-    opened_files: Mutex<HashSet<String>>,
+    /// 言語サーバーに中身を渡したファイルの URI と、渡した回数
+    opened_files: Mutex<HashMap<String, i64>>,
 }
 
 impl LspState {
@@ -123,7 +124,7 @@ impl LspState {
             pending: Arc::new(Mutex::new(HashMap::new())),
             next_id: Mutex::new(1),
             root_uri: Mutex::new(String::new()),
-            opened_files: Mutex::new(HashSet::new()),
+            opened_files: Mutex::new(HashMap::new()),
         }
     }
 
@@ -243,7 +244,9 @@ impl LspState {
         file_path: &str,
     ) -> Result<Vec<DocumentSymbol>, TasukiError> {
         let uri = path_to_uri(file_path, &self.root_uri.lock());
-        self.open_document(file_path, &uri)?;
+        if !self.opened_files.lock().contains_key(&uri) {
+            self.send_document(&uri);
+        }
 
         let params = json!({
             "textDocument": { "uri": uri }
@@ -455,6 +458,8 @@ impl LspState {
             return Ok(vec![]);
         }
 
+        self.resend_opened_documents();
+
         let mut all_methods: Vec<ChangedMethod> = Vec::new();
 
         // Phase 1: Get document symbols for each file and match to changed lines
@@ -643,41 +648,47 @@ impl LspState {
         }
     }
 
-    /// Send textDocument/didOpen so the LSP knows about the file.
-    fn open_document(&self, file_path: &str, uri: &str) -> Result<(), TasukiError> {
-        // Skip if already opened to avoid duplicate didOpen notifications
-        {
-            let mut opened = self.opened_files.lock();
-            if opened.contains(uri) {
-                return Ok(());
-            }
-            opened.insert(uri.to_string());
+    /// 前に渡したファイルの、今の中身を渡し直す。
+    /// 言語サーバーは、一度渡されたファイルを、ディスクから読み直さない。
+    fn resend_opened_documents(&self) {
+        let uris: Vec<String> = self.opened_files.lock().keys().cloned().collect();
+        for uri in uris {
+            self.send_document(&uri);
         }
+    }
 
-        let root_uri = self.root_uri.lock().clone();
-        let root_path = root_uri.strip_prefix("file://").unwrap_or(&root_uri);
-        let full_path = if file_path.starts_with('/') {
-            file_path.to_string()
-        } else {
-            format!("{root_path}/{file_path}")
+    /// ファイルの今の中身を、言語サーバーに渡す。消えたファイルは空として渡す。
+    fn send_document(&self, uri: &str) {
+        let path = uri.strip_prefix("file://").unwrap_or(uri);
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let version = {
+            let mut opened = self.opened_files.lock();
+            let version = opened.entry(uri.to_string()).or_insert(0);
+            *version += 1;
+            *version
         };
 
-        let content = std::fs::read_to_string(&full_path).unwrap_or_default();
-        let lang_id = detect_language_id(file_path);
-
-        self.send_notification(
-            "textDocument/didOpen",
-            json!({
-                "textDocument": {
-                    "uri": uri,
-                    "languageId": lang_id,
-                    "version": 1,
-                    "text": content
-                }
-            }),
-        );
-
-        Ok(())
+        if version == 1 {
+            self.send_notification(
+                "textDocument/didOpen",
+                json!({
+                    "textDocument": {
+                        "uri": uri,
+                        "languageId": detect_language_id(path),
+                        "version": version,
+                        "text": text
+                    }
+                }),
+            );
+        } else {
+            self.send_notification(
+                "textDocument/didChange",
+                json!({
+                    "textDocument": { "uri": uri, "version": version },
+                    "contentChanges": [{ "text": text }]
+                }),
+            );
+        }
     }
 }
 
@@ -1081,6 +1092,42 @@ mod tests {
             .iter()
             .map(|m| format!("{} {} {:?}", m.name, m.change_type, m.changed_lines))
             .collect()
+    }
+
+    /// 言語サーバーの代わりに `cat` を動かす。送った内容がそのまま返ってくる
+    fn echo_server() -> (LspState, BufReader<std::process::ChildStdout>) {
+        let mut child = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let reader = BufReader::new(child.stdout.take().unwrap());
+        let state = LspState::new();
+        *state.writer.lock() = child.stdin.take();
+        *state.child.lock() = Some(child);
+        (state, reader)
+    }
+
+    #[test]
+    fn 前に渡したファイルは_今の中身を渡し直す() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("app.ts");
+        let uri = format!("file://{}", path.display());
+        let (state, mut sent) = echo_server();
+
+        std::fs::write(&path, "直す前").unwrap();
+        state.send_document(&uri);
+        let first = read_lsp_message(&mut sent).unwrap().unwrap();
+        assert_eq!(first["method"], "textDocument/didOpen");
+        assert_eq!(first["params"]["textDocument"]["text"], "直す前");
+
+        std::fs::write(&path, "直したあと").unwrap();
+        state.resend_opened_documents();
+        let second = read_lsp_message(&mut sent).unwrap().unwrap();
+        assert_eq!(second["method"], "textDocument/didChange");
+        assert_eq!(second["params"]["textDocument"]["version"], 2);
+        assert_eq!(second["params"]["contentChanges"][0]["text"], "直したあと");
+
+        std::fs::remove_file(&path).unwrap();
+        state.resend_opened_documents();
+        let third = read_lsp_message(&mut sent).unwrap().unwrap();
+        assert_eq!(third["params"]["contentChanges"][0]["text"], "");
     }
 
     /// ```tsx
