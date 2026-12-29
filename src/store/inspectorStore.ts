@@ -18,6 +18,8 @@ interface InspectorState {
   analyzedDiffId: string | null;
 
   analyzeAll: (diffResult: DiffResult) => Promise<void>;
+  /** 失敗したあとに、同じ差分をもう一度調べる */
+  retry: (diffResult: DiffResult) => Promise<void>;
   updateMethodCallers: (index: number, callers: CallHierarchyCall[], callees: CallHierarchyCall[]) => void;
   updateProgress: (progress: InspectorProgress) => void;
   toggleCollapse: (index: number) => void;
@@ -86,6 +88,11 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
       // analyzedDiffId は残す。消すと、画面が同じ差分をすぐ調べ直し、失敗をくり返す
       set({ methods: [], analyzing: false, error: message });
     }
+  },
+
+  retry: (diffResult) => {
+    set({ analyzedDiffId: null });
+    return get().analyzeAll(diffResult);
   },
 
   updateMethodCallers: (index, callers, callees) => {

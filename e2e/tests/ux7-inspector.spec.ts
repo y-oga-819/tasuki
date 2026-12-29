@@ -249,6 +249,21 @@ test.describe("UX7: Code Inspector", () => {
     await expect(box).toBeInViewport();
   });
 
+  test("調べるのに失敗したら、Retry でもう一度調べられる", async ({ page }) => {
+    await openInspectorWithCards(page);
+    const panel = inspectorPanel(page);
+    await page.evaluate(async () => {
+      const path = "/src/store/inspectorStore.ts";
+      const { useInspectorStore } = await import(/* @vite-ignore */ path);
+      useInspectorStore.setState({ methods: [], error: "LSP error: rust-analyzer stopped" });
+    });
+    await expect(panel.getByRole("alert")).toContainText("rust-analyzer stopped");
+
+    await panel.getByRole("button", { name: "Retry" }).click();
+    await expect(panel.locator('[class*="methodName"]').first()).toBeVisible();
+    await expect(panel.getByRole("alert")).toBeHidden();
+  });
+
   test("カードの見出しを押すと、図の箱が選ばれる", async ({ page }) => {
     await openInspectorWithCards(page);
     const panel = inspectorPanel(page);
