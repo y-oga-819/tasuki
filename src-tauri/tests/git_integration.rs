@@ -29,6 +29,11 @@ fn setup_repo() -> (TempDir, String) {
     (dir, path)
 }
 
+/// リポジトリの中のファイルに、中身を書き込む(なければ作り、あれば上書きする)
+fn write_file(dir: &TempDir, name: &str, content: &str) {
+    fs::write(dir.path().join(name), content).unwrap();
+}
+
 /// すべての変更をステージして、コミットする
 fn commit_all(dir: &TempDir, message: &str) {
     let repo = Repository::open(dir.path()).unwrap();
@@ -123,12 +128,14 @@ fn 離れた変更ごとに_1_つの_hunk_にまとめる() {
 #[test]
 fn 末尾の改行の有無を知らせる印は_行数に入れない() {
     let (dir, repo_path) = setup_repo();
-    fs::write(dir.path().join("newline_added.txt"), "one\ntwo").unwrap();
-    fs::write(dir.path().join("newline_removed.txt"), "三\n四\n").unwrap();
+    // 変更前: 末尾に改行のないファイルと、あるファイルをコミットしておく
+    write_file(&dir, "newline_added.txt", "one\ntwo");
+    write_file(&dir, "newline_removed.txt", "三\n四\n");
     commit_all(&dir, "add files");
-    fs::write(dir.path().join("newline_added.txt"), "one\ntwo\n").unwrap();
-    fs::write(dir.path().join("newline_removed.txt"), "三\n四").unwrap();
-    fs::write(dir.path().join("no_newline.txt"), "新しいファイルの 1 行目").unwrap();
+    // 変更後: 末尾の改行だけを、片方には足し、片方からは消す。末尾に改行のない新しいファイルも作る
+    write_file(&dir, "newline_added.txt", "one\ntwo\n");
+    write_file(&dir, "newline_removed.txt", "三\n四");
+    write_file(&dir, "no_newline.txt", "新しいファイルの 1 行目");
 
     let result = git::get_uncommitted_diff(&repo_path).unwrap();
     let counts: Vec<_> = result
