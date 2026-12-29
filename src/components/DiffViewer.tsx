@@ -227,6 +227,9 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
       {fileHeader}
       {!isCollapsed && (
         <PierreFileDiff<AnnotationMeta>
+          // Pierre は、開いた帯を「上から何番目か」で覚えている。更新で変更の場所が動くと
+          // 別の帯が開いてしまうので、場所が変わったら作り直して、すべて閉じた形に戻す
+          key={fileDiff.hunks.map((hunk) => hunk.header).join()}
           fileDiff={pierreDiff}
           options={options}
           metrics={DIFF_METRICS}

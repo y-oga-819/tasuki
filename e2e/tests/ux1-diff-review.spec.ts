@@ -192,6 +192,20 @@ test.describe("UX1: 差分レビュー", () => {
     expect(await shownLineNumbers(page)).toEqual([...lineRange(27, 33), ...lineRange(77, 83)]);
   });
 
+  test("更新で変更の場所が変わると、開いた行は閉じる", async ({ page }) => {
+    await showEditedFile(page, [30, 80]);
+    await expandArrow(page, 1, "up").click();
+    await expect
+      .poll(() => shownLineNumbers(page))
+      .toEqual([...lineRange(27, 48), ...lineRange(77, 83)]);
+
+    // 上に変更が増えると、2 番目の帯は別の場所(14〜26 行目)を指す
+    await showEditedFile(page, [10, 30, 80]);
+    await expect
+      .poll(() => shownLineNumbers(page))
+      .toEqual([...lineRange(7, 13), ...lineRange(27, 33), ...lineRange(77, 83)]);
+  });
+
   test("Expand を押しても、全文を読み込んでいないファイルは、差分の行が読めるまま", async ({ page }) => {
     // 自動生成のファイルは、全文を読み込まない
     const generated = page.locator('[data-file-path="package-lock.json"]').first();
