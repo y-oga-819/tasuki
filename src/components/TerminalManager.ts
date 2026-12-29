@@ -57,7 +57,6 @@ export class TerminalManager {
       await wait(20000);
     }
   }
-  }
   private rafId: number | null = null;
   private cellWidth = DEFAULT_CELL_WIDTH;
 
