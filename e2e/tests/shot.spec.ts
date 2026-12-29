@@ -21,4 +21,7 @@ test("撮影", async ({ page }) => {
   await page.getByText(/\d+ blocked/).click({ timeout: 5000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: "/tmp/shots/open.png" });
+  await page.getByRole("tab", { name: "Review" }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "/tmp/shots/other.png" });
 });

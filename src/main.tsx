@@ -40,5 +40,5 @@ if ("__TAURI_INTERNALS__" in window) setTimeout(() => {
   script.textContent = "0";
   document.body.append(script);
   new FontFace("Blocked", "url(https://fonts.example.com/a.woff2)").load().catch(() => {});
-  setTimeout(() => document.querySelector("header details")?.setAttribute("open", ""), 1000);
+  setTimeout(() => document.querySelector('[aria-label="Document"] header details')?.setAttribute("open", ""), 1000);
 }, 25000);
