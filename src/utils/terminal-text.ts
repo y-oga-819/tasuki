@@ -26,6 +26,21 @@ export function stepCellWidth(cellWidth: number, step: 1 | -1): number {
   return Math.min(MAX_CELL_WIDTH, Math.max(MIN_CELL_WIDTH, cellWidth + step));
 }
 
+/** つなげて描く記号の並び。これより長い並びには、つながる字がない */
+const MAX_JOINED = 8;
+
+/**
+ * `===` や `=>` のような記号の並びを、行の中から探す。
+ *
+ * ひとまとまりで描けば、つなげるかどうかはフォントが決める。
+ * JetBrains Mono では `===` がつながり、`=====` はつながらない。
+ */
+export function findSymbolRuns(line: string): [number, number][] {
+  return [...line.matchAll(/[-=<>!:|+*/&~#.?_[\]]{2,}/g)]
+    .filter(([run]) => run.length <= MAX_JOINED)
+    .map((m) => [m.index, m.index + m[0].length]);
+}
+
 /** ターミナルの字を読み込む。読めなければ、次の候補の Menlo で描かれる */
 export async function loadTerminalFont(): Promise<void> {
   await Promise.allSettled(

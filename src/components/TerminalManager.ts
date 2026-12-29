@@ -8,6 +8,7 @@ import * as api from "../utils/tauri-api";
 import {
   DEFAULT_CELL_WIDTH,
   TERMINAL_FONT_FAMILY,
+  findSymbolRuns,
   fontSizeForCellWidth,
   loadTerminalFont,
   stepCellWidth,
@@ -133,6 +134,9 @@ export class TerminalManager {
       webglAddon.onContextLoss(() => webglAddon.dispose());
       term.loadAddon(webglAddon);
     } catch { /* WebGL not available */ }
+
+    // === や => のように、つながる字があるものはつなげて描く
+    term.registerCharacterJoiner(findSymbolRuns);
 
     this.term = term;
     this.fitAddon = fitAddon;
