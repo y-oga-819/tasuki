@@ -67,13 +67,12 @@ pub fn get_head_sha(repo_path: &str) -> Result<String, TasukiError> {
     Ok(commit.id().to_string())
 }
 
-/// Check whether the working tree has any changes.
+/// 差分に出る変更が作業ツリーにあるかを調べる。
 pub fn has_changes(repo: &Repository) -> Result<bool, TasukiError> {
-    // Same flags as `statuses(None)`, except that .git/index is never written:
-    // Claude Code may be running git in the same repo.
+    // Claude Code が同じリポジトリで git を動かしていることがあるので、.git/index は書かない
     let mut opts = StatusOptions::new();
     opts.include_untracked(true)
-        .include_ignored(true)
+        .include_ignored(false)
         .recurse_untracked_dirs(true)
         .update_index(false);
     let statuses = repo.statuses(Some(&mut opts))?;
@@ -175,6 +174,19 @@ mod tests {
         assert!(info.branch_name.is_some());
         assert!(!info.is_worktree);
         assert!(!info.repo_name.is_empty());
+    }
+
+    #[test]
+    fn gitignore_で無視しているファイルだけなら変更なしと答える() {
+        let (dir, repo_path) = setup_repo();
+        let exclude = dir.path().join(".git/info/exclude");
+        fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+        fs::write(&exclude, "*.log\n").unwrap();
+        fs::write(dir.path().join("debug.log"), "log\n").unwrap();
+        assert!(!has_changes(&open_repo(&repo_path).unwrap()).unwrap());
+
+        fs::write(dir.path().join("new.txt"), "new\n").unwrap();
+        assert!(has_changes(&open_repo(&repo_path).unwrap()).unwrap());
     }
 
     #[test]
