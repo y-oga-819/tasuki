@@ -68,4 +68,5 @@
   margin-left: var(--space-2);
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
+  white-space: nowrap;
 }
