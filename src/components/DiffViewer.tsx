@@ -361,7 +361,7 @@ function usePierreOptions(
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
   // 全文がないと開く行がなく、Pierre はエラーになる。差分の行だけを出したままにする
-  const expandUnchanged = useUiStore((s) => s.expandUnchanged || showAllLines) && hasFullContents;
+  const expandUnchanged = showAllLines && hasFullContents;
 
   return useMemo(() => ({
     diffStyle,

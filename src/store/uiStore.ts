@@ -13,8 +13,6 @@ interface UiState {
   setDiffLayout: (layout: DiffLayout) => void;
   diffOverflow: DiffOverflow;
   setDiffOverflow: (overflow: DiffOverflow) => void;
-  expandUnchanged: boolean;
-  setExpandUnchanged: (expand: boolean) => void;
   /** 差分の検索で、折りたたんだファイルを除くか */
   searchSkipsCollapsed: boolean;
   setSearchSkipsCollapsed: (skip: boolean) => void;
@@ -33,8 +31,6 @@ export const useUiStore = create<UiState>((set) => ({
   setDiffLayout: (layout) => set({ diffLayout: layout }),
   diffOverflow: "scroll",
   setDiffOverflow: (overflow) => set({ diffOverflow: overflow }),
-  expandUnchanged: false,
-  setExpandUnchanged: (expand) => set({ expandUnchanged: expand }),
   searchSkipsCollapsed: true,
   setSearchSkipsCollapsed: (skip) => set({ searchSkipsCollapsed: skip }),
   tocOpen: false,

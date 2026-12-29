@@ -13,8 +13,6 @@ export const Toolbar: React.FC = () => {
     setDiffLayout,
     diffOverflow,
     setDiffOverflow,
-    expandUnchanged,
-    setExpandUnchanged,
   } = useUiStore();
   const { diffResult, repoInfo } = useDiffStore();
 
@@ -123,13 +121,6 @@ export const Toolbar: React.FC = () => {
                 Wrap
               </button>
             </div>
-            <button
-              className={`layout-btn ${!expandUnchanged ? "active" : ""}`}
-              onClick={() => setExpandUnchanged(!expandUnchanged)}
-              title={expandUnchanged ? "Collapse unchanged lines" : "Expand all lines"}
-            >
-              {expandUnchanged ? "Collapse" : "Expand"}
-            </button>
           </>
         )}
 

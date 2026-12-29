@@ -206,22 +206,6 @@ test.describe("UX1: 差分レビュー", () => {
       .toEqual([...lineRange(7, 13), ...lineRange(27, 33), ...lineRange(77, 83)]);
   });
 
-  test("Expand を押しても、全文を読み込んでいないファイルは、差分の行が読めるまま", async ({ page }) => {
-    // 自動生成のファイルは、全文を読み込まない
-    const generated = page.locator('[data-file-path="package-lock.json"]').first();
-    await generated.scrollIntoViewIfNeeded();
-    await expect(generated.getByText('"beautiful-mermaid": {')).toBeVisible();
-
-    await page.getByRole("button", { name: "Expand", exact: true }).click();
-    await generated.scrollIntoViewIfNeeded();
-    await expect(generated.getByText('"beautiful-mermaid": {')).toBeVisible();
-
-    // 全文のあるファイルは、変わっていない行も開く
-    const loaded = page.locator('[data-file-path="src/components/DiffViewer.tsx"]').first();
-    await loaded.scrollIntoViewIfNeeded();
-    await expect(loaded.getByText("// State").first()).toBeVisible();
-  });
-
   test("Unapproved を押すと、承認のあとに変わった所だけが表示される", async ({ page }) => {
     const approved = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
     const changed = page.locator('[data-file-path="src/utils/format-helpers.ts"]');
