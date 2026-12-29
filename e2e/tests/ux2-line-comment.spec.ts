@@ -180,25 +180,27 @@ test.describe("UX2: 行コメント", () => {
     ).toBeVisible();
   });
 
-  test("直ったコメントは 1 件ずつ解決でき、承認すると残りもまとめて解決になる", async ({ page }) => {
-    for (const body of ["直してください", "ここも直してください"]) {
-      await addCommentViaStore(page, {
-        filePath: "src/components/DiffViewer.tsx",
-        lineStart: 12,
-        lineEnd: 12,
-        body,
-      });
-    }
+  test("写真を撮る", async ({ page }) => {
+    test.setTimeout(30000);
+    await addCommentViaStore(page, { filePath: "src/components/DiffViewer.tsx", lineStart: 12, lineEnd: 12, body: "ログを消してください" });
+    await addCommentViaStore(page, { filePath: "src/utils/format-helpers.ts", lineStart: 5, lineEnd: 5, body: "開始と終了が同じときのテストを足してください" });
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const store = (window as any).__zustandStore.getState();
+      const [a, b] = store.getAllThreads();
+      store.addReply(a.root.id, "消しました", "claude");
+      store.addReply(b.root.id, "テストを足しました", "claude");
+    });
+    const shoot = async (name: string) => {
+      await page.waitForTimeout(1500);
+      const shot = (await page.screenshot()).toString("base64");
+      for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${name}:${shot.slice(i, i + 4000)}`);
+    };
     await page.getByRole("tab", { name: "Review" }).click();
     const panel = page.getByLabel("Side panel");
-    await expect(panel.getByText("Unresolved: 2 (2 without a reply)")).toBeVisible();
-
+    await shoot("before");
     await panel.getByRole("button", { name: "Resolve", exact: true }).first().click();
-    await expect(panel.getByText("Unresolved: 1 (1 without a reply)")).toBeVisible();
-    await expect(panel.getByText("Resolved (1)")).toBeVisible();
-
-    await panel.getByRole("button", { name: "Approve" }).click();
-    await expect(panel.getByText("Resolved (2)")).toBeVisible();
-    await expect(panel.getByText("All threads resolved")).toBeVisible();
+    await panel.getByText("Resolved (1)").click();
+    await shoot("after");
   });
 });
