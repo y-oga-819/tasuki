@@ -1,0 +1,20 @@
+name: 確認 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  flake:
+    strategy:
+      fail-fast: false
+      matrix: { spec: [old2-line-comment, ux2-line-comment] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: |
+          npx playwright test --config e2e/playwright.config.ts ${{ matrix.spec }} -g "「\+」ボタン|消した行" --repeat-each=100 --workers=4 --reporter=line > /tmp/log.txt 2>&1 || true
+          tail -n 3 /tmp/log.txt; echo "=== WHY"; grep -aE "Error: |detached from the DOM|^ *[0-9]+\) " /tmp/log.txt | sed 's/^ *[0-9]*) //' | sort | uniq -c | sort -rn | head -20
