@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useDiffStore } from "../store/diffStore";
 import { useReviewStore } from "../store/reviewStore";
 import { formatReviewPrompt, formatSingleComment } from "../utils/format-review";
+import { formatLineRef } from "../utils/diff-utils";
 import { copyToClipboard, sendToClaudeCode, exitApp } from "../utils/tauri-api";
 import * as api from "../utils/tauri-api";
 import { withdrawApproval, writeReview } from "../utils/review-file";
@@ -52,8 +53,7 @@ const ThreadCard: React.FC<{
     <li className={s.threadCard}>
       <div className={s.threadHeader}>
         <span className={s.commentLocation}>
-          {c.file_path}:L{c.line_start}
-          {c.line_end !== c.line_start ? `-${c.line_end}` : ""}
+          {c.file_path}:{formatLineRef(c)}
         </span>
         <div className={s.threadHeaderActions}>
           <button
@@ -157,8 +157,7 @@ const ResolvedThreadCard: React.FC<{
       <div className={s.threadHeader}>
         <span className={s.commentLocation}>
           <span className={s.resolveCheck}>{"\u2713"} </span>
-          {c.file_path}:L{c.line_start}
-          {c.line_end !== c.line_start ? `-${c.line_end}` : ""}
+          {c.file_path}:{formatLineRef(c)}
         </span>
         <button
           className="btn-icon"

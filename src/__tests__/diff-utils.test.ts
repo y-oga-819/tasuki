@@ -3,6 +3,7 @@ import {
   getCodeSnippet,
   getContentCacheKey,
   formatLineRef,
+  toLineRange,
   getFileName,
   getFileDir,
   getStatusColor,
@@ -10,7 +11,7 @@ import {
   generateGitPatch,
   toPierreDiff,
 } from "../utils/diff-utils";
-import type { DiffHunk, FileDiff } from "../types";
+import type { DiffHunk, FileDiff, LineRange } from "../types";
 
 // --- getCodeSnippet ---------------------------------------------------------
 
@@ -32,32 +33,40 @@ function makeFileDiff(overrides: Partial<FileDiff> = {}): FileDiff {
   };
 }
 
+/** 変更後の行の範囲 */
+const added = (line_start: number, line_end: number): LineRange => ({
+  line_start,
+  start_side: "additions",
+  line_end,
+  end_side: "additions",
+});
+
 describe("getCodeSnippet", () => {
   it("new_content から 1 行を取り出す(行番号は 1 から)", () => {
     const diff = makeFileDiff({ new_content: "line1\nline2\nline3" });
-    expect(getCodeSnippet(diff, 2, 2)).toBe("line2");
+    expect(getCodeSnippet(diff, added(2, 2))).toBe("line2");
   });
 
   it("new_content から複数行を取り出す", () => {
     const diff = makeFileDiff({
       new_content: "a\nb\nc\nd\ne",
     });
-    expect(getCodeSnippet(diff, 2, 4)).toBe("b\nc\nd");
+    expect(getCodeSnippet(diff, added(2, 4))).toBe("b\nc\nd");
   });
 
   it("new_content の最初の行を取り出す", () => {
     const diff = makeFileDiff({ new_content: "first\nsecond" });
-    expect(getCodeSnippet(diff, 1, 1)).toBe("first");
+    expect(getCodeSnippet(diff, added(1, 1))).toBe("first");
   });
 
   it("new_content の最後の行を取り出す", () => {
     const diff = makeFileDiff({ new_content: "a\nb\nc" });
-    expect(getCodeSnippet(diff, 3, 3)).toBe("c");
+    expect(getCodeSnippet(diff, added(3, 3))).toBe("c");
   });
 
   it("new_content の範囲外の行では、空文字列を返す", () => {
     const diff = makeFileDiff({ new_content: "a\nb" });
-    expect(getCodeSnippet(diff, 5, 5)).toBe("");
+    expect(getCodeSnippet(diff, added(5, 5))).toBe("");
   });
 
   it("new_content が null なら、hunk から取り出す", () => {
@@ -80,7 +89,7 @@ describe("getCodeSnippet", () => {
       ],
     });
     // 消した行(new_lineno=null)は飛ばし、変更後の行だけを取り出す
-    expect(getCodeSnippet(diff, 1, 3)).toBe("unchanged\nnew line\nend");
+    expect(getCodeSnippet(diff, added(1, 3))).toBe("unchanged\nnew line\nend");
   });
 
   it("hunk から取り出すとき、消した行(new_lineno=null)を飛ばす", () => {
@@ -101,12 +110,12 @@ describe("getCodeSnippet", () => {
       ],
     });
     // すべて消した行(new_lineno=null)なので、どれも当てはまらない
-    expect(getCodeSnippet(diff, 1, 2)).toBe("");
+    expect(getCodeSnippet(diff, added(1, 2))).toBe("");
   });
 
   it("new_content が null で hunk も空なら、空文字列を返す", () => {
     const diff = makeFileDiff({ new_content: null, hunks: [] });
-    expect(getCodeSnippet(diff, 1, 1)).toBe("");
+    expect(getCodeSnippet(diff, added(1, 1))).toBe("");
   });
 
   it("複数の hunk にまたがる行を取り出す", () => {
@@ -137,7 +146,7 @@ describe("getCodeSnippet", () => {
         },
       ],
     });
-    expect(getCodeSnippet(diff, 10, 11)).toBe("tenth\neleventh");
+    expect(getCodeSnippet(diff, added(10, 11))).toBe("tenth\neleventh");
   });
 
   it("行末の改行を cleanLastNewline で取り除く", () => {
@@ -157,7 +166,64 @@ describe("getCodeSnippet", () => {
       ],
     });
     // cleanLastNewline が末尾の \n を取り除く
-    expect(getCodeSnippet(diff, 1, 1)).toBe("content with newline");
+    expect(getCodeSnippet(diff, added(1, 1))).toBe("content with newline");
+  });
+});
+
+// --- 変更前の行を含む範囲 -----------------------------------------------------
+
+describe("変更前の行を含む範囲", () => {
+  // 1 行目に import が増えて、変更前の 3 行目と変更後の 3 行目が違うコードになっている
+  const diff = makeFileDiff({
+    old_content: "a\nb\nremoved1\nremoved2\nc\nd",
+    new_content: "import\na\nb\nadded\nc\nd",
+    hunks: [
+      {
+        header: "@@ -0,0 +1,1 @@",
+        old_start: 0,
+        old_lines: 0,
+        new_start: 1,
+        new_lines: 1,
+        lines: [{ origin: "+", old_lineno: null, new_lineno: 1, content: "import\n" }],
+      },
+      {
+        header: "@@ -3,2 +4,1 @@",
+        old_start: 3,
+        old_lines: 2,
+        new_start: 4,
+        new_lines: 1,
+        lines: [
+          { origin: "-", old_lineno: 3, new_lineno: null, content: "removed1\n" },
+          { origin: "-", old_lineno: 4, new_lineno: null, content: "removed2\n" },
+          { origin: "+", old_lineno: null, new_lineno: 4, content: "added\n" },
+        ],
+      },
+    ],
+  });
+
+  it("消した行を選ぶと、変更前のコードを取り出す", () => {
+    const range = toLineRange(diff, { start: 3, end: 4, side: "deletions" });
+    expect(getCodeSnippet(diff, range)).toBe("removed1\nremoved2");
+    expect(formatLineRef(range)).toBe("L3-4 (old)");
+  });
+
+  it("差分の外にある変わっていない行も、変更前の行番号で取り出す", () => {
+    const range = toLineRange(diff, { start: 5, end: 6, side: "deletions" });
+    expect(getCodeSnippet(diff, range)).toBe("c\nd");
+  });
+
+  it("消した行から足した行まで選ぶと、間の行に差分の記号を付ける", () => {
+    const range = toLineRange(diff, { start: 4, end: 4, side: "deletions", endSide: "additions" });
+    expect(getCodeSnippet(diff, range)).toBe("-removed2\n+added");
+    expect(formatLineRef(range)).toBe("L4 (old)-L4");
+  });
+
+  it("下から上へ選んでも、同じ範囲になる", () => {
+    const down = toLineRange(diff, { start: 3, end: 5, side: "deletions", endSide: "additions" });
+    const up = toLineRange(diff, { start: 5, end: 3, side: "additions", endSide: "deletions" });
+    expect(up).toEqual(down);
+    expect(getCodeSnippet(diff, up)).toBe("-removed1\n-removed2\n+added\n c");
+    expect(toLineRange(diff, { start: 5, end: 2, side: "additions" })).toEqual(added(2, 5));
   });
 });
 
@@ -165,13 +231,13 @@ describe("getCodeSnippet", () => {
 
 describe("formatLineRef", () => {
   it("開始行と終了行が同じなら、Lx を返す", () => {
-    expect(formatLineRef(1, 1)).toBe("L1");
-    expect(formatLineRef(42, 42)).toBe("L42");
+    expect(formatLineRef(added(1, 1))).toBe("L1");
+    expect(formatLineRef(added(42, 42))).toBe("L42");
   });
 
   it("開始行と終了行が違えば、Lx-y を返す", () => {
-    expect(formatLineRef(10, 15)).toBe("L10-15");
-    expect(formatLineRef(1, 100)).toBe("L1-100");
+    expect(formatLineRef(added(10, 15))).toBe("L10-15");
+    expect(formatLineRef(added(1, 100))).toBe("L1-100");
   });
 });
 

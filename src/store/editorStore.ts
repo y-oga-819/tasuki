@@ -1,13 +1,11 @@
 import { create } from "zustand";
 import type { SelectedLineRange } from "@pierre/diffs";
+import type { LineRange } from "../types";
 
 /** コメントの入力欄を出している行 */
 export interface CommentFormTarget {
   filePath: string;
-  lineNumber: number;
-  side: "deletions" | "additions";
-  selectionStart: number;
-  selectionEnd: number;
+  range: LineRange;
 }
 
 /** 選択中の行(ファイルと範囲をまとめたもの) */

@@ -19,11 +19,10 @@ const form = (page: Page) => page.getByPlaceholder("Write a review comment...");
  * Pierre は色付けが終わると行を作り直し、マウスが乗っている状態が消える。
  * そのため、ボタンが出るまでマウスを動かし直す。
  */
-async function hoverUntilAddButton(page: Page, index = 0) {
+async function hoverUntilAddButton(page: Page, line = lines(page).first()) {
   let box = { x: 0, y: 0, width: 0, height: 0 };
   await expect(async () => {
     await page.mouse.move(0, 0);
-    const line = lines(page).nth(index);
     await line.hover({ timeout: 1000 });
     await expect(addButton(page)).toBeVisible({ timeout: 500 });
     box = (await addButton(page).boundingBox())!;
@@ -58,8 +57,8 @@ test.describe("UX2: 行コメント", () => {
     // 入力欄を閉じると、ボタンはまたマウスのある行に出る
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(form(page)).toBeHidden();
-    const before = await hoverUntilAddButton(page, 0);
-    const after = await hoverUntilAddButton(page, 3);
+    const before = await hoverUntilAddButton(page);
+    const after = await hoverUntilAddButton(page, lines(page).nth(3));
     expect(after.y).toBeGreaterThan(before.y);
   });
 
@@ -124,7 +123,27 @@ test.describe("UX2: 行コメント", () => {
     await page.mouse.up();
 
     await expect(form(page)).toBeVisible();
-    await expect(page.getByText(/^L\d+-L\d+$/)).toBeVisible();
+    // 左の列(変更前のコード)で選んでいる
+    await expect(page.getByText(/^L\d+-\d+ \(old\)$/)).toBeVisible();
+  });
+
+  test("消した行にコメントすると、消したコードがその行の下に出る", async ({ page }) => {
+    // 変更前の 12 行目は handleClick。変更後の 12 行目は useState で、別のコード
+    const removed = lines(page).filter({ hasText: "handleClick" });
+    await hoverUntilAddButton(page, removed);
+    await addButton(page).click();
+    await expect(page.getByText("L12 (old)", { exact: true })).toBeVisible();
+    await submitCommentForm(page, "この関数は消して大丈夫？");
+
+    await page.getByRole("tab", { name: "Review" }).click();
+    const panel = page.getByRole("complementary", { name: "Review" });
+    await expect(panel.getByText("src/components/DiffViewer.tsx:L12 (old)")).toBeVisible();
+    await expect(panel.getByText("const handleClick = () => {")).toBeVisible();
+
+    // 差分の中でも、付けた行の下に出る
+    const comment = (await file(page).getByText("この関数は消して大丈夫？").boundingBox())!;
+    const removedBox = (await removed.boundingBox())!;
+    expect(comment.y).toBeGreaterThan(removedBox.y);
   });
 
   test("ストアから入力欄を開ける", async ({ page }) => {

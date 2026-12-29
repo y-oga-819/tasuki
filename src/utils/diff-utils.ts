@@ -1,31 +1,77 @@
-import { cleanLastNewline, processFile, type FileDiffMetadata } from "@pierre/diffs";
-import type { FileDiff } from "../types";
+import {
+  cleanLastNewline,
+  processFile,
+  type FileDiffMetadata,
+  type SelectedLineRange,
+} from "@pierre/diffs";
+import type { DiffLine, FileDiff, LineRange, LineSide } from "../types";
 
-/** ファイルの差分から、指定した行のコードを取り出す */
-export function getCodeSnippet(
-  fileDiff: FileDiff,
-  lineStart: number,
-  lineEnd: number,
-): string {
-  // new_content があれば、そこから取り出す
-  if (fileDiff.new_content != null) {
-    const allLines = fileDiff.new_content.split("\n");
-    // lineStart と lineEnd は 1 から数える
-    return allLines.slice(lineStart - 1, lineEnd).join("\n");
-  }
-
-  // new_content がなければ、hunk の行から取り出す。
-  // new_lineno で変更後の行を選び、消した行(new_lineno=null)は飛ばす
-  const lines: string[] = [];
-  for (const hunk of fileDiff.hunks) {
-    for (const line of hunk.lines) {
-      const lineNo = line.new_lineno;
-      if (lineNo != null && lineNo >= lineStart && lineNo <= lineEnd) {
-        lines.push(cleanLastNewline(line.content));
-      }
+/** ファイル全体の行を、上から順に並べる。全文がないときは、差分に出ている行だけになる */
+function allLines(fileDiff: FileDiff): DiffLine[] {
+  const newLines = fileDiff.new_content?.split("\n") ?? [];
+  const lines: DiffLine[] = [];
+  let oldLineno = 1;
+  let newLineno = 1;
+  const addUnchangedBefore = (end: number) => {
+    for (; newLineno < end && newLineno <= newLines.length; oldLineno++, newLineno++) {
+      const content = newLines[newLineno - 1];
+      lines.push({ origin: " ", old_lineno: oldLineno, new_lineno: newLineno, content });
     }
+  };
+  for (const hunk of fileDiff.hunks) {
+    // 片側が 0 行のとき、start は「この行のあと」を指す
+    const oldStart = hunk.old_start + (hunk.old_lines === 0 ? 1 : 0);
+    const newStart = hunk.new_start + (hunk.new_lines === 0 ? 1 : 0);
+    addUnchangedBefore(newStart);
+    lines.push(...hunk.lines);
+    oldLineno = oldStart + hunk.old_lines;
+    newLineno = newStart + hunk.new_lines;
   }
-  return lines.join("\n");
+  addUnchangedBefore(Infinity);
+  return lines;
+}
+
+const lineNumber = (line: DiffLine, side: LineSide) =>
+  side === "deletions" ? line.old_lineno : line.new_lineno;
+
+const findLine = (lines: DiffLine[], number: number, side: LineSide) =>
+  lines.findIndex((line) => lineNumber(line, side) === number);
+
+/** Pierre で選んだ範囲を、上から下の順にする。下から上へ選ぶと、start が下の行になっている */
+export function toLineRange(fileDiff: FileDiff, selected: SelectedLineRange): LineRange {
+  const start_side = selected.side ?? "additions";
+  const end_side = selected.endSide ?? start_side;
+  let isUpward = selected.start > selected.end;
+  if (start_side !== end_side) {
+    // 変更前と変更後の行番号は比べられないので、並んでいる順で比べる
+    const lines = allLines(fileDiff);
+    isUpward = findLine(lines, selected.start, start_side) > findLine(lines, selected.end, end_side);
+  }
+  return isUpward
+    ? { line_start: selected.end, start_side: end_side, line_end: selected.start, end_side: start_side }
+    : { line_start: selected.start, start_side, line_end: selected.end, end_side };
+}
+
+/**
+ * ファイルの差分から、指定した範囲のコードを取り出す。
+ * 変更前と変更後にまたがるときは、どちらの行か分かるように、差分と同じ記号を行の頭に付ける。
+ */
+export function getCodeSnippet(fileDiff: FileDiff, range: LineRange): string {
+  const { line_start, start_side, line_end, end_side } = range;
+  const lines = allLines(fileDiff);
+  if (start_side !== end_side) {
+    return lines
+      .slice(findLine(lines, line_start, start_side), findLine(lines, line_end, end_side) + 1)
+      .map((line) => line.origin + cleanLastNewline(line.content))
+      .join("\n");
+  }
+  return lines
+    .filter((line) => {
+      const number = lineNumber(line, start_side);
+      return number !== null && number >= line_start && number <= line_end;
+    })
+    .map((line) => cleanLastNewline(line.content))
+    .join("\n");
 }
 
 /**
@@ -53,11 +99,13 @@ export function getContentCacheKey(
   return `${side}:${name}:${hash.toString(36)}`;
 }
 
-/** 行の表記を作る(例: "L10"、"L10-15") */
-export function formatLineRef(lineStart: number, lineEnd: number): string {
-  return lineStart === lineEnd
-    ? `L${lineStart}`
-    : `L${lineStart}-${lineEnd}`;
+/** 行の表記を作る(例: "L10"、"L10-15")。変更前の行には (old) を付ける(例: "L12 (old)") */
+export function formatLineRef({ line_start, start_side, line_end, end_side }: LineRange): string {
+  const old = (side: LineSide) => (side === "deletions" ? " (old)" : "");
+  if (start_side !== end_side) {
+    return `L${line_start}${old(start_side)}-L${line_end}${old(end_side)}`;
+  }
+  return `L${line_start}${line_start === line_end ? "" : `-${line_end}`}${old(end_side)}`;
 }
 
 /** パスからファイル名を取り出す */
