@@ -1,4 +1,4 @@
-/** A single changed file in a diff */
+/** 差分の中の、変わったファイル 1 つ */
 export interface DiffFile {
   path: string;
   old_path: string | null;
@@ -11,7 +11,7 @@ export interface DiffFile {
   content_hash?: string | null;
 }
 
-/** A diff hunk (section of changes) */
+/** 差分のひとまとまり(hunk) */
 export interface DiffHunk {
   header: string;
   old_start: number;
@@ -21,7 +21,7 @@ export interface DiffHunk {
   lines: DiffLine[];
 }
 
-/** A single line in a diff */
+/** 差分の 1 行 */
 export interface DiffLine {
   origin: "+" | "-" | " ";
   old_lineno: number | null;
@@ -29,7 +29,7 @@ export interface DiffLine {
   content: string;
 }
 
-/** Complete diff result for a single file */
+/** ファイル 1 つ分の差分 */
 export interface FileDiff {
   file: DiffFile;
   hunks: DiffHunk[];
@@ -37,20 +37,20 @@ export interface FileDiff {
   new_content: string | null;
 }
 
-/** Complete diff result */
+/** 差分の全体 */
 export interface DiffResult {
   files: FileDiff[];
   stats: DiffStats;
 }
 
-/** Diff statistics */
+/** 差分のファイル数と行数 */
 export interface DiffStats {
   files_changed: number;
   additions: number;
   deletions: number;
 }
 
-/** Commit info */
+/** コミット */
 export interface CommitInfo {
   id: string;
   short_id: string;
@@ -73,7 +73,7 @@ export interface LineRange {
   end_side: LineSide;
 }
 
-/** Review comment on a diff line */
+/** 差分の行に付けたコメント */
 export interface ReviewComment extends LineRange {
   id: string;
   file_path: string;
@@ -81,11 +81,11 @@ export interface ReviewComment extends LineRange {
   body: string;
   type: "comment" | "suggestion" | "question" | "approval";
   created_at: number;
-  /** Who authored this comment */
+  /** 書いた人 */
   author: "human" | "claude";
 }
 
-/** Thread = root comment + flat replies + resolution state */
+/** スレッド。最初のコメント、返信、解決したかを持つ */
 export interface ReviewThread {
   root: ReviewComment;
   replies: ReviewComment[];
@@ -93,7 +93,7 @@ export interface ReviewThread {
   resolved_at: number | null;
 }
 
-/** Review comment on a document section */
+/** 文書の見出しに付けたコメント */
 export interface DocComment {
   id: string;
   file_path: string;
@@ -101,17 +101,17 @@ export interface DocComment {
   body: string;
   type: "comment" | "suggestion" | "question" | "approval";
   created_at: number;
-  /** Who authored this comment */
+  /** 書いた人 */
   author: "human" | "claude";
-  /** Whether this comment has been resolved */
+  /** 解決したか */
   resolved: boolean;
-  /** Timestamp when resolved, null if unresolved */
+  /** 解決した時刻。解決していなければ null */
   resolved_at: number | null;
 }
 
-// ---- Gate File v3 types ----
+// ---- ゲートのファイル(v3) ----
 
-/** A single comment in a gate file thread */
+/** ゲートのファイルに書く、コメント 1 つ */
 export interface GateComment {
   id: string;
   body: string;
@@ -120,7 +120,7 @@ export interface GateComment {
   created_at: number;
 }
 
-/** A code review thread in the gate file */
+/** ゲートのファイルに書く、コードへのスレッド */
 export interface GateThread {
   id: string;
   file: string;
@@ -135,7 +135,7 @@ export interface GateThread {
   comments: GateComment[];
 }
 
-/** A document review thread in the gate file */
+/** ゲートのファイルに書く、文書へのスレッド */
 export interface GateDocThread {
   id: string;
   file: string;
@@ -145,29 +145,29 @@ export interface GateDocThread {
   comments: GateComment[];
 }
 
-/** Display mode for the main content area */
+/** 画面の中央の表示のしかた */
 export type DisplayMode = "diff" | "split" | "viewer";
 
-/** Which content is shown in the right pane of split mode */
+/** Split で、右側に出すもの */
 export type RightPaneMode = "docs" | "terminal" | "review" | "inspector";
 
-/** Diff view layout (matches Pierre's diffStyle naming) */
+/** 差分の並べ方(名前は Pierre の diffStyle に合わせている) */
 export type DiffLayout = "split" | "unified";
 
-/** Repository information */
+/** リポジトリの情報 */
 export interface RepoInfo {
   repo_name: string;
   branch_name: string | null;
   is_worktree: boolean;
 }
 
-/** Commit gate status */
+/** コミットゲートの状態 */
 export type GateStatus = "none" | "approved" | "rejected" | "invalidated";
 
 /** レビューの判定。まだ判定していないか、判定のあとに中身が変わったら reviewing */
 export type ReviewStatus = "reviewing" | "approved" | "rejected";
 
-/** Commit gate file data (v3) */
+/** コミットゲートのファイルの中身(v3) */
 export interface CommitGateData {
   version: number;
   status: ReviewStatus;
@@ -176,7 +176,7 @@ export interface CommitGateData {
   doc_threads: GateDocThread[];
 }
 
-/** Lightweight change status from check_changes command */
+/** check_changes が返す、変わったかどうか */
 export interface ChangeStatus {
   head_sha: string;
   has_changes: boolean;
@@ -192,7 +192,7 @@ export interface PendingCommit {
   left_out: number;
 }
 
-/** Diff source specification */
+/** 差分をどこから取るか */
 export type DiffSource =
   /** 次のコミットに入る変更 */
   | { type: "pending"; unapproved?: true }
@@ -201,9 +201,9 @@ export type DiffSource =
   | { type: "commit"; ref: string }
   | { type: "range"; from: string; to: string };
 
-// ---- LSP / Inspector types ----
+// ---- 言語サーバーと Inspector ----
 
-/** LSP location result */
+/** 言語サーバーが返した位置 */
 export interface LspLocation {
   file_path: string;
   line: number;
@@ -212,7 +212,7 @@ export interface LspLocation {
   end_character: number;
 }
 
-/** LSP document symbol */
+/** 言語サーバーが返した、関数や型など */
 export interface DocumentSymbolInfo {
   name: string;
   kind: string;
@@ -226,7 +226,7 @@ export interface DocumentSymbolInfo {
   children: DocumentSymbolInfo[];
 }
 
-/** Call hierarchy entry */
+/** 呼び出し元、または呼び出し先 */
 export interface CallHierarchyCall {
   name: string;
   kind: string;
@@ -238,7 +238,7 @@ export interface CallHierarchyCall {
   call_lines: number[];
 }
 
-/** Result of automatic diff analysis — one per changed method */
+/** 差分を自動で調べた結果。変わった関数ごとに 1 つ */
 export interface MethodInspectionResult {
   name: string;
   file_path: string;
@@ -262,7 +262,7 @@ export interface ChangedUse {
   lines: number[];
 }
 
-/** Progress event from backend analysis */
+/** 調べている途中の、進み具合 */
 export interface InspectorProgress {
   done: number;
   total: number;

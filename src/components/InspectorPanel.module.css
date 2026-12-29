@@ -1,4 +1,4 @@
-/* InspectorPanel — method inspection cards */
+/* InspectorPanel — 変わった関数のカード */
 
 .panel {
   height: 100%;
@@ -157,7 +157,7 @@
   overflow-y: auto;
 }
 
-/* Override Shiki's pre background to match our theme */
+/* Shiki が付ける背景を、画面の色に合わせる */
 .codeBlock :global(pre) {
   margin: 0;
   padding: var(--space-2);

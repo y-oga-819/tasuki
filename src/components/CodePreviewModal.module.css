@@ -1,4 +1,4 @@
-/* CodePreviewModal — syntax-highlighted code preview popup */
+/* CodePreviewModal — 色を付けたコードを表示する小窓 */
 
 .modal {
   position: fixed;
@@ -82,14 +82,14 @@
   counter-reset: line var(--start-line);
 }
 
-/* Override Shiki's pre background */
+/* Shiki が付ける背景を消す */
 .codeBlock :global(pre) {
   margin: 0;
   padding: var(--space-3) 0;
   background: var(--color-bg-primary) !important;
 }
 
-/* Line numbers via CSS counters */
+/* CSS のカウンターで行番号を出す */
 .codeBlock :global(.line) {
   display: inline-block;
   width: 100%;
@@ -114,7 +114,7 @@
   user-select: none;
 }
 
-/* Highlighted target line */
+/* 光らせる行 */
 .codeBlock :global(.line[data-highlight="true"]) {
   background: rgba(210, 153, 34, 0.15);
   border-left: 3px solid #d29922;
