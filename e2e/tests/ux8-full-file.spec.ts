@@ -2,6 +2,7 @@ import { test, expect, waitForAppReady, showEditedFile, shownLineNumbers } from 
 import type { Page } from "@playwright/test";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Full file" });
+const count = (page: Page) => dialog(page).getByLabel("Current change");
 /** n 行目の、変更後の行。モックのファイルは、n 行目が `value{n}` になっている */
 const lineIn = (page: Page, container: string, n: number) =>
   page.locator(`${container} code[data-additions] [data-line="${n}"]`);
@@ -15,21 +16,41 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
     await waitForAppReady(page);
   });
 
-  test("「Full file」で全文が開き、一覧で省かれている行も読める", async ({ page }) => {
+  test("「Full file」で全文が開き、変更の間を移動できる", async ({ page }) => {
     await showEditedFile(page, [30, 80]);
-    await expect.poll(() => shownLineNumbers(page)).not.toContain(10);
+    await expect.poll(() => shownLineNumbers(page)).not.toContain(50);
     await page.getByRole("button", { name: "Full file" }).click();
-    await expect(dialog(page)).toBeVisible();
-    await expect(lineIn(page, DIALOG, 1)).toBeInViewport();
-    await expect(lineIn(page, DIALOG, 10)).toBeInViewport();
-    await expect(lineIn(page, DIALOG, 30)).toHaveAttribute("data-line-type", "change-addition");
 
-    // 開いてすぐ、キーで下まで読める
-    await page.keyboard.press("End");
-    await expect(lineIn(page, DIALOG, 100)).toBeInViewport();
+    // 最初の変更が見えていて、一覧では省かれている行もある
+    await expect(count(page)).toHaveText("1 / 2");
+    await expect(lineIn(page, DIALOG, 30)).toBeInViewport();
+    await expect(lineIn(page, DIALOG, 24)).toBeInViewport();
+    await expect(lineIn(page, DIALOG, 80)).not.toBeInViewport();
+
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(count(page)).toHaveText("2 / 2");
+    await expect(lineIn(page, DIALOG, 80)).toBeInViewport();
+    await page.keyboard.press("Shift+N");
+    await expect(count(page)).toHaveText("1 / 2");
+    await expect(lineIn(page, DIALOG, 30)).toBeInViewport();
   });
 
-  test("o で開き、閉じると一覧は元の位置のまま", async ({ page }) => {
+  test("n を続けて押すと、押した回数だけ進む。スクロールしたあとは、見ている所から進む", async ({ page }) => {
+    await showEditedFile(page, [10, 30, 50, 70, 90]);
+    await page.getByRole("button", { name: "Full file" }).click();
+    await expect(count(page)).toHaveText("1 / 5");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("n");
+    await expect(count(page)).toHaveText("4 / 5");
+    await expect(lineIn(page, DIALOG, 70)).toBeInViewport();
+
+    await lineIn(page, DIALOG, 1).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await expect(lineIn(page, DIALOG, 1)).toBeInViewport();
+    await page.keyboard.press("n");
+    await expect(count(page)).toHaveText("3 / 5");
+    await expect(lineIn(page, DIALOG, 50)).toBeInViewport();
+  });
+
+  test("一覧で見ていた変更から開き、閉じると一覧は元の位置のまま", async ({ page }) => {
     await showEditedFile(page, [10, 20, 30, 40, 50, 60, 70, 80, 90]);
     await lineIn(page, LIST, 57).evaluate((el) => el.scrollIntoView({ block: "start" }));
     await expect(lineIn(page, LIST, 60)).toBeInViewport();
@@ -37,7 +58,8 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
     expect(scrollTop).toBeGreaterThan(0);
 
     await page.keyboard.press("o");
-    await expect(lineIn(page, DIALOG, 1)).toBeInViewport();
+    await expect(count(page)).toHaveText("6 / 9");
+    await expect(lineIn(page, DIALOG, 60)).toBeInViewport();
 
     // 開いている間は、一覧の検索が開かない
     await page.keyboard.press("Control+f");
