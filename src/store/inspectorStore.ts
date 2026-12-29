@@ -83,8 +83,8 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
       set({ methods: cards, analyzing: false });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      // Reset analyzedDiffId so retry is possible after failure
-      set({ methods: [], analyzing: false, error: message, analyzedDiffId: null });
+      // analyzedDiffId は残す。消すと、画面が同じ差分をすぐ調べ直し、失敗をくり返す
+      set({ methods: [], analyzing: false, error: message });
     }
   },
 

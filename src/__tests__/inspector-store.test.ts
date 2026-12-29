@@ -267,6 +267,18 @@ describe("差分が新しくなったとき", () => {
     const { methods } = useInspectorStore.getState();
     expect(methods.map((m) => m.collapsed)).toEqual(methods.map((_, i) => i === 1));
   });
+
+  it("失敗したら前の結果を消し、同じ差分を続けて調べない", async () => {
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    vi.mocked(lspAnalyzeDiff).mockRejectedValueOnce(new Error("no server"));
+
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+
+    expect(lspAnalyzeDiff).toHaveBeenCalledTimes(2);
+    expect(useInspectorStore.getState().error).toBe("no server");
+    expect(useInspectorStore.getState().methods).toEqual([]);
+  });
 });
 
 describe("extractChangedFiles (via analyzeAll behavior)", () => {
