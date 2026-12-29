@@ -4,8 +4,9 @@ import type { FileDiff } from "../types";
 import { listChanges, stepChange } from "../utils/change-navigation";
 import { openCommentFormAtSelection } from "../utils/comment-form";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
-import { isTyping } from "../utils/keyboard";
+import { isFindKey, isTyping } from "../utils/keyboard";
 import * as api from "../utils/tauri-api";
+import { DiffSearchBar } from "./DiffSearchBar";
 import { DiffBody } from "./DiffViewer";
 import { ErrorBoundary } from "./ErrorBoundary";
 import s from "./FullFileDialog.module.css";
@@ -64,10 +65,23 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
     };
   }, []);
 
+  // --- このファイルの中の検索 ---
+  const [searching, setSearching] = useState(false);
+  const searched = useMemo(() => ({ files: [fileDiff] }), [fileDiff]);
+  const closeSearch = useCallback(() => {
+    setSearching(false);
+    scrollRef.current?.focus({ preventScroll: true });
+  }, []);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (isFindKey(e)) {
+        e.preventDefault();
+        setSearching(true);
+        return;
+      }
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") (searching ? closeSearch : onClose)();
       else if (e.key === "n") goTo(1);
       else if (e.key === "N") goTo(-1);
       else if (e.key === "c") openCommentFormAtSelection([fileDiff]);
@@ -76,7 +90,7 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [fileDiff, goTo, onClose]);
+  }, [fileDiff, goTo, onClose, searching, closeSearch]);
 
   return (
     <div
@@ -122,6 +136,15 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
             &#x2715;
           </button>
         </div>
+        {searching && (
+          <DiffSearchBar
+            scrollContainerRef={scrollRef}
+            virtualizer={virtualizer}
+            diff={searched}
+            inFullFile
+            onClose={closeSearch}
+          />
+        )}
         <div ref={setScrollElement} className={s.body} tabIndex={-1}>
           <div data-file-path={path}>
             <ErrorBoundary>

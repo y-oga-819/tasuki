@@ -46,7 +46,7 @@ function* shownLines(fileDiff: FileDiff, allLines: boolean): Generator<ShownLine
  * 大きい差分で画面が固まるので、描いたかどうかに関わらずデータから探す。
  */
 export function searchDiff(
-  diff: DiffResult | null,
+  diff: Pick<DiffResult, "files"> | null,
   query: string,
   allLines: boolean,
   skippedFiles: ReadonlySet<string> = new Set(),
