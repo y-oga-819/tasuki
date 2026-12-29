@@ -161,7 +161,7 @@ tasuki --ref main
 - **Split view**: Side-by-side comparison (default)
 - **Unified view**: Single column with additions/deletions inline
 - **Scroll/Wrap**: Toggle long line handling
-- **Expand/Collapse**: Show or hide unchanged context lines
+- **Full file**: Read one file from top to bottom, including unchanged lines
 
 ### 3. Add Comments
 
@@ -413,7 +413,7 @@ code { background: #27272a; padding: 2px 6px; border-radius: 4px; font-size: 0.9
 <table>
 <thead><tr><th>Decision</th><th>Choice</th><th>Reason</th></tr></thead>
 <tbody>
-<tr><td>Rendering</td><td>iframe + srcdoc</td><td>CSS/JS isolation</td></tr>
+<tr><td>Rendering</td><td>iframe (doc-frame.html)</td><td>CSS/JS isolation</td></tr>
 <tr><td>Sandbox</td><td>allow-scripts</td><td>Mermaid.js support</td></tr>
 </tbody>
 </table>

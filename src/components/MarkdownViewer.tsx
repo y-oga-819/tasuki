@@ -8,6 +8,9 @@ import { renderMermaid, THEMES } from "beautiful-mermaid";
 import { useUiStore } from "../store/uiStore";
 import { useDocStore } from "../store/docStore";
 import { useDiffStore } from "../store/diffStore";
+import { useBlockedStore } from "../store/blockedStore";
+import { BlockedNotice } from "./BlockedNotice";
+import { HtmlDocument } from "./HtmlDocument";
 import { MermaidZoomModal } from "./MermaidZoomModal";
 import * as api from "../utils/tauri-api";
 import { rehypeReplaceHidden } from "../utils/markdown-elements";
@@ -22,6 +25,7 @@ export const MarkdownViewer: React.FC = () => {
   const { selectedDoc, docContent, setDocContent, docSource } = useDocStore();
   // 差分が更新されたら、開いている文書も読み直す
   const diffResult = useDiffStore((s) => s.diffResult);
+  const hasBlocked = useBlockedStore((s) => s.blocked.length > 0);
   const [tocItems, setTocItems] = useState<
     { id: string; text: string; level: number }[]
   >([]);
@@ -178,14 +182,20 @@ export const MarkdownViewer: React.FC = () => {
               Raw
             </button>
           </div>
+          <BlockedNotice />
+        </header>
+      )}
+      {isHtml && hasBlocked && (
+        <header className={s.toolbar}>
+          <BlockedNotice />
         </header>
       )}
       {isHtml ? (
-        <iframe
+        <HtmlDocument
+          key={docContent}
           className={s.htmlFrame}
-          sandbox="allow-scripts"
-          srcDoc={docContent}
-          title={selectedDoc ?? "HTML Document"}
+          html={docContent}
+          title={selectedDoc}
         />
       ) : (
         <div className={s.scroll}>
@@ -259,7 +269,9 @@ const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
 
     renderMermaid(code, THEMES["github-dark"])
       .then((result) => {
-        if (!cancelled) setState({ status: "ok", svg: result });
+        // 図のフォントを Google Fonts から読む指定が入ってくる。画面の制限で止まるので、OS のフォントで出す
+        const svg = result.replace(/@import url\('https:\/\/fonts\.googleapis\.com[^)]*\);/g, "");
+        if (!cancelled) setState({ status: "ok", svg });
       })
       .catch((e) => {
         if (!cancelled) setState({ status: "error", message: e instanceof Error ? e.message : String(e) });

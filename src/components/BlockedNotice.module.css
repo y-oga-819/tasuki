@@ -1,0 +1,63 @@
+/* BlockedNotice — 画面の制限で止めたものの印と一覧 */
+
+.notice {
+  position: relative;
+  margin-left: auto;
+  font-size: var(--font-size-sm);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-modified);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.mark {
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-weight: 600;
+  line-height: 0.875rem;
+  text-align: center;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: var(--z-dropdown);
+  width: 20rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: var(--space-3);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+}
+
+.list {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.list code {
+  overflow-wrap: anywhere;
+}
+
+.rule {
+  margin-left: var(--space-2);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}

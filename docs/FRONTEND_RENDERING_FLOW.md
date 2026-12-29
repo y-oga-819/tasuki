@@ -14,7 +14,7 @@ ReactDOM.createRoot(#root)
                       ├─ Toolbar (header.toolbar)
                       │    ├─ div.toolbar-left: タイトル, リポジトリ名, ブランチ名
                       │    ├─ div.toolbar-center: モードタブ (Diff / Split / Viewer)
-                      │    └─ div.toolbar-right: 統計, Split/Unified, Scroll/Wrap, Expand/Collapse, Zed
+                      │    └─ div.toolbar-right: 統計, Split/Unified, Scroll/Wrap, Zed
                       │
                       └─ div.app-body
                            ├─ FileSidebar (aside.file-sidebar)
@@ -173,7 +173,7 @@ graph TD
     subgraph "Zustand Stores"
         DS[diffStore<br/>diffResult, selectedFile,<br/>docFiles, selectedDoc,<br/>commentFormTarget, ...]
         RS[reviewStore<br/>comments, docComments,<br/>verdict, gateStatus]
-        DIS[displayStore<br/>displayMode, diffLayout,<br/>diffOverflow, expandUnchanged, ...]
+        DIS[displayStore<br/>displayMode, diffLayout,<br/>diffOverflow, ...]
     end
 
     subgraph "Hooks (App内)"
@@ -288,7 +288,6 @@ sequenceDiagram
 | Toolbar: モードタブクリック | `displayMode` | **Toolbar**, **MainContent**, **FileSidebar** | レイアウト切替 (diff/split/viewer) |
 | Toolbar: Split/Unified切替 | `diffLayout` | **Toolbar**, **DiffViewer** × N | diff表示形式の切替 |
 | Toolbar: Scroll/Wrap切替 | `diffOverflow` | **Toolbar**, **DiffViewer** × N | 長い行の折返し/横スクロール切替 |
-| Toolbar: Expand/Collapse切替 | `expandUnchanged` | **Toolbar**, **DiffViewer** × N | 未変更行の展開/折りたたみ |
 | MarkdownViewer: TOC開閉 | `tocOpen` | **MarkdownViewer** | 目次の表示/非表示 |
 | MarkdownViewer: Preview/Raw切替 | `markdownViewMode` | **MarkdownViewer** | Markdownプレビュー/生テキスト切替 |
 | MainContent: 右ペインタブ切替 | `leftPaneMode` | **MainContent** | 右ペイン内容切替 (Docs/Terminal/Review) + Terminal reparenting |
@@ -497,6 +496,5 @@ DOM reparenting + `terminal-hidden` CSS クラスで非表示にされるだけ�
 | `displayMode` | Toolbar, FileSidebar, MainContent |
 | `diffLayout` | Toolbar, DiffViewer |
 | `diffOverflow` | Toolbar, DiffViewer |
-| `expandUnchanged` | Toolbar, DiffViewer |
 | `leftPaneMode` | MainContent |
 | `tocOpen`, `markdownViewMode` | MarkdownViewer |
