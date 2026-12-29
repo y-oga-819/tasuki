@@ -19,12 +19,12 @@ jobs:
       - run: cp uiStore.mac.txt src/store/uiStore.ts && npx tauri build --debug --no-bundle
       - name: 動かす
         run: |
-          Xvfb :9 -screen 0 1500x900x24 & export DISPLAY=:9 SHELL=/bin/bash; sleep 2
+          Xvfb :9 -screen 0 1500x900x24 & export DISPLAY=:9 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 SHELL=/bin/bash; sleep 2
           BIN="$PWD/src-tauri/target/debug/tasuki"; OUT=/tmp/out; mkdir -p "$OUT"; cp replies.sh "$OUT"
           R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
           echo a > a.txt; git add -A; git commit -qm init
           printf '<!doctype html><meta charset="utf-8"><h1>背景を書いていない文書</h1><p>文字の色も背景の色も、書いていません。</p>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; import -window root "$OUT/plain.png"; sleep 55; kill $P; sleep 2
+          "$BIN" & P=$!; sleep 12; import -window root "$OUT/plain.png"; sleep 85; kill $P; sleep 2
           mkdir -p "$OUT/result"; cp "$OUT"/*.txt "$OUT/result" || true
           printf '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}</style><h1>暗い配色とだけ書いた文書</h1><p>背景の色は書いていません。</p>' > docs/page.html
           "$BIN" & P=$!; sleep 12; import -window root "$OUT/scheme-dark.png"; kill $P; sleep 2
@@ -34,7 +34,7 @@ jobs:
         if: always()
         run: |
           cd /tmp/out/result
-          for m in direct queued; do
+          for m in direct sync queued; do
             echo "RESULT typed-$m: $(tr ' ' '\n' < typed-$m.txt | grep -c .) 個、前より小さい番号が来た所 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0<p)n++;p=$1+0}END{print n+0}')、正しい位置にない数 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}')"
             echo "RESULT replies-$m:"; sort replies-$m.txt | uniq -c
           done || true
@@ -59,7 +59,7 @@ jobs:
           R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
           echo a > a.txt; git add -A; git commit -qm init
           printf '<!doctype html><meta charset="utf-8"><h1>背景を書いていない文書</h1><p>文字の色も背景の色も、書いていません。</p>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; screencapture -x "$OUT/plain.png"; sleep 55; kill $P; sleep 2
+          "$BIN" & P=$!; sleep 12; screencapture -x "$OUT/plain.png"; sleep 85; kill $P; sleep 2
           mkdir -p "$OUT/result"; cp "$OUT"/*.txt "$OUT/result" || true
           printf '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}</style><h1>暗い配色とだけ書いた文書</h1><p>背景の色は書いていません。</p>' > docs/page.html
           "$BIN" & P=$!; sleep 12; screencapture -x "$OUT/scheme-dark.png"; kill $P; sleep 2
@@ -69,7 +69,7 @@ jobs:
         if: always()
         run: |
           cd /tmp/out/result
-          for m in direct queued; do
+          for m in direct sync queued; do
             echo "RESULT typed-$m: $(tr ' ' '\n' < typed-$m.txt | grep -c .) 個、前より小さい番号が来た所 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0<p)n++;p=$1+0}END{print n+0}')、正しい位置にない数 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}')"
             echo "RESULT replies-$m:"; sort replies-$m.txt | uniq -c
           done || true

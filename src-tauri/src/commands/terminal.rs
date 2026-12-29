@@ -48,3 +48,27 @@ pub async fn kill_terminal(pty_state: State<'_, PtyState>) -> Result<(), TasukiE
 pub async fn is_terminal_alive(pty_state: State<'_, PtyState>) -> Result<bool, TasukiError> {
     Ok(pty_state.is_alive())
 }
+
+#[tauri::command]
+pub fn probe_log(m: String) {
+    eprintln!("PROBE {m}");
+}
+
+#[tauri::command]
+pub fn write_terminal_sync(pty_state: State<'_, PtyState>, data: String) {
+    use std::sync::{mpsc, OnceLock};
+    static QUEUE: OnceLock<mpsc::Sender<String>> = OnceLock::new();
+    let writer = pty_state.writer_handle();
+    let queue = QUEUE.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            for data in rx {
+                if let Some(w) = writer.lock().as_mut() {
+                    let _ = w.write_all(data.as_bytes()).and_then(|_| w.flush());
+                }
+            }
+        });
+        tx
+    });
+    let _ = queue.send(data);
+}

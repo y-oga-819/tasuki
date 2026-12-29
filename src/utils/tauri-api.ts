@@ -344,3 +344,7 @@ export async function lspIncomingCalls(
 export async function lspStop(): Promise<void> {
   return invoke<void>("lsp_stop");
 }
+
+export async function writeTerminalSync(data: string): Promise<void> {
+  return invoke<void>("write_terminal_sync", { data });
+}

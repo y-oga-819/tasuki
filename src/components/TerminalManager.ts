@@ -37,21 +37,26 @@ export class TerminalManager {
   /** まだシェルに送っていない入力 */
   private pendingInput = "";
   private sendingInput = false;
-  private probeDirect = false;
+  private probeMode = "queued";
+  private inFlight = 0;
 
   private async probe(term: XTerm): Promise<void> {
+    const { invoke } = await import("@tauri-apps/api/core");
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    await wait(5000);
-    for (const mode of ["direct", "queued"]) {
+    const log = (m: string) => invoke("probe_log", { m }).catch(() => {});
+    let frames = 0; const tick = () => { frames++; requestAnimationFrame(tick); }; tick();
+    setInterval(() => { log(`mode=${this.probeMode} inFlight=${this.inFlight} sending=${this.sendingInput} pending=${JSON.stringify(this.pendingInput)} frames=${frames} out=${this.writeBuffer.length}`); frames = 0; }, 2000);
+    await wait(4000);
+    for (const mode of ["direct", "sync", "queued"]) {
       await api.writeTerminal(`stty raw -echo; head -c 6000 > /tmp/out/typed-${mode}.txt; stty sane\r`);
-      await wait(2000);
-      this.probeDirect = mode === "direct";
+      await wait(1500);
+      this.probeMode = mode;
       for (let i = 0; i < 1000; i++) term.input(String(i).padStart(5, "0") + " ");
-      await wait(4000);
+      await wait(3000);
       await api.writeTerminal(`bash /tmp/out/replies.sh ${mode}\r`);
-      await wait(15000);
-      this.probeDirect = false;
+      await wait(20000);
     }
+  }
   }
   private rafId: number | null = null;
   private cellWidth = DEFAULT_CELL_WIDTH;
@@ -235,7 +240,8 @@ export class TerminalManager {
         if (data === "\r") this.spawn(term);
         return;
       }
-      if (this.probeDirect) api.writeTerminal(data).catch(() => {});
+      if (this.probeMode === "direct") api.writeTerminal(data).catch(() => {});
+      else if (this.probeMode === "sync") api.writeTerminalSync(data).catch(() => {});
       else this.sendInput(data);
     });
 
@@ -302,7 +308,9 @@ export class TerminalManager {
     while (this.pendingInput) {
       const input = this.pendingInput;
       this.pendingInput = "";
+      this.inFlight++;
       await api.writeTerminal(input).catch(() => {});
+      this.inFlight--;
     }
     this.sendingInput = false;
   }

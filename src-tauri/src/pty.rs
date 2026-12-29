@@ -40,7 +40,7 @@ fn unfinished_len(bytes: &[u8]) -> usize {
 
 /// State for a single PTY terminal session.
 pub struct PtyState {
-    writer: Mutex<Option<Box<dyn Write + Send>>>,
+    writer: std::sync::Arc<Mutex<Option<Box<dyn Write + Send>>>>,
     master: Mutex<Option<Box<dyn portable_pty::MasterPty + Send>>>,
     child: Mutex<Option<Box<dyn portable_pty::Child + Send + Sync>>>,
     reader_handle: Mutex<Option<JoinHandle<()>>>,
@@ -50,12 +50,16 @@ pub struct PtyState {
 impl PtyState {
     pub fn new() -> Self {
         Self {
-            writer: Mutex::new(None),
+            writer: Default::default(),
             master: Mutex::new(None),
             child: Mutex::new(None),
             reader_handle: Mutex::new(None),
             alive: Mutex::new(false),
         }
+    }
+
+    pub fn writer_handle(&self) -> std::sync::Arc<Mutex<Option<Box<dyn Write + Send>>>> {
+        self.writer.clone()
     }
 
     /// Whether a PTY session is currently active.
