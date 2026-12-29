@@ -769,11 +769,11 @@ const modifiedFileWorking: FileDiff = {
   },
   hunks: [
     {
-      header: "@@ -12,9 +12,20 @@ export function DiffViewer() {",
+      header: "@@ -12,8 +12,21 @@ export function DiffViewer() {",
       old_start: 12,
-      old_lines: 9,
+      old_lines: 8,
       new_start: 12,
-      new_lines: 20,
+      new_lines: 21,
       lines: [
         { origin: " ", old_lineno: 12, new_lineno: 12, content: "  const [layout, setLayout] = useState<DiffLayout>('split');" },
         { origin: " ", old_lineno: 13, new_lineno: 13, content: "  const comments = useStore(s => s.comments);" },
@@ -819,11 +819,11 @@ const rustCommandFileStaged: FileDiff = {
   },
   hunks: [
     {
-      header: "@@ -22,8 +22,20 @@ pub fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, AppError> {",
+      header: "@@ -22,9 +22,19 @@ pub fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, AppError> {",
       old_start: 22,
-      old_lines: 8,
+      old_lines: 9,
       new_start: 22,
-      new_lines: 20,
+      new_lines: 19,
       lines: [
         { origin: " ", old_lineno: 22, new_lineno: 22, content: "    let repo = state.repo.lock().map_err(|_| AppError::LockError)?;" },
         { origin: " ", old_lineno: 23, new_lineno: 23, content: "    let diff = repo.diff_index_to_workdir(None, None)?;" },
@@ -868,7 +868,7 @@ const rustCommandFileWorking: FileDiff = {
   },
   hunks: [
     {
-      header: "@@ -37,4 +37,5 @@",
+      header: "@@ -37,7 +37,8 @@",
       old_start: 37,
       old_lines: 4,
       new_start: 37,
