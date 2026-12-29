@@ -6,13 +6,23 @@ import {
   submitCommentForm,
   addCommentViaStore,
 } from "../fixtures/setup";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 const file = (page: Page) =>
   page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
 const lines = (page: Page) => file(page).locator("[data-line]");
 const addButton = (page: Page) => file(page).locator("[data-utility-button]");
 const form = (page: Page) => page.getByPlaceholder("Write a review comment...");
+
+/**
+ * 要素の位置を返す。差分が描き直されている間は取れないので、待ち続けずに失敗させる。
+ * toPass の中で呼び、取れるまでくり返す。
+ */
+async function position(target: Locator) {
+  const box = await target.boundingBox({ timeout: 500 });
+  expect(box).not.toBeNull();
+  return box!;
+}
 
 /**
  * 行に「+」ボタンが出るまでマウスを合わせ、ボタンの位置を返す。
@@ -25,8 +35,8 @@ async function hoverUntilAddButton(page: Page, line = lines(page).first()) {
     await page.mouse.move(0, 0);
     await line.hover({ timeout: 1000 });
     await expect(addButton(page)).toBeVisible({ timeout: 500 });
-    box = (await addButton(page).boundingBox())!;
-    const lineBox = (await line.boundingBox())!;
+    box = await position(addButton(page));
+    const lineBox = await position(line);
     expect(Math.abs(box.y - lineBox.y)).toBeLessThan(lineBox.height / 2);
   }).toPass({ timeout: 8000 });
   return box;
@@ -140,14 +150,10 @@ test.describe("UX2: 行コメント", () => {
     await expect(panel.getByText("src/components/DiffViewer.tsx:L12 (old)")).toBeVisible();
     await expect(panel.getByText("const handleClick = () => {")).toBeVisible();
 
-    // 差分の中でも、付けた行の下に出る。
-    // 差分が描き直されている間は位置を取れないので、取れるまでくり返す
+    // 差分の中でも、付けた行の下に出る
     await expect(async () => {
-      const comment = await file(page).getByText("この関数は消して大丈夫？").boundingBox();
-      const removedBox = await removed.boundingBox();
-      expect(comment).not.toBeNull();
-      expect(removedBox).not.toBeNull();
-      expect(comment!.y).toBeGreaterThan(removedBox!.y);
+      const comment = await position(file(page).getByText("この関数は消して大丈夫？"));
+      expect(comment.y).toBeGreaterThan((await position(removed)).y);
     }).toPass({ timeout: 5000 });
   });
 
