@@ -188,6 +188,7 @@ test.describe("UX1: 差分レビュー", () => {
     });
 
     await page.keyboard.press("Control+f");
+    await page.getByRole("button", { name: "Skip collapsed" }).click();
     const input = page.getByPlaceholder("Search in diff...");
     await input.fill("cd your-project");
     await expect(page.getByText("1/1", { exact: true })).toBeVisible();
@@ -205,22 +206,20 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(page.getByText("No results")).toBeVisible();
   });
 
-  test("Skip collapsed を押すと、折りたたんだファイルを除いて検索する", async ({ page }) => {
+  test("検索は、Skip collapsed を外すまで、折りたたんだファイルでは探さない", async ({ page }) => {
     await showGeneratedDiff(page, 3);
     const first = page.locator('[data-file-path="src/file0.ts"]').first();
     await first.locator(".dv-file-header").click();
     await expect(first.locator("diffs-container")).toHaveCount(0);
 
     await page.keyboard.press("Control+f");
-    const skip = page.getByRole("button", { name: "Skip collapsed" });
-    await skip.click();
     await page.getByPlaceholder("Search in diff...").fill("sharedWord");
     await expect(page.getByText("1/2", { exact: true })).toBeVisible();
     await expect.poll(() => currentMatchText(page)).toBe("sharedWord");
     await expect(first.locator("diffs-container")).toHaveCount(0);
 
-    // 戻すと、折りたたんだファイルでも見つけて、開く
-    await skip.click();
+    // 外すと、折りたたんだファイルでも見つけて、開く
+    await page.getByRole("button", { name: "Skip collapsed" }).click();
     await expect(page.getByText("1/3", { exact: true })).toBeVisible();
     await expect(first.getByText("sharedWord")).toBeInViewport();
   });

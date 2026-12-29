@@ -35,7 +35,7 @@ export const useUiStore = create<UiState>((set) => ({
   setDiffOverflow: (overflow) => set({ diffOverflow: overflow }),
   expandUnchanged: false,
   setExpandUnchanged: (expand) => set({ expandUnchanged: expand }),
-  searchSkipsCollapsed: false,
+  searchSkipsCollapsed: true,
   setSearchSkipsCollapsed: (skip) => set({ searchSkipsCollapsed: skip }),
   tocOpen: false,
   setTocOpen: (open) => set({ tocOpen: open }),
