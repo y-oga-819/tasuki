@@ -2,6 +2,7 @@ pub mod cli;
 pub mod commands;
 pub mod error;
 pub mod git;
+pub mod instance;
 pub mod lsp;
 pub mod pty;
 pub mod state;
@@ -24,6 +25,10 @@ pub fn run() {
     let cli_args = cli::parse_cli_args(&args);
 
     let repo_path = resolve_repo_root();
+    let Some(_instance_lock) = instance::lock(&repo_path) else {
+        eprintln!("Tasuki is already open for this repository.");
+        return;
+    };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())

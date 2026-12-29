@@ -15,9 +15,34 @@ review_file() {
   echo "/tmp/tasuki/$(basename "$(dirname "$common_dir")")/$(git rev-parse --abbrev-ref HEAD)/review.json"
 }
 
-# 理由は標準エラーに出す。git がそのまま Claude Code に見せる
+# 止めたコミットに入るはずだった中身。Tasuki が読む
+pending_commit() { echo "$(git rev-parse --absolute-git-dir)/tasuki/pending-commit.json"; }
+
+# git commit -a やファイル名を付けたコミットでは、入る中身は一時的な index にだけあり、
+# 止めると消える。あとで Tasuki が HEAD と比べられるように、tree にして残す
+save_pending_commit() {
+  local tree
+  tree=$(git write-tree) || return 0
+  mkdir -p "$(dirname "$(pending_commit)")"
+  printf '{"head":"%s","tree":"%s"}\n' "$(git rev-parse HEAD)" "$tree" >"$(pending_commit)"
+}
+
+# すでに開いていれば、2 つ目の Tasuki は何もせずに終わり、開いているほうが前に出る
+open_tasuki() {
+  command -v tasuki >/dev/null || return 1
+  # hook に渡された GIT_INDEX_FILE などは、このコミットだけのもの。Tasuki には渡さない
+  # shellcheck disable=SC2046
+  (unset $(git rev-parse --local-env-vars) && nohup tasuki </dev/null >/dev/null 2>&1 &)
+}
+
+# Tasuki を開いて、コミットを止める。理由は標準エラーに出す。git がそのまま Claude Code に見せる
 block() {
-  printf '%s\n' "$@" >&2
+  local next="Ask the user to review and approve them in Tasuki."
+  save_pending_commit
+  if open_tasuki; then
+    next="Tasuki is open for the user. Wait for their approval, then commit again."
+  fi
+  printf '%s\n' "$@" "  $next" >&2
   exit 1
 }
 
@@ -51,7 +76,7 @@ check_approvals() {
   review=$(review_file)
   if [ -f "$review" ] && [ "$(jq -r '.status // ""' "$review")" = "rejected" ]; then
     block "Tasuki: commit blocked - review was rejected." \
-      "  Address the review comments and get approval in Tasuki."
+      "  Address the review comments if you have not yet."
   fi
 
   # 承認した中身の記録 {"パス": "中身のハッシュ"}。書くのは Tasuki で、ここでは読むだけ
@@ -65,13 +90,12 @@ check_approvals() {
   if [ -n "$unapproved" ]; then
     block "Tasuki: commit blocked - these files are not approved, or changed after approval:" \
       "$(printf '%s\n' "$unapproved" | sed 's/^/  /')" \
-      "  Open Tasuki to review and approve them." \
-      "  If you already did, the staged content may be old: run git add and commit again."
+      "  If they were approved before, the staged content may be old: run git add and commit again."
   fi
 }
 
-# コメントの記録は、コミットできたら消す。承認の記録は残すので、分けてコミットできる
-if [ "$NAME" = post-commit ]; then rm -f "$(review_file)"; fi
+# コメントと止めたコミットの記録は、コミットできたら消す。承認の記録は残すので、分けてコミットできる
+if [ "$NAME" = post-commit ]; then rm -f "$(review_file)" "$(pending_commit)"; fi
 
 # リポジトリにもともとある hook を呼ぶ。Claude Code の設定から来た
 # core.hooksPath を外すと、もとの置き場所が分かる (husky などが変えていても同じ)
