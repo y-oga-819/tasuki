@@ -142,6 +142,8 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 |---------|------|--------|------|
 | `get_diff` | - | `DiffResult` | 未コミット変更（staged + working）を取得 |
 | `get_unapproved_diff` | - | `DiffResult` | まだ承認していない変更のみ取得 |
+| `get_pending_commit` | - | `PendingCommit?` | 止めたコミットの tree と、入らないファイルの数を取得 |
+| `get_pending_diff` | `unapproved` | `DiffResult` | 止めたコミットに入るはずだった変更を取得 |
 | `get_ref_diff` | `from_ref`, `to_ref` | `DiffResult` | 2 つの ref 間の差分を取得 |
 | `get_commit_diff` | `commit_ref` | `DiffResult` | 特定コミットの差分（vs 親）を取得 |
 | `get_log` | `max_count?` | `CommitInfo[]` | コミット履歴を取得 |
@@ -428,7 +430,7 @@ CommitGateData
 
 | 型 | 説明 |
 |----|------|
-| `DiffSource` | 差分取得元の指定（uncommitted / unapproved / commit / range） |
+| `DiffSource` | 差分取得元の指定（pending / uncommitted / commit / range）。pending と uncommitted には `unapproved` を重ねられる |
 | `DisplayMode` | 表示モード（diff / split） |
 | `LeftPaneMode` | 右ペイン内容（docs / terminal / review） |
 | `DiffLayout` | diff レイアウト（split / unified） |
