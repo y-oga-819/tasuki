@@ -992,6 +992,36 @@ export const mockDiffResult: DiffResult = {
   stats: computeStats(allFiles),
 };
 
+// format-helpers.ts を承認したあとに、AI が 1 行足したところ
+const changedAfterApproval: FileDiff = {
+  file: { ...addedFile.file, status: "modified", additions: 1, deletions: 0 },
+  hunks: [
+    {
+      header: "@@ -2,6 +2,7 @@",
+      old_start: 2,
+      old_lines: 6,
+      new_start: 2,
+      new_lines: 7,
+      lines: [
+        { origin: " ", old_lineno: 2, new_lineno: 2, content: " * Format a line range for display." },
+        { origin: " ", old_lineno: 3, new_lineno: 3, content: " */" },
+        { origin: " ", old_lineno: 4, new_lineno: 4, content: "export function formatLineRange(start: number, end: number): string {" },
+        { origin: "+", old_lineno: null, new_lineno: 5, content: "  if (start === end) return `L${start}`;" },
+        { origin: " ", old_lineno: 5, new_lineno: 6, content: "  return `L${start}-L${end}`;" },
+        { origin: " ", old_lineno: 6, new_lineno: 7, content: "}" },
+        { origin: " ", old_lineno: 7, new_lineno: 8, content: "" },
+      ],
+    },
+  ],
+  old_content: addedFile.new_content!.replace("  if (start === end) return `L${start}`;\n", ""),
+  new_content: addedFile.new_content,
+};
+
+export const mockUnapprovedDiffResult: DiffResult = {
+  files: [changedAfterApproval],
+  stats: computeStats([changedAfterApproval]),
+};
+
 export const mockStagedDiffResult: DiffResult = {
   files: stagedFiles,
   stats: computeStats(stagedFiles),

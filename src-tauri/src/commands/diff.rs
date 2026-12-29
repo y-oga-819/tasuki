@@ -23,6 +23,15 @@ pub async fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiEr
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
+/// まだ承認していない変更だけを取得する
+#[tauri::command]
+pub async fn get_unapproved_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiError> {
+    let repo_path = state.repo_path.clone();
+    tokio::task::spawn_blocking(move || git::get_unapproved_diff(&repo_path))
+        .await
+        .map_err(|e| TasukiError::Io(e.to_string()))?
+}
+
 /// ステージした変更だけを取得する
 #[tauri::command]
 pub async fn get_staged_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiError> {
