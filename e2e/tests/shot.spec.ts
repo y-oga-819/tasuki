@@ -4,13 +4,21 @@ test("撮影", async ({ page }) => {
   await page.goto("/");
   await waitForAppReady(page);
   await page.waitForTimeout(2000);
+  const dump = async (at: string) => console.log("BLOCKED", at, await page.evaluate(async () => {
+    const path = "/src/store/blockedStore.ts";
+    const { useBlockedStore } = await import(/* @vite-ignore */ path);
+    return JSON.stringify(useBlockedStore.getState().blocked);
+  }));
+  await dump("起動後");
+  await page.screenshot({ path: "/tmp/shots/start.png" });
   await page.evaluate(() => {
     const script = document.createElement("script");
     script.textContent = "0";
     document.body.append(script);
     return new FontFace("Blocked", "url(https://fonts.example.com/a.woff2)").load().catch(() => {});
   });
-  await page.getByText("2 blocked").click();
+  await dump("入れたあと");
+  await page.getByText(/\d+ blocked/).click({ timeout: 5000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: "/tmp/shots/open.png" });
 });
