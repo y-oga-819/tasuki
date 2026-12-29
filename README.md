@@ -102,3 +102,5 @@ npm run build         # 型の検査と、画面のビルド
 ## ライセンス
 
 [MIT](LICENSE)
+
+ターミナルの字には [JetBrains Mono](https://www.jetbrains.com/lp/mono/) を使っています（[SIL Open Font License](public/fonts/JetBrainsMono-OFL.txt)）。
