@@ -9,11 +9,8 @@ set -euo pipefail
 
 NAME=$(basename "$0")
 
-review_file() {
-  local common_dir
-  common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd)
-  echo "/tmp/tasuki/$(basename "$(dirname "$common_dir")")/$(git rev-parse --abbrev-ref HEAD)/review.json"
-}
+# 指摘と判定。Tasuki が書く
+review_file() { echo "$(git rev-parse --absolute-git-dir)/tasuki/review.json"; }
 
 # 止めたコミットに入るはずだった中身。Tasuki が読む
 pending_commit() { echo "$(git rev-parse --absolute-git-dir)/tasuki/pending-commit.json"; }

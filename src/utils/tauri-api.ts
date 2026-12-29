@@ -83,7 +83,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     // Commit gate APIs (no-op)
     case "write_commit_gate":
       console.log("[mock] writeCommitGate", args);
-      return "/tmp/tasuki/mock-repo/mock-branch/review.json" as T;
+      return "/mock-repo/.git/tasuki/review.json" as T;
     case "read_commit_gate":
       return null as T;
     case "clear_commit_gate":

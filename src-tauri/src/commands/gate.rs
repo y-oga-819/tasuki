@@ -7,34 +7,22 @@ use crate::error::TasukiError;
 use crate::git;
 use crate::state::AppState;
 
+/// 指摘と判定を書き出すファイル。git のディレクトリの中に、承認の記録と並べて置く
+pub const REVIEW_FILE: &str = "tasuki/review.json";
+
 /// ファイルに書き出すコミットゲートのデータ(v3)
 #[derive(Serialize)]
 struct CommitGate {
     version: u32,
     status: String,
     timestamp: String,
-    repository: String,
-    branch: String,
     threads: serde_json::Value,
     doc_threads: serde_json::Value,
 }
 
-/// コミットゲートのファイルのパスを作る: /tmp/tasuki/{repo}/{branch}/review.json
-pub fn gate_file_path(repo_name: &str, branch_name: &str) -> PathBuf {
-    PathBuf::from("/tmp/tasuki")
-        .join(repo_name)
-        .join(branch_name)
-        .join("review.json")
-}
-
-/// state から (リポジトリ名, ブランチ名) を取得する
-fn get_gate_context(state: &State<AppState>) -> Result<(String, String), TasukiError> {
-    let repo_path = state.repo_path.clone();
-    let info = git::get_repo_info(&repo_path)?;
-    let branch = info
-        .branch_name
-        .ok_or_else(|| TasukiError::Git("Not on a branch (detached HEAD)".to_string()))?;
-    Ok((info.repo_name, branch))
+/// 作業ツリーごとに分かれ、ブランチを切り替えても、コミットしていない変更と一緒に残る
+fn review_path(state: &State<AppState>) -> Result<PathBuf, TasukiError> {
+    Ok(git::open_repo(&state.repo_path)?.path().join(REVIEW_FILE))
 }
 
 /// コミットゲートのファイルを書く(v3: スレッド単位)。
@@ -45,9 +33,7 @@ pub async fn write_commit_gate(
     threads: String,
     doc_threads: String,
 ) -> Result<String, TasukiError> {
-    let (repo_name, branch) = get_gate_context(&state)?;
-    let path = gate_file_path(&repo_name, &branch);
-
+    let path = review_path(&state)?;
     let path_str = path.to_string_lossy().to_string();
 
     tokio::task::spawn_blocking(move || {
@@ -60,8 +46,6 @@ pub async fn write_commit_gate(
             version: 3,
             status,
             timestamp: chrono::Utc::now().to_rfc3339(),
-            repository: repo_name,
-            branch,
             threads: serde_json::from_str(&threads)
                 .map_err(|e| TasukiError::Io(format!("Invalid threads JSON: {}", e)))?,
             doc_threads: serde_json::from_str(&doc_threads)
@@ -96,8 +80,7 @@ pub async fn update_approvals(
 /// いまのコミットゲートのファイルを読む。なければ None を返す。
 #[tauri::command]
 pub async fn read_commit_gate(state: State<'_, AppState>) -> Result<Option<String>, TasukiError> {
-    let (repo_name, branch) = get_gate_context(&state)?;
-    let path = gate_file_path(&repo_name, &branch);
+    let path = review_path(&state)?;
 
     tokio::task::spawn_blocking(move || {
         if !path.exists() {
@@ -114,8 +97,7 @@ pub async fn read_commit_gate(state: State<'_, AppState>) -> Result<Option<Strin
 /// コミットゲートのファイルを消す
 #[tauri::command]
 pub async fn clear_commit_gate(state: State<'_, AppState>) -> Result<(), TasukiError> {
-    let (repo_name, branch) = get_gate_context(&state)?;
-    let path = gate_file_path(&repo_name, &branch);
+    let path = review_path(&state)?;
 
     tokio::task::spawn_blocking(move || {
         if path.exists() {
