@@ -301,4 +301,24 @@ test.describe("UX1: 差分レビュー", () => {
     await expect.poll(() => currentMatchText(page)).toBe("value4321 ");
     expect(await rows.count()).toBeLessThan(500);
   });
+
+  test("撮影: Expand のあと", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator('button.layout-btn[title="Unified view (stacked)"]').click();
+    const shoot = async (name: string) => {
+      const data = (await page.screenshot()).toString("base64");
+      for (let i = 0; i * 4000 < data.length; i++)
+        console.log(`SHOT:${name}:${i}:${data.slice(i * 4000, (i + 1) * 4000)}`);
+    };
+    const target = page.locator('[data-file-path="package.json"]').first();
+    await page.locator('[data-file-path="package-lock.json"] .dv-file-header').first().click();
+    await page.getByRole("button", { name: "Expand", exact: true }).click();
+    await page.waitForTimeout(500);
+    await target.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.waitForTimeout(1500);
+    await shoot("a");
+    await page.locator('[data-file-path="package-lock.json"]').first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(1500);
+    await shoot("b");
+  });
 });
