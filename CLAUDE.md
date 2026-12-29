@@ -133,6 +133,26 @@
 - [ ] ファイル変更を検知してdiffが自動更新される(ファイルウォッチャー)
 - [ ] レビューセッションがアプリ再起動後も復元される(.git/tasuki/review.jsonに保存)
 
+## PR に写真を貼る
+
+画面が変わる PR では、変わった所の写真を、PR の説明の「スクリーンショット」の下に貼る。
+貼るのは `.github/workflows/attach-screenshots.yml`。撮影用の PR(題名に「マージ禁止」、撮れたら close)の workflow から呼ぶ。
+
+```yaml
+  attach:
+    needs: shoot
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
+    with:
+      pr: 123 # 貼る先の PR
+```
+
+- `shoot` の job で撮り、PNG だけを `screenshots` という名前の artifact に入れる。PR のコードを動かすので、書き込む権限は渡さない
+- ファイル名が写真の説明になり、名前の順に並ぶ(例: `1_直す前.png`、`2_直したあと.png`)。10枚、1枚10MBまで
+- もう一度動かすと、写真だけが入れ替わる。ほかの文は変わらない
+
 ## 注意事項
 
 - Vitest は `environment: "node"` で動作する。ブラウザ API (`window`, `document` 等) を参照するコードにはガード (`typeof window !== "undefined"`) を入れること
