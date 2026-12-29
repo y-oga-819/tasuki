@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
+<script src="node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+<script src="sample.js"></script>
+<style>
+  /* tasuki の reset.css と同じ */
+  html, body { margin: 0; background: #0d1117; -webkit-font-smoothing: antialiased; }
+  #t { position: absolute; left: 8px; top: 8px; width: 744px; height: 484px; }
+  @font-face { font-family: JB; src: url(jb.ttf); }
+  @font-face { font-family: JB; font-weight: bold; src: url(jbb.ttf); }
+</style>
+<div id="t"></div>
+<script>
+const V = {
+  // 今の tasuki の設定(TerminalManager.ts)
+  now: { webgl: true, font: "SF Mono, Fira Code, Fira Mono, Roboto Mono, Menlo, Consolas, monospace", lh: 1.4 },
+  // 描画だけ DOM に替える
+  dom: { webgl: false, font: "SF Mono, Fira Code, Fira Mono, Roboto Mono, Menlo, Consolas, monospace", lh: 1.4 },
+  // WebGL のまま、字と行間を Ghostty にそろえる
+  webglJB: { webgl: true, font: "JB", lh: 1 },
+  // DOM にして、字と行間を Ghostty にそろえる
+  domJB: { webgl: false, font: "JB", lh: 1 },
+};
+const q = new URLSearchParams(location.search);
+const v = V[q.get("v") || "now"];
+// 右側のペインは比率で幅が決まるので、左端が小数の位置に来る
+document.getElementById("t").style.left = 8 + Number(q.get("dx") || 0) + "px";
+(async () => {
+  await Promise.all([document.fonts.load("13px JB"), document.fonts.load("bold 13px JB")]);
+  const term = new Terminal({
+    cols: 80, rows: 24, fontFamily: v.font, fontSize: 13, lineHeight: v.lh, allowProposedApi: true, cursorBlink: false,
+    theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#58a6ff", green: "#3fb950" },
+  });
+  const u = new Unicode11Addon.Unicode11Addon();
+  term.loadAddon(u); term.unicode.activeVersion = "11";
+  term.open(document.getElementById("t"));
+  let renderer = "dom";
+  if (v.webgl) {
+    try { term.loadAddon(new WebglAddon.WebglAddon(true)); renderer = "webgl"; } catch (e) { renderer = "webgl失敗: " + e; }
+  }
+  term.write(SAMPLE, () => setTimeout(() => {
+    const c = document.querySelectorAll(".xterm-screen canvas");
+    const pick = [...c].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    const d = term._core._renderService.dimensions;
+    const probe = document.createElement("canvas").getContext("2d");
+    const w = (f) => { probe.font = `100px ${f}, serif`; return probe.measureText("iiiWWW").width; };
+    window.RESULT = JSON.stringify({
+      renderer, dpr: devicePixelRatio, cell: d.css.cell, deviceCell: d.device.cell,
+      canvasLeft: pick && pick.getBoundingClientRect().left,
+      fonts: Object.fromEntries(["SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", "Menlo", "ui-monospace"].map((f) => [f, w(f) !== w("NoSuchFont")])),
+      devicePixelBox: (() => { try { new ResizeObserver(() => {}).observe(document.body, { box: "device-pixel-content-box" }); return true; } catch { return false; } })(),
+      webgpu: !!navigator.gpu,
+      png: pick && renderer === "webgl" ? pick.toDataURL() : null,
+    });
+  }, 700));
+})();
+</script>

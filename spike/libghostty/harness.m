@@ -1,0 +1,201 @@
+// libghostty(描画まで含むほう)と WKWebView の xterm.js を、同じ見本で並べて撮る。
+// 使い方: harness <出力先> <このフォルダの絶対パス>
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#import <IOSurface/IOSurface.h>
+#import <CoreImage/CoreImage.h>
+#import <ImageIO/ImageIO.h>
+#ifdef WITH_GHOSTTY
+#include "ghostty.h"
+#endif
+
+@interface WKWebView (Spi)
+- (void)_setOverrideDeviceScaleFactor:(CGFloat)f;
+@end
+
+static NSString *out, *dir;
+static void spin(double s) {
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:s];
+  while ([end timeIntervalSinceNow] > 0)
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+}
+static void savePNG(CGImageRef img, NSString *name) {
+  if (!img) { printf("NG   %s: no image\n", name.UTF8String); return; }
+  NSURL *u = [NSURL fileURLWithPath:[out stringByAppendingPathComponent:name]];
+  CGImageDestinationRef d = CGImageDestinationCreateWithURL((CFURLRef)u, CFSTR("public.png"), 1, NULL);
+  CGImageDestinationAddImage(d, img, NULL);
+  bool ok = CGImageDestinationFinalize(d);
+  printf("%s %s %zux%zu\n", ok ? "SAVE" : "NG  ", name.UTF8String, CGImageGetWidth(img), CGImageGetHeight(img));
+}
+static void screenshot(NSWindow *w, NSString *name) {
+  spin(0.5);
+  NSTask *t = [NSTask launchedTaskWithLaunchPath:@"/usr/sbin/screencapture"
+    arguments:@[@"-x", @"-o", [NSString stringWithFormat:@"-l%ld", (long)w.windowNumber], [out stringByAppendingPathComponent:name]]];
+  [t waitUntilExit];
+  printf("SHOT %s exit=%d\n", name.UTF8String, t.terminationStatus);
+}
+
+// ---- libghostty ----
+#ifdef WITH_GHOSTTY
+static ghostty_app_t app;
+static void wakeup(void *u) { dispatch_async(dispatch_get_main_queue(), ^{ if (app) ghostty_app_tick(app); }); }
+static bool action(ghostty_app_t a, ghostty_target_s t, ghostty_action_s x) { return false; }
+static ghostty_clipboard_read_result_e readClip(void *u, ghostty_clipboard_e c, void *s, const char *const *m, size_t n, bool b) { return GHOSTTY_CLIPBOARD_READ_UNAVAILABLE; }
+static void confirmClip(void *u, const ghostty_clipboard_confirm_s *c, void *s, ghostty_clipboard_request_e r) {}
+static void writeClip(void *u, ghostty_clipboard_e c, const ghostty_clipboard_content_s *x, size_t n, bool b) {}
+static void closeSurface(void *u, bool b) {}
+
+static bool startGhostty(const char *conf) {
+  ghostty_config_t c = ghostty_config_new();
+  ghostty_config_load_file(c, conf);
+  ghostty_config_finalize(c);
+  for (uint32_t i = 0; i < ghostty_config_diagnostics_count(c); i++)
+    printf("diag %s\n", ghostty_config_get_diagnostic(c, i).message);
+  ghostty_runtime_config_s rt = { .wakeup_cb = wakeup, .action_cb = action, .read_clipboard_cb = readClip,
+    .confirm_read_clipboard_cb = confirmClip, .write_clipboard_cb = writeClip, .close_surface_cb = closeSurface };
+  app = ghostty_app_new(&rt, c);
+  return app != NULL;
+}
+static ghostty_surface_t newSurface(NSView *v, double scale, NSString *cmd) {
+  ghostty_surface_config_s s = ghostty_surface_config_new();
+  s.platform_tag = GHOSTTY_PLATFORM_MACOS;
+  s.platform.macos.nsview = (__bridge void *)v;
+  s.scale_factor = scale;
+  s.command = cmd.UTF8String;
+  s.working_directory = dir.UTF8String;
+  ghostty_surface_t f = ghostty_surface_new(app, &s);
+  if (!f) { printf("NG   ghostty_surface_new\n"); return NULL; }
+  ghostty_surface_set_content_scale(f, scale, scale);
+  ghostty_surface_set_size(f, v.bounds.size.width * scale, v.bounds.size.height * scale);
+  ghostty_surface_set_focus(f, true);
+  return f;
+}
+static void dumpSurface(NSView *v, NSString *name) {
+  id c = v.layer.contents;
+  if (!c || CFGetTypeID((__bridge CFTypeRef)c) != IOSurfaceGetTypeID()) { printf("NG   %s: contents=%s\n", name.UTF8String, [[c description] UTF8String]); return; }
+  CIImage *ci = [CIImage imageWithIOSurface:(__bridge IOSurfaceRef)c];
+  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGImageRef img = [[CIContext context] createCGImage:ci fromRect:ci.extent format:kCIFormatRGBA8 colorSpace:cs];
+  savePNG(img, name);
+}
+#endif
+static NSWindow *window(CGFloat w, CGFloat h) {
+  NSWindow *n = [[NSWindow alloc] initWithContentRect:NSMakeRect(40, 40, w, h) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+  n.releasedWhenClosed = NO;
+  [n makeKeyAndOrderFront:nil];
+  return n;
+}
+
+// ---- WKWebView ----
+static WKWebView *web(NSWindow *w, NSString *file, NSString *query, double scale) {
+  WKWebView *v = [[WKWebView alloc] initWithFrame:w.contentView.bounds configuration:[WKWebViewConfiguration new]];
+  v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  if (scale > 0) [v _setOverrideDeviceScaleFactor:scale];
+  [w.contentView addSubview:v];
+  NSURLComponents *c = [NSURLComponents componentsWithURL:[NSURL fileURLWithPath:[dir stringByAppendingPathComponent:file]] resolvingAgainstBaseURL:NO];
+  c.query = query;
+  [v loadFileURL:c.URL allowingReadAccessToURL:[NSURL fileURLWithPath:dir]];
+  return v;
+}
+static NSDictionary *result(WKWebView *v, NSString *label) {
+  __block NSDictionary *r = nil;
+  for (int i = 0; i < 60 && !r; i++) {
+    spin(0.25);
+    [v evaluateJavaScript:@"window.RESULT" completionHandler:^(id x, NSError *e) {
+      if ([x isKindOfClass:NSString.class]) r = [NSJSONSerialization JSONObjectWithData:[x dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    }];
+  }
+  NSMutableDictionary *m = [r mutableCopy]; [m removeObjectForKey:@"png"];
+  NSData *j = m ? [NSJSONSerialization dataWithJSONObject:m options:NSJSONWritingSortedKeys error:nil] : nil;
+  printf("WEB  %s %s\n", label.UTF8String, j ? [[NSString alloc] initWithData:j encoding:NSUTF8StringEncoding].UTF8String : "NO RESULT");
+  return r;
+}
+
+int main(int argc, char **argv) {
+  @autoreleasepool {
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    out = @(argv[1]); dir = @(argv[2]);
+    [NSApplication sharedApplication];
+    NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
+    [NSApp finishLaunching];
+    [NSApp activateIgnoringOtherApps:YES];
+    spin(0.5);
+
+#ifndef WITH_GHOSTTY
+    // 1. xterm.js を、Retina と同じ 2 倍の細かさで描く
+    for (NSString *n in @[@"now", @"dom", @"webglJB", @"domJB"]) {
+      NSWindow *w = window(760, 500);
+      WKWebView *v = web(w, @"web.html", [@"v=" stringByAppendingString:n], 2);
+      NSDictionary *r = result(v, n);
+      NSString *p = r[@"png"];
+      if ([p isKindOfClass:NSString.class])
+        [[[NSData alloc] initWithBase64EncodedString:[p substringFromIndex:22] options:0] writeToFile:[out stringByAppendingFormat:@"/web-%@-canvas.png", n] atomically:YES];
+      __block BOOL done = NO;
+      [v takeSnapshotWithConfiguration:nil completionHandler:^(NSImage *i, NSError *e) {
+        savePNG([i CGImageForProposedRect:NULL context:nil hints:nil], [NSString stringWithFormat:@"web-%@-snap.png", n]); done = YES; }];
+      for (int i = 0; i < 100 && !done; i++) spin(0.1);
+      [w close];
+    }
+    // 2. 左端が小数の位置に来たときに、にじむか(実際の画面を撮る。画面は 1 倍)
+    for (NSString *dx in @[@"0", @"0.5"]) for (NSString *n in @[@"now", @"dom"]) {
+      NSWindow *w = window(760, 500);
+      WKWebView *v = web(w, @"web.html", [NSString stringWithFormat:@"v=%@&dx=%@", n, dx], 0);
+      result(v, [n stringByAppendingFormat:@" dx=%@", dx]);
+      screenshot(w, [NSString stringWithFormat:@"screen-%@-dx%@.png", n, dx]);
+      [w close];
+    }
+
+#else
+    // 3. libghostty で同じ見本を描く
+    if (ghostty_init(argc, argv) != 0) { printf("NG   ghostty_init\n"); return 1; }
+    NSString *cat = [NSString stringWithFormat:@"/bin/sh -c 'cat %@/sample.ans; sleep 600'", dir];
+    if (!startGhostty([dir stringByAppendingPathComponent:@"ghostty.conf"].UTF8String)) { printf("NG   ghostty_app_new\n"); return 1; }
+    {
+      NSWindow *w = window(760, 500);
+      NSView *h = [[NSView alloc] initWithFrame:NSMakeRect(8, 8, 744, 484)];
+      [w.contentView addSubview:h];
+      ghostty_surface_t s = newSurface(h, 2, cat);
+      if (s) {
+        spin(4); ghostty_surface_draw(s); spin(0.5);
+        ghostty_surface_size_s z = ghostty_surface_size(s);
+        printf("GHOSTTY cols=%d rows=%d cell=%ux%u\n", z.columns, z.rows, z.cell_width_px, z.cell_height_px);
+        dumpSurface(h, @"ghostty-default.png");
+        // 4. 変換中の文字(下線つき)を渡す
+        const char *pre = "にほんごの変換";
+        ghostty_surface_preedit(s, pre, strlen(pre)); spin(0.5); ghostty_surface_draw(s); spin(0.3);
+        double x, y, ww, hh; ghostty_surface_ime_point(s, &x, &y, &ww, &hh);
+        printf("IME  point=%.1f,%.1f size=%.1fx%.1f\n", x, y, ww, hh);
+        dumpSurface(h, @"ghostty-preedit.png");
+        ghostty_surface_free(s);
+      }
+      [w close];
+    }
+    // 5. WebView の右半分に重ねる。HTML のモーダルとの重なり順を見る
+    {
+      NSWindow *w = window(900, 560);
+      WKWebView *v = web(w, @"overlay.html", nil, 0);
+      NSView *h = [[NSView alloc] initWithFrame:NSMakeRect(450, 0, 450, 560 - 36)];
+      [w.contentView addSubview:h positioned:NSWindowAbove relativeTo:v];
+      ghostty_surface_t s = newSurface(h, w.backingScaleFactor, cat);
+      spin(3);
+      screenshot(w, @"overlay-1-normal.png");
+      [v evaluateJavaScript:@"document.body.classList.add('open')" completionHandler:nil];
+      spin(0.5);
+      screenshot(w, @"overlay-2-modal-hidden-behind.png");
+      h.hidden = YES; if (s) ghostty_surface_set_occlusion(s, false);
+      screenshot(w, @"overlay-3-native-hidden.png");
+      h.hidden = NO; [v evaluateJavaScript:@"document.body.classList.remove('open')" completionHandler:nil];
+      // 6. 外から文字を送る(Approve の結果を送るのと同じ)
+      ghostty_surface_t e = newSurface(h, w.backingScaleFactor, [NSString stringWithFormat:@"/bin/sh -c 'python3 %@/fake-claude.py %@/received.txt'", dir, out]);
+      spin(3);
+      const char *msg = "承認しました。コミットしてください。";
+      if (e) { ghostty_surface_text(e, msg, strlen(msg)); spin(0.3);
+        ghostty_input_key_s k = { .action = GHOSTTY_ACTION_PRESS, .keycode = 36, .text = "\r", .unshifted_codepoint = '\r' };
+        printf("KEY  enter handled=%d\n", ghostty_surface_key(e, k)); spin(1);
+        screenshot(w, @"overlay-4-sent.png"); }
+    }
+#endif
+    printf("DONE\n");
+    exit(0);
+  }
+}

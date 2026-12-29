@@ -1,0 +1,74 @@
+name: Spike libghostty (マージ禁止)
+
+on:
+  push:
+    branches: [spike/libghostty-embed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-libghostty
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: spike/libghostty
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: 環境
+        run: |
+          sw_vers; uname -m; xcodebuild -version; ls -d /Applications/Xcode*.app
+          system_profiler SPDisplaysDataType | head -30
+          mkdir -p out
+      - name: Ghostty v1.4.0 を取る
+        run: git clone -q --depth 1 --branch v1.4.0 https://github.com/ghostty-org/ghostty "$RUNNER_TEMP/ghostty"
+      - name: xterm.js の見本を用意する
+        run: |
+          npm init -y >/dev/null
+          npm i --no-audit --no-fund --ignore-scripts @xterm/xterm@6.0.0 @xterm/addon-webgl@0.19.0 @xterm/addon-unicode11@0.9.0
+          cp "$RUNNER_TEMP/ghostty/src/font/res/JetBrainsMonoNoNF-Regular.ttf" jb.ttf
+          cp "$RUNNER_TEMP/ghostty/src/font/res/JetBrainsMonoNerdFont-Bold.ttf" jbb.ttf
+          node gen-sample.mjs
+      - name: xterm.js を撮る
+        run: |
+          clang -fobjc-arc -O1 harness.m -o harness-web -framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO
+          ./harness-web "$PWD/out" "$PWD" 2>&1 | tee out/web.log
+      - uses: actions/cache@v6
+        id: kit
+        with:
+          path: spike/libghostty/GhosttyKit.xcframework
+          key: ghosttykit-v1.4.0-native-${{ runner.os }}-1
+      - name: libghostty をビルドする
+        if: steps.kit.outputs.cache-hit != 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install ziglang==0.17.0
+          cd "$RUNNER_TEMP/ghostty"
+          xcrun -f metal && xcrun metal --version || sudo xcodebuild -downloadComponent MetalToolchain
+          time "$RUNNER_TEMP/venv/bin/python" -m ziglang build -Demit-xcframework -Dxcframework-target=native -Demit-macos-app=false -Doptimize=ReleaseFast --summary failures
+          cp -R macos/GhosttyKit.xcframework "$GITHUB_WORKSPACE/spike/libghostty/"
+      - name: libghostty を撮る
+        run: |
+          find GhosttyKit.xcframework -type f | xargs ls -la
+          LIB=$(find GhosttyKit.xcframework -name '*.a'); INC=$(dirname "$(find GhosttyKit.xcframework -name ghostty.h | head -1)")
+          clang -fobjc-arc -O1 -DWITH_GHOSTTY -I"$INC" harness.m "$LIB" -o harness-ghostty -lc++ \
+            -framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO \
+            -framework Carbon -framework Metal -framework MetalKit -framework QuartzCore -framework CoreText -framework CoreVideo -framework GameController -framework UserNotifications
+          ls -la harness-ghostty
+          ./harness-ghostty "$PWD/out" "$PWD" 2>&1 | tee out/ghostty.log
+          cat out/received.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: spike/libghostty/out
+          retention-days: 7
