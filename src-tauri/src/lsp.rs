@@ -134,12 +134,16 @@ impl LspState {
         self.alive.load(Ordering::SeqCst)
     }
 
-    /// 言語サーバーを起動する。動いていれば何もしない。
-    pub fn start(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
+    /// 言語サーバーを使える状態にする。動いていれば何もせず、止まっていれば起動し直す。
+    pub async fn ensure_started(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
         if self.is_alive() {
             return Ok(());
         }
+        self.start(language_id, root_path)?;
+        self.initialize().await
+    }
 
+    fn start(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
         // 前のサーバーの後始末をする。途中で落ちたときも、プロセスや渡したファイルの記録が残っている
         self.stop();
 
@@ -205,8 +209,17 @@ impl LspState {
         Ok(())
     }
 
-    /// Send the initialize handshake and wait for the server to be ready.
-    pub async fn initialize(&self) -> Result<(), TasukiError> {
+    /// 言語サーバーと最初のやり取りをし、使えるようになるのを待つ。
+    /// 失敗したサーバーは使えないので止める。残すと、次から動いている扱いになる。
+    async fn initialize(&self) -> Result<(), TasukiError> {
+        let result = self.handshake().await;
+        if result.is_err() {
+            self.stop();
+        }
+        result
+    }
+
+    async fn handshake(&self) -> Result<(), TasukiError> {
         let root_uri = self.root_uri.lock().clone();
 
         let params = json!({
@@ -1144,6 +1157,21 @@ mod tests {
 
         assert!(!state.is_alive());
         assert!(state.pending.lock().is_empty());
+    }
+
+    #[tokio::test]
+    async fn 最初のやり取りに失敗したサーバーは_止める() {
+        let state = fake_server(
+            r#"read line
+            body='{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"no"}}'
+            printf 'Content-Length: %d\r\n\r\n%s' "${#body}" "$body"
+            exec sleep 60"#,
+        );
+
+        assert!(soon(state.initialize()).await.is_err());
+
+        assert!(!state.is_alive());
+        assert!(state.child.lock().is_none());
     }
 
     #[test]

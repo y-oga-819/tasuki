@@ -46,10 +46,7 @@ pub async fn lsp_start(
     app_state: State<'_, AppState>,
     language_id: String,
 ) -> Result<(), TasukiError> {
-    let root_path = app_state.repo_path.clone();
-    lsp.start(&language_id, &root_path)?;
-    lsp.initialize().await?;
-    Ok(())
+    lsp.ensure_started(&language_id, &app_state.repo_path).await
 }
 
 #[tauri::command]
@@ -120,10 +117,7 @@ pub async fn lsp_analyze_diff(
 
     let language = crate::lsp::detect_primary_language(&file_paths);
     if let Some(lang) = &language {
-        if !lsp.is_alive() {
-            lsp.start(lang, &root_path)?;
-            lsp.initialize().await?;
-        }
+        lsp.ensure_started(lang, &root_path).await?;
     } else {
         return Ok(vec![]);
     }
