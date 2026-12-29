@@ -25,6 +25,9 @@ export const HtmlDocument: React.FC<{ html: string; title: string; className?: s
       onLoad={(e) => {
         if (sent.current) return;
         sent.current = true;
+        // 背景を書いていない文書を、ブラウザで開いたときと同じ白い背景に出す。
+        // 最初から白くすると、暗い文書を開くたびにちらつくので、渡すときに付ける
+        e.currentTarget.style.backgroundColor = "#fff";
         // sandbox の中は送り先の名前を持たないので、"*" でしか渡せない
         e.currentTarget.contentWindow?.postMessage(html, "*");
       }}
