@@ -10,8 +10,8 @@ use crate::error::TasukiError;
 pub const DELETED: &str = "deleted";
 
 /// 承認した中身。パスごとに、最後に承認した中身のハッシュを持つ。
-/// コミットしても減らない。コミットしてよいかは hooks/tasuki-commit-gate.sh が
-/// 今の中身と比べて決める。
+/// コミットしても減らない。コミットしてよいかは hooks/tasuki-git-hooks/ の pre-commit が
+/// コミットされる中身と比べて決める。
 pub type Approvals = BTreeMap<String, String>;
 
 /// 作業ツリーにあるファイルの中身のハッシュ (git が中身に付ける番号)。

@@ -40,7 +40,7 @@ tasuki
 
 ## コミットゲート
 
-Claude Code が `git commit` を実行する前に、hook が変更したファイルを調べます。承認していないファイルや、承認したあとに中身が変わったファイルがあると、コミットを止めてファイル名を伝えます。
+Claude Code が動かした git がコミットを作る直前に、コミットされる中身を調べます。承認していないファイルや、承認したあとに中身が変わったファイルがあると、コミットを止めてファイル名を伝えます。自分でターミナルから実行した `git commit` は止まりません。
 
 承認はファイルの中身に付きます。コミットを分けても、失敗してやり直しても、ブランチを切り替えても、中身が同じなら承認し直す必要はありません。
 
@@ -50,14 +50,18 @@ Claude Code が `git commit` を実行する前に、hook が変更したファ�
 
    ```bash
    mkdir -p ~/.claude/hooks
-   cp hooks/tasuki-commit-gate.sh ~/.claude/hooks/
-   chmod +x ~/.claude/hooks/tasuki-commit-gate.sh
+   cp -R hooks/tasuki-git-hooks hooks/tasuki-commit-gate.sh ~/.claude/hooks/
    ```
 
 2. `~/.claude/settings.json` に次を足します。
 
    ```json
    {
+     "env": {
+       "GIT_CONFIG_COUNT": "1",
+       "GIT_CONFIG_KEY_0": "core.hooksPath",
+       "GIT_CONFIG_VALUE_0": "~/.claude/hooks/tasuki-git-hooks"
+     },
      "hooks": {
        "PreToolUse": [
          {
@@ -71,7 +75,9 @@ Claude Code が `git commit` を実行する前に、hook が変更したファ�
    }
    ```
 
-Tasuki を更新したときは、アプリをビルドし直してから、hook をもう一度コピーします。コミットゲートをやめるときは、`settings.json` に足した部分を消します。
+`env` は、Claude Code が動かす git にだけ、`tasuki-git-hooks` の hook を使わせます。リポジトリにもともとある hook（husky なども）は、Tasuki の検査のあとに続けて動きます。`tasuki-commit-gate.sh` は、`--no-verify` のように検査を飛ばすコミットを止めます。
+
+Tasuki を更新したときは、アプリをビルドし直してから、1 をもう一度行います。コミットゲートをやめるときは、`settings.json` に足した部分を消し、Claude Code を起動し直します。
 
 ## 開発
 
