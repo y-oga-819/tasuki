@@ -30,3 +30,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <App />
   </React.StrictMode>,
 );
+
+// 撮影用: 起動して少したったら、「Full file」のキーを押す
+setTimeout(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "o", bubbles: true })), 12000);

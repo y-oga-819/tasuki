@@ -1,0 +1,49 @@
+name: Mac 撮影 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - name: 撮る
+        run: |
+          APP="$PWD"; OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          newrepo() { R="$RUNNER_TEMP/$1"; mkdir -p "$R"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a; }
+          commit() { git add -A; git commit -qm init; }
+          shot() { "$APP/src-tauri/target/debug/tasuki" & P=$!; sleep 25; screencapture -x "$OUT/$1.png"; kill $P || true; sleep 2; }
+
+          newrepo values; for n in $(seq 1 100); do echo "export const value$n = $n; // 値 $n"; done > values.ts; commit
+          sed -i '' -e 's/value30 = 30;/value30 = 3000;/' -e 's/value80 = 80;/value80 = 8000;/' values.ts
+          shot values
+
+          newrepo lock; (echo "{"; for n in $(seq 1 400); do echo "  \"package-$n\": \"1.$n.0\","; done; echo '  "end": "1.0.0"'; echo "}") > package-lock.json; commit
+          sed -i '' 's/1\.200\.0/2.0.0/' package-lock.json
+          shot lock
+
+          newrepo big; for n in $(seq 1 40000); do echo "export const value$n = \"0123456789 0123456789 $n\";"; done > big.ts; ls -l big.ts; commit
+          sed -i '' 's/9 30000"/9 changed"/' big.ts; git diff --stat
+          shot big
+
+          newrepo renamed; for n in $(seq 1 60); do echo "export const value$n = $n; // 値 $n"; done > old-name.ts; commit
+          mv old-name.ts new-name.ts
+          shot renamed
+      - name: 写真をログに出す
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out"
+          for f in *.png; do sips -Z 1600 "$f" >/dev/null; echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done
