@@ -1,21 +1,27 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileDiff as PierreFileDiff, VirtualizerContext } from "@pierre/diffs/react";
-import { useUiStore } from "../store/uiStore";
+import { VirtualizerContext } from "@pierre/diffs/react";
 import type { FileDiff } from "../types";
-import { toPierreDiff } from "../utils/diff-utils";
-import { DIFF_METRICS, DiffVirtualizer } from "../utils/diff-virtualizer";
-import { PIERRE_LOOK } from "../utils/pierre-options";
+import { listChanges, stepChange } from "../utils/change-navigation";
+import { openCommentFormAtSelection } from "../utils/comment-form";
+import { DiffVirtualizer } from "../utils/diff-virtualizer";
+import { isTyping } from "../utils/keyboard";
+import * as api from "../utils/tauri-api";
+import { DiffBody } from "./DiffViewer";
 import { ErrorBoundary } from "./ErrorBoundary";
 import s from "./FullFileDialog.module.css";
 
+const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
+
 interface FullFileDialogProps {
   fileDiff: FileDiff;
+  /** 最初に見せる変更が、上から何番目か */
+  initialChange: number;
   onClose: () => void;
 }
 
 /** 1 つのファイルを、変わっていない行も含めて上から下まで読むダイアログ */
-export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, onClose }) => {
-  const { path, additions, deletions } = fileDiff.file;
+export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initialChange, onClose }) => {
+  const { path, status, additions, deletions } = fileDiff.file;
   const [virtualizer] = useState(() => new DiffVirtualizer());
   const scrollRef = useRef<HTMLDivElement>(null);
   const setScrollElement = useCallback(
@@ -27,15 +33,27 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, onClos
     [virtualizer],
   );
 
-  const pierreDiff = useMemo(() => toPierreDiff(fileDiff), [fileDiff]);
-  const diffStyle = useUiStore((s) => s.diffLayout);
-  const overflow = useUiStore((s) => s.diffOverflow);
-  // 全文を読むまでにファイルが変わると、差分の行しか出せない。そのときに開こうとすると、Pierre がエラーになる
-  const expandUnchanged = !pierreDiff.isPartial;
-  const options = useMemo(
-    () => ({ ...PIERRE_LOOK, diffStyle, overflow, expandUnchanged }),
-    [diffStyle, overflow, expandUnchanged],
+  // --- 変更の間の移動 ---
+  const changes = useMemo(() => listChanges(fileDiff), [fileDiff]);
+  const [index, setIndex] = useState(initialChange);
+  // 開いたまま差分が更新されて、変更が減ることがある
+  const current = Math.min(index, changes.length - 1);
+
+  const goTo = useCallback(
+    (step: 1 | -1) => {
+      const places = changes.map((change) => virtualizer.getPlace(change));
+      const next = stepChange(places, current, step);
+      setIndex(next);
+      if (changes[next]) virtualizer.scrollToLine(changes[next]);
+    },
+    [changes, current, virtualizer],
   );
+
+  // 開いたときに 1 回だけ、一覧で見ていた変更を出す
+  const initialTarget = useRef(changes[initialChange]);
+  useEffect(() => {
+    if (initialTarget.current) virtualizer.scrollToLine(initialTarget.current);
+  }, [virtualizer]);
 
   // 矢印キーですぐにスクロールできるようにし、閉じたら元の場所へ戻す
   useEffect(() => {
@@ -48,11 +66,17 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, onClos
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") onClose();
+      else if (e.key === "n") goTo(1);
+      else if (e.key === "N") goTo(-1);
+      else if (e.key === "c") openCommentFormAtSelection([fileDiff]);
+      else return;
+      e.preventDefault();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [fileDiff, goTo, onClose]);
 
   return (
     <div
@@ -71,6 +95,29 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, onClos
             {additions > 0 && <span className="stat-added">+{additions}</span>}
             {deletions > 0 && <span className="stat-deleted">-{deletions}</span>}
           </span>
+          <button type="button" className="layout-btn" title="Previous change (Shift+N)" onClick={() => goTo(-1)}>
+            Previous
+          </button>
+          <span className={s.count} aria-label="Current change">
+            {current + 1} / {changes.length}
+          </span>
+          <button type="button" className="layout-btn" title="Next change (n)" onClick={() => goTo(1)}>
+            Next
+          </button>
+          {isTauri && status !== "deleted" && (
+            <button
+              type="button"
+              className="layout-btn"
+              title="Open this change in Zed"
+              onClick={() => {
+                api
+                  .openInZed(path, changes[current]?.newLine)
+                  .catch((err) => console.error("Failed to open in Zed:", err));
+              }}
+            >
+              Zed
+            </button>
+          )}
           <button type="button" className={s.close} title="Close (Escape)" onClick={onClose}>
             &#x2715;
           </button>
@@ -79,7 +126,7 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, onClos
           <div data-file-path={path}>
             <ErrorBoundary>
               <VirtualizerContext.Provider value={virtualizer}>
-                <PierreFileDiff fileDiff={pierreDiff} options={options} metrics={DIFF_METRICS} />
+                <DiffBody fileDiff={fileDiff} showAllLines />
               </VirtualizerContext.Provider>
             </ErrorBoundary>
           </div>
