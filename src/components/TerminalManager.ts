@@ -5,14 +5,17 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import * as api from "../utils/tauri-api";
+import {
+  DEFAULT_CELL_WIDTH,
+  TERMINAL_FONT_FAMILY,
+  fontSizeForCellWidth,
+  loadTerminalFont,
+  stepCellWidth,
+} from "../utils/terminal-text";
 
 const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
-
-const DEFAULT_FONT_SIZE = 13;
-const MIN_FONT_SIZE = 8;
-const MAX_FONT_SIZE = 28;
 
 /**
  * Manages the XTerm.js instance lifecycle independently of React.
@@ -28,6 +31,7 @@ export class TerminalManager {
   private unlistenExit: (() => void) | null = null;
   private writeBuffer: string[] = [];
   private rafId: number | null = null;
+  private cellWidth = DEFAULT_CELL_WIDTH;
 
   /** Callbacks for React-managed search UI */
   private _onSearchToggle: ((visible: boolean) => void) | null = null;
@@ -92,10 +96,7 @@ export class TerminalManager {
         brightCyan: v("--term-bright-cyan") || "#56d4dd",
         brightWhite: v("--term-bright-white") || "#f0f6fc",
       },
-      fontFamily:
-        "SF Mono, Fira Code, Fira Mono, Roboto Mono, Menlo, Consolas, monospace",
-      fontSize: DEFAULT_FONT_SIZE,
-      lineHeight: 1.4,
+      fontSize: fontSizeForCellWidth(this.cellWidth),
       cursorBlink: true,
       allowProposedApi: true,
       scrollback: 10000,
@@ -183,20 +184,17 @@ export class TerminalManager {
       }
 
       if ((isMac ? e.metaKey : e.ctrlKey) && (e.key === "=" || e.key === "+")) {
-        term.options.fontSize = Math.min(term.options.fontSize! + 1, MAX_FONT_SIZE);
-        fitAddon.fit();
+        this.setCellWidth(stepCellWidth(this.cellWidth, 1));
         return false;
       }
 
       if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "-") {
-        term.options.fontSize = Math.max(term.options.fontSize! - 1, MIN_FONT_SIZE);
-        fitAddon.fit();
+        this.setCellWidth(stepCellWidth(this.cellWidth, -1));
         return false;
       }
 
       if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "0") {
-        term.options.fontSize = DEFAULT_FONT_SIZE;
-        fitAddon.fit();
+        this.setCellWidth(DEFAULT_CELL_WIDTH);
         return false;
       }
 
@@ -231,7 +229,8 @@ export class TerminalManager {
     });
 
     // Fit and spawn
-    await document.fonts.ready;
+    await loadTerminalFont();
+    term.options.fontFamily = TERMINAL_FONT_FAMILY;
     requestAnimationFrame(async () => {
       fitAddon.fit();
       if (!this.spawned) {
@@ -258,6 +257,13 @@ export class TerminalManager {
   /** Fit terminal to container */
   fit(): void {
     this.fitAddon?.fit();
+  }
+
+  private setCellWidth(cellWidth: number): void {
+    if (!this.term) return;
+    this.cellWidth = cellWidth;
+    this.term.options.fontSize = fontSizeForCellWidth(cellWidth);
+    this.fit();
   }
 
   /** Focus the terminal */
