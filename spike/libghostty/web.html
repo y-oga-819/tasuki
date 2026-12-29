@@ -62,6 +62,8 @@ if (v.thin) {
   if (v.webgl) {
     try { term.loadAddon(new WebglAddon.WebglAddon(true)); renderer = "webgl"; } catch (e) { renderer = "webgl失敗: " + e; }
   }
+  // 実際には、画面ができてからシェルが動くまで間があく。その間に WebGL が英数字を先に描いておく
+  await new Promise((r) => setTimeout(r, 800));
   term.write(SAMPLE, () => setTimeout(() => {
     const c = document.querySelectorAll(".xterm-screen canvas");
     const pick = [...c].sort((a, b) => b.width * b.height - a.width * a.height)[0];
