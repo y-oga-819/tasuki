@@ -496,6 +496,7 @@ impl LspState {
                 Self::match_lines_to_symbols(file_path, changed_lines, &symbols, &arrow_functions);
             all_methods.extend(methods);
         }
+        self.check_alive()?;
 
         // 渡されるファイルの順番は決まっていないので、毎回同じ並びにする
         all_methods.sort_by(|a, b| (&a.file_path, a.start_line).cmp(&(&b.file_path, b.start_line)));
@@ -552,11 +553,24 @@ impl LspState {
 
             on_progress(i + 1, total);
         }
+        self.check_alive()?;
 
         Ok(inspections)
     }
 
     // ---- Internal helpers ----
+
+    /// 解析の途中で言語サーバーが落ちていたら、失敗として返す。
+    /// 1件ずつの失敗は飛ばしているので、確かめないと「変わった関数はない」という結果に見える。
+    fn check_alive(&self) -> Result<(), TasukiError> {
+        if self.is_alive() {
+            Ok(())
+        } else {
+            Err(TasukiError::Lsp(
+                "Language server stopped. Reopen the Inspector to try again".to_string(),
+            ))
+        }
+    }
 
     fn send_notification(&self, method: &str, params: Value) {
         let msg = json!({
@@ -1172,6 +1186,17 @@ mod tests {
 
         assert!(!state.is_alive());
         assert!(state.child.lock().is_none());
+    }
+
+    #[tokio::test]
+    async fn 解析の途中でサーバーが落ちたら_変わった関数がない結果にせず_失敗にする() {
+        let state = fake_server("read line; exit 1");
+        let lines = ChangedLines { added: vec![0], deleted: vec![] };
+        let changed_files = HashMap::from([("src/app.tsx".to_string(), lines)]);
+
+        let result = soon(state.analyze_diff_from_changed(&changed_files, "/repo", |_, _| {})).await;
+
+        assert!(result.is_err());
     }
 
     #[test]
