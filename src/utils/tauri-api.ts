@@ -18,8 +18,6 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
   switch (cmd) {
     // 差分
     case "get_diff":
-    case "get_ref_diff":
-    case "get_commit_diff":
       return mockDiffResult as T;
     case "get_unapproved_diff":
       return mockUnapprovedDiffResult as T;
@@ -160,14 +158,6 @@ export async function getPendingCommit(): Promise<PendingCommit | null> {
 
 export async function getPendingDiff(unapproved: boolean): Promise<DiffResult> {
   return invoke<DiffResult>("get_pending_diff", { unapproved });
-}
-
-export async function getRefDiff(fromRef: string, toRef: string): Promise<DiffResult> {
-  return invoke<DiffResult>("get_ref_diff", { fromRef, toRef });
-}
-
-export async function getCommitDiff(commitRef: string): Promise<DiffResult> {
-  return invoke<DiffResult>("get_commit_diff", { commitRef });
 }
 
 export async function getLog(maxCount?: number): Promise<CommitInfo[]> {

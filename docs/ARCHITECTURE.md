@@ -131,8 +131,6 @@ src-tauri/src/
 | `get_unapproved_diff` | - | `DiffResult` | まだ承認していない変更のみ取得 |
 | `get_pending_commit` | - | `PendingCommit?` | 次のコミットに入る tree と、止めたコミットのものか、入らないファイルの数を取得 |
 | `get_pending_diff` | `unapproved` | `DiffResult` | 次のコミットに入る変更を取得 |
-| `get_ref_diff` | `from_ref`, `to_ref` | `DiffResult` | 2 つの ref 間の差分を取得 |
-| `get_commit_diff` | `commit_ref` | `DiffResult` | 特定コミットの差分（vs 親）を取得 |
 | `get_log` | `max_count?` | `CommitInfo[]` | コミット履歴を取得 |
 | `list_docs` | - | `string[]` | Markdown ドキュメント一覧を取得 |
 | `read_file` | `file_path` | `string` | ファイル内容を読み取り |
@@ -159,8 +157,6 @@ src-tauri/src/
 
 - **`get_uncommitted_diff`** — HEAD と index の差分 + index と working tree の差分をマージ
 - **`get_unapproved_diff`** — 承認した中身（承認していないファイルは HEAD）と working tree の差分
-- **`get_ref_diff`** — 任意の 2 つの tree 間の差分
-- **`get_commit_diff`** — コミットとその親 tree 間の差分
 
 `parse_diff` 関数で `git2::Diff` を独自の `DiffResult` 構造体にパースする。この過程で：
 - ファイルごとの追加・削除行数をカウント
@@ -411,7 +407,7 @@ CommitGateData
 
 | 型 | 説明 |
 |----|------|
-| `DiffSource` | 差分取得元の指定（pending / uncommitted / commit / range）。pending と uncommitted には `unapproved` を重ねられる |
+| `DiffSource` | 差分取得元の指定（pending / uncommitted）。pending と uncommitted には `unapproved` を重ねられる |
 | `DisplayMode` | 表示モード（diff / split） |
 | `LeftPaneMode` | 右ペイン内容（docs / terminal / review） |
 | `DiffLayout` | diff レイアウト（split / unified） |

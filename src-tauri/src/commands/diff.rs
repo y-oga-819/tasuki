@@ -54,31 +54,6 @@ pub async fn get_pending_diff(
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// 2つの ref の差分を取得する
-#[tauri::command]
-pub async fn get_ref_diff(
-    state: State<'_, AppState>,
-    from_ref: String,
-    to_ref: String,
-) -> Result<DiffResult, TasukiError> {
-    let repo_path = state.repo_path.clone();
-    tokio::task::spawn_blocking(move || git::get_ref_diff(&repo_path, &from_ref, &to_ref))
-        .await
-        .map_err(|e| TasukiError::Io(e.to_string()))?
-}
-
-/// 指定したコミットの差分を取得する
-#[tauri::command]
-pub async fn get_commit_diff(
-    state: State<'_, AppState>,
-    commit_ref: String,
-) -> Result<DiffResult, TasukiError> {
-    let repo_path = state.repo_path.clone();
-    tokio::task::spawn_blocking(move || git::get_commit_diff(&repo_path, &commit_ref))
-        .await
-        .map_err(|e| TasukiError::Io(e.to_string()))?
-}
-
 /// 最近のコミットログを取得する
 #[tauri::command]
 pub async fn get_log(

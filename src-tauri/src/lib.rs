@@ -56,8 +56,6 @@ pub fn run() {
             commands::get_unapproved_diff,
             commands::get_pending_commit,
             commands::get_pending_diff,
-            commands::get_ref_diff,
-            commands::get_commit_diff,
             commands::get_log,
             commands::list_docs,
             commands::read_file,

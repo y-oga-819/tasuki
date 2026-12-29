@@ -197,9 +197,7 @@ export type DiffSource =
   /** 次のコミットに入る変更 */
   | { type: "pending"; unapproved?: true }
   /** コミットしていない変更すべて。unapproved を付けると、まだ承認していない分だけにする */
-  | { type: "uncommitted"; unapproved?: true }
-  | { type: "commit"; ref: string }
-  | { type: "range"; from: string; to: string };
+  | { type: "uncommitted"; unapproved?: true };
 
 // ---- LSPサーバーと Inspector ----
 
