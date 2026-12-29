@@ -49,14 +49,23 @@ test.describe("UX1: 差分レビュー", () => {
   });
 
   test("Unapproved を押すと、承認のあとに変わった所だけが表示される", async ({ page }) => {
+    test.setTimeout(30000);
     const approved = page.locator('[data-file-path="src/components/DiffViewer.tsx"]');
     const changed = page.locator('[data-file-path="src/utils/format-helpers.ts"]');
     await expect(approved).toBeVisible();
+    const shoot = async (name: string) => {
+      await page.waitForTimeout(1500);
+      const shot = (await page.screenshot()).toString("base64");
+      for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${name}:${shot.slice(i, i + 4000)}`);
+    };
+    await page.getByText("format-helpers.ts", { exact: true }).first().click();
+    await shoot("all");
 
     await page.getByRole("button", { name: "Unapproved", exact: true }).click();
     await expect(approved).toHaveCount(0);
     // All では 24 行足したファイルだが、承認のあとに足したのは 1 行だけ
     await expect(changed.getByText("+1", { exact: true })).toBeVisible();
+    await shoot("unapproved");
 
     await page.getByRole("button", { name: "All", exact: true }).click();
     await expect(approved).toBeVisible();
