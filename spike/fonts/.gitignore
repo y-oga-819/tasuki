@@ -1,0 +1,8 @@
+node_modules
+*.ttf
+out
+package*.json
+fonts-*
+lig.js
+lig-entry.mjs
+sample.*

@@ -3,6 +3,7 @@ name: Spike libghostty (マージ禁止)
 on:
   push:
     branches: [spike/libghostty-embed]
+    paths: [spike/libghostty/**, spike/resize/**]
 
 permissions:
   contents: read

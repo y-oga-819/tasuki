@@ -1,0 +1,72 @@
+<!doctype html><html lang="ja"><meta charset="utf-8">
+<link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css">
+<script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
+<script src="node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
+<script src="lig.js"></script>
+<script src="sample.js"></script>
+<style>
+  /* tasuki の reset.css と同じ */
+  html, body { margin: 0; background: #0d1117; -webkit-font-smoothing: antialiased; }
+  #t { position: absolute; left: 8px; top: 8px; width: 744px; height: 564px; }
+  @font-face { font-family: JB; src: url(jb.ttf); }
+  @font-face { font-family: JB; font-weight: bold; src: url(jbb.ttf); }
+</style>
+<div id="t"></div>
+<script>
+const q = new URLSearchParams(location.search);
+// 1 つずつ変えられるように、設定をそのまま URL で受け取る
+const v = { webgl: true, font: q.get("font"), lh: Number(q.get("lh")), ls: Number(q.get("ls") || 0), thin: q.has("thin"), lig: q.has("lig") };
+// 右側のペインは比率で幅が決まるので、左端が小数の位置に来る
+document.getElementById("t").style.left = 8 + Number(q.get("dx") || 0) + "px";
+if (v.thin) {
+  // xterm.js の WebGL は、画面に付いていない canvas で字を描く。付いていないと
+  // CSS の -webkit-font-smoothing が届かず、WebKit は字を太らせる。隠した箱に付けて届かせる
+  const box = document.body.appendChild(document.createElement("div"));
+  box.style.display = "none";
+  const create = document.createElement.bind(document);
+  document.createElement = (name, o) => {
+    const e = create(name, o);
+    if (name === "canvas") box.append(e);
+    return e;
+  };
+}
+(async () => {
+  await Promise.all([document.fonts.load("13px JB"), document.fonts.load("bold 13px JB")]);
+  const term = new Terminal({
+    cols: 80, rows: 24, fontFamily: v.font, fontSize: 13, lineHeight: v.lh, letterSpacing: v.ls || 0, allowProposedApi: true, cursorBlink: false,
+    theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#58a6ff", green: "#3fb950" },
+  });
+  const u = new Unicode11Addon.Unicode11Addon();
+  term.loadAddon(u); term.unicode.activeVersion = "11";
+  term.open(document.getElementById("t"));
+  let renderer = "dom";
+  if (v.lig) term.loadAddon(new LigaturesAddon());
+  if (v.webgl) {
+    try { term.loadAddon(new WebglAddon.WebglAddon(true)); renderer = "webgl"; } catch (e) { renderer = "webgl失敗: " + e; }
+  }
+  // 実際には、画面ができてからシェルが動くまで間があく。その間に WebGL が英数字を先に描いておく
+  await new Promise((r) => setTimeout(r, 800));
+  term.write(SAMPLE, () => setTimeout(() => {
+    const c = document.querySelectorAll(".xterm-screen canvas");
+    const pick = [...c].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    const d = term._core._renderService.dimensions;
+    const probe = document.createElement("canvas").getContext("2d");
+    const w = (f) => { probe.font = `100px ${f}, serif`; return probe.measureText("iiiWWW").width; };
+    window.RESULT = JSON.stringify({
+      renderer, dpr: devicePixelRatio, cell: d.css.cell, deviceCell: d.device.cell,
+      canvasLeft: pick && pick.getBoundingClientRect().left,
+      fonts: Object.fromEntries(["SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", "Menlo", "ui-monospace"].map((f) => [f, w(f) !== w("NoSuchFont")])),
+      devicePixelBox: (() => { try { new ResizeObserver(() => {}).observe(document.body, { box: "device-pixel-content-box" }); return true; } catch { return false; } })(),
+      webgpu: !!navigator.gpu,
+      ja: (() => {
+        // 日本語が、実際にはどのフォントで描かれるか。候補を名指しした絵と、画素ごとに比べる
+        const draw = (f, attach) => { const c = document.createElement("canvas"); c.width = 300; c.height = 60; if (attach) document.body.append(c); const g = c.getContext("2d"); g.font = `40px ${f}`; g.fillText("直骨あ承認", 5, 45); const u = c.toDataURL(); c.remove(); return u; };
+        const base = `Menlo, monospace`, r = {};
+        for (const at of [false, true]) r[at ? "画面に付けた" : "付けない"] = ["Hiragino Sans", "Hiragino Kaku Gothic ProN", "Hiragino Kaku Gothic Pro", "Hiragino Mincho ProN", "Osaka", "PingFang SC", "PingFang TC", "YuGothic", "Apple SD Gothic Neo"].filter((f) => draw(`Menlo, "${f}"`, at) === draw(base, at));
+        return r;
+      })(),
+    });
+  }, 700));
+})();
+</script>
