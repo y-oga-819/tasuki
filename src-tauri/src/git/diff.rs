@@ -106,7 +106,7 @@ fn delta_to_status(delta: Delta) -> &'static str {
 }
 
 /// 作業ツリーと比べるときの設定。まだ git に入れていないファイルも出す
-fn workdir_options() -> DiffOptions {
+pub(super) fn workdir_options() -> DiffOptions {
     let mut opts = DiffOptions::new();
     opts.include_untracked(true);
     opts.recurse_untracked_dirs(true);
@@ -163,7 +163,7 @@ pub fn get_unapproved_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
 
 /// 比べる相手の中身の番号と mode。承認した中身があればそれを、なければ HEAD の中身を返す。
 /// どちらにもないか、消すことを承認していれば None。
-fn reviewed_content(
+pub(super) fn reviewed_content(
     repo: &Repository,
     head: Option<&Tree<'_>>,
     approvals: &Approvals,
@@ -186,7 +186,7 @@ fn reviewed_content(
     Some((entry.id(), entry.filemode() as u32))
 }
 
-fn index_entry(path: &Path, id: Oid, mode: u32) -> IndexEntry {
+pub(super) fn index_entry(path: &Path, id: Oid, mode: u32) -> IndexEntry {
     IndexEntry {
         ctime: IndexTime::new(0, 0),
         mtime: IndexTime::new(0, 0),
@@ -385,7 +385,7 @@ impl DiffParser {
 
 /// 差分の変更後の中身がある場所
 #[derive(Clone, Copy)]
-enum NewSide {
+pub(super) enum NewSide {
     /// 作業ツリーのファイル
     WorkingTree,
     /// git に保存した中身(index かコミット)
@@ -393,7 +393,7 @@ enum NewSide {
 }
 
 /// git2::Diff を DiffResult に変換する
-fn parse_diff(
+pub(super) fn parse_diff(
     repo: &Repository,
     diff: &mut git2::Diff,
     new_side: NewSide,
@@ -474,7 +474,11 @@ fn parse_diff(
 
 /// 変更後の中身のハッシュ。中身を読むより先に求めるので、読んでいる間にファイルが
 /// 変わっても、見ていない中身を承認したことにはならない。
-fn content_hash(repo: &Repository, delta: &git2::DiffDelta<'_>, path: &str) -> Option<String> {
+pub(super) fn content_hash(
+    repo: &Repository,
+    delta: &git2::DiffDelta<'_>,
+    path: &str,
+) -> Option<String> {
     if delta.status() == Delta::Deleted {
         return Some(DELETED.to_string());
     }

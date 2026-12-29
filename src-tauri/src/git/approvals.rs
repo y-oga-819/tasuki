@@ -60,8 +60,8 @@ fn write_record(repo: &Repository, name: &str, record: &Approvals) -> Result<(),
     write().map_err(|e| TasukiError::Io(format!("Cannot write approvals: {}", e)))
 }
 
-fn hash_in_head(head: Option<&Tree<'_>>, path: &str) -> String {
-    head.and_then(|tree| tree.get_path(Path::new(path)).ok())
+pub(super) fn hash_in_tree(tree: Option<&Tree<'_>>, path: &str) -> String {
+    tree.and_then(|tree| tree.get_path(Path::new(path)).ok())
         .map_or(DELETED.to_string(), |entry| entry.id().to_string())
 }
 
@@ -70,7 +70,7 @@ fn hash_in_head(head: Option<&Tree<'_>>, path: &str) -> String {
 pub(super) fn comparable_approvals(repo: &Repository, head: Option<&Tree<'_>>) -> Approvals {
     let heads = read_record(repo, HEADS);
     let mut approvals = read_record(repo, APPROVALS);
-    approvals.retain(|path, _| heads.get(path) == Some(&hash_in_head(head, path)));
+    approvals.retain(|path, _| heads.get(path) == Some(&hash_in_tree(head, path)));
     approvals
 }
 
@@ -113,7 +113,7 @@ pub fn update_approvals(
         let head = repo.head().and_then(|h| h.peel_to_tree()).ok();
         let mut heads = read_record(&repo, HEADS);
         for path in shown.keys() {
-            heads.insert(path.clone(), hash_in_head(head.as_ref(), path));
+            heads.insert(path.clone(), hash_in_tree(head.as_ref(), path));
         }
         write_record(&repo, HEADS, &heads)?;
         approvals.extend(shown);
@@ -124,12 +124,12 @@ pub fn update_approvals(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::git::{get_unapproved_diff, get_uncommitted_diff, DiffResult};
     use tempfile::TempDir;
 
-    fn git(dir: &Path, args: &[&str]) -> String {
+    pub(in crate::git) fn git(dir: &Path, args: &[&str]) -> String {
         let output = Command::new("git")
             .current_dir(dir)
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
@@ -140,7 +140,7 @@ mod tests {
         String::from_utf8(output.stdout).unwrap().trim().to_string()
     }
 
-    fn setup_repo() -> (TempDir, String) {
+    pub(in crate::git) fn setup_repo() -> (TempDir, String) {
         let dir = TempDir::new().unwrap();
         git(dir.path(), &["init", "-q"]);
         for name in ["edited.txt", "staged.txt", "gone.txt"] {
@@ -201,7 +201,7 @@ mod tests {
     }
 
     /// 変わった行を「パス 足したり消したりした行」の形で返す
-    fn changed_lines(diff: &DiffResult) -> Vec<String> {
+    pub(in crate::git) fn changed_lines(diff: &DiffResult) -> Vec<String> {
         let mut result = Vec::new();
         for f in &diff.files {
             for line in f
