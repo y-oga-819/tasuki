@@ -32,6 +32,9 @@ export const MarkdownViewer: React.FC = () => {
       return;
     }
 
+    // 読み込み中に別の文書へ切り替わったら、遅れて届いた中身は使わない
+    let cancelled = false;
+
     (async () => {
       try {
         let content: string;
@@ -46,6 +49,7 @@ export const MarkdownViewer: React.FC = () => {
         } else {
           content = await api.readFile(selectedDoc);
         }
+        if (cancelled) return;
         setDocContent(content);
         // 見出しから目次を作る(HTML ファイルでは作らない)
         if (isHtmlFile(selectedDoc)) {
@@ -64,9 +68,14 @@ export const MarkdownViewer: React.FC = () => {
           setTocItems(items);
         }
       } catch (err) {
+        if (cancelled) return;
         setDocContent(`*Error loading document: ${err}*`);
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [selectedDoc, docSource, setDocContent, diffResult]);
 
   // 目次の外を押すと閉じる
