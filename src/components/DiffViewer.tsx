@@ -269,6 +269,9 @@ function buildAnnotations(
   return annotations;
 }
 
+/** 帯の矢印を 1 回押したときに開く行数 */
+const EXPANSION_LINE_COUNT = 15;
+
 // --- Pierre のオプションを作る hook ---
 function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
@@ -294,7 +297,9 @@ function usePierreOptions(
     diffIndicators: "bars",
     lineDiffType: "word-alt",
     overflow,
-    hunkSeparators: "metadata",
+    // 省いた行の帯に矢印を出し、押すとその場で開く。全文がないファイルでは、矢印が出ない
+    hunkSeparators: "line-info",
+    expansionLineCount: EXPANSION_LINE_COUNT,
     // 差分に入っていない行は、1 行だけでも出さない(Pierre は、1 行なら開いて出す)
     collapsedContextThreshold: 0,
   }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);

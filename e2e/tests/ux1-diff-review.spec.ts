@@ -3,6 +3,10 @@ import {
   expect,
   waitForAppReady,
   refreshWithEditedFile,
+  showEditedFile,
+  expandArrow,
+  shownLineNumbers,
+  lineRange,
 } from "../fixtures/setup";
 import type { Page } from "@playwright/test";
 
@@ -141,6 +145,51 @@ test.describe("UX1: 差分レビュー", () => {
     expect(await newSide.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-line")))).toEqual(
       ["2", "3", "4", "5", "6", "7", "8"],
     );
+  });
+
+  test("帯の矢印を押すと、省いた行がその場で 15 行ずつ開く", async ({ page }) => {
+    await showEditedFile(page, [30, 80]);
+    const shown = () => shownLineNumbers(page);
+    const middleBand = page.getByText("43 unmodified lines").filter({ visible: true });
+    await expect(middleBand).toBeVisible();
+    await expect.poll(shown).toEqual([...lineRange(27, 33), ...lineRange(77, 83)]);
+
+    // ファイルの先頭の帯は変更のすぐ上から、末尾の帯は変更のすぐ下から開く
+    await expect(expandArrow(page, 0, "up")).toHaveCount(0);
+    await expandArrow(page, 0, "down").click();
+    await expect.poll(shown).toEqual([...lineRange(12, 33), ...lineRange(77, 83)]);
+    await expect(expandArrow(page, 2, "down")).toHaveCount(0);
+    await expandArrow(page, 2, "up").click();
+    await expect.poll(shown).toEqual([...lineRange(12, 33), ...lineRange(77, 98)]);
+    // 残りが 15 行より少なければ、全部開いて帯が消える
+    await expandArrow(page, 2, "up").click();
+    await expect.poll(shown).toEqual([...lineRange(12, 33), ...lineRange(77, 100)]);
+    await expect(expandArrow(page, 2, "up")).toHaveCount(0);
+
+    // 間の帯は、文字を押すと上と下から 15 行ずつ開く
+    await middleBand.click();
+    const opened = [...lineRange(12, 48), ...lineRange(62, 100)];
+    await expect.poll(shown).toEqual(opened);
+    const newSide = page.locator("code[data-additions] [data-line]");
+    expect(await newSide.allTextContents()).toEqual(
+      opened.map((n) => expect.stringContaining(`value${n} = ${n === 30 || n === 80 ? 1 : 0};`)),
+    );
+
+    // 並べ方を変えても、開いたまま
+    await page.getByRole("button", { name: "Unified", exact: true }).click();
+    await expect(page.locator("code[data-unified]")).toBeVisible();
+    await expect.poll(shown).toEqual(opened);
+  });
+
+  test("全文を読み込んでいないファイルの帯には、矢印が出ない", async ({ page }) => {
+    await showEditedFile(page, [30, 80], { hasContents: false });
+    const band = page.getByText("43 unmodified lines").filter({ visible: true });
+    await expect(band).toBeVisible();
+    await expect(page.locator("[data-expand-button]")).toHaveCount(0);
+
+    await band.click();
+    await expect(band).toBeVisible();
+    expect(await shownLineNumbers(page)).toEqual([...lineRange(27, 33), ...lineRange(77, 83)]);
   });
 
   test("Expand を押しても、全文を読み込んでいないファイルは、差分の行が読めるまま", async ({ page }) => {
