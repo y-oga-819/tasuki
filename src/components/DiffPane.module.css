@@ -13,8 +13,14 @@
   min-height: 0;
 }
 
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+}
+
 /* レイアウトと描画の範囲をファイルごとに区切り、ほかのファイルのレイアウトに影響させない */
-.scrollContainer > div > [data-file-path] {
+.file {
   contain: content;
 }
 

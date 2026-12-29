@@ -3,6 +3,7 @@ import { useDiffStore } from "../store/diffStore";
 import { useUiStore } from "../store/uiStore";
 import type { DiffResult } from "../types";
 import { searchDiff, type SearchMatch } from "../utils/diff-search";
+import type { DiffVirtualizer } from "../utils/diff-virtualizer";
 import { clearMatches, diffRoots, paintMatches } from "../utils/diff-search-highlight";
 import s from "./DiffSearchBar.module.css";
 
@@ -28,6 +29,7 @@ function scrollToRange(container: Element, range: Range) {
 
 interface DiffSearchBarProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  virtualizer: DiffVirtualizer;
   diffResult: DiffResult | null;
   /** 見つけた所のファイルを、描いて開いてもらう */
   onReveal: (filePath: string) => void;
@@ -36,6 +38,7 @@ interface DiffSearchBarProps {
 
 export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
   scrollContainerRef,
+  virtualizer,
   diffResult,
   onReveal,
   onClose,
@@ -87,7 +90,9 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
       }
       const range = paintMatches(container, matches, currentIndex);
       if (range) found = true;
-      if (range && jumping) scrollToRange(container, range);
+      if (!current || !jumping) return;
+      if (range) scrollToRange(container, range);
+      else virtualizer.scrollToLine(current);
     }
 
     paint();
@@ -107,7 +112,7 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
       clearTimeout(jumpTimer);
       observer.disconnect();
     };
-  }, [matches, current, currentIndex, onReveal, scrollContainerRef]);
+  }, [matches, current, currentIndex, onReveal, scrollContainerRef, virtualizer]);
 
   const navigate = (step: 1 | -1) => {
     if (matches.length === 0) return;
