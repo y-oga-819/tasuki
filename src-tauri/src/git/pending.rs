@@ -12,6 +12,9 @@ use super::diff::{DiffResult, NewSide};
 use super::repo::open_repo;
 use crate::error::TasukiError;
 
+/// 記録の置き場所。git のディレクトリの中に、hook が書く
+pub const PENDING_COMMIT: &str = "tasuki/pending-commit.json";
+
 /// hook が書く記録
 #[derive(Deserialize)]
 struct Record {
@@ -30,7 +33,7 @@ pub struct PendingCommit {
 
 /// HEAD と、止めたコミットの tree。止めたあとに HEAD が動いていれば、古い記録なので None
 fn head_and_pending(repo: &Repository) -> Option<(Tree<'_>, Tree<'_>)> {
-    let json = fs::read_to_string(repo.path().join("tasuki/pending-commit.json")).ok()?;
+    let json = fs::read_to_string(repo.path().join(PENDING_COMMIT)).ok()?;
     let record: Record = serde_json::from_str(&json).ok()?;
     let head = repo.head().ok()?.peel_to_commit().ok()?;
     if head.id().to_string() != record.head {
