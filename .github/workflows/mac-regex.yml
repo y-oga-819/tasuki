@@ -1,0 +1,28 @@
+name: Mac の正規表現の確認 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  regex:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 調べる
+        run: |
+          sw_vers; defaults read /Applications/Safari.app/Contents/Info.plist CFBundleShortVersionString || true
+          JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc; ls -l "$JSC"
+          for v in 4.0.2 4.8.2; do
+            D="$RUNNER_TEMP/$v"; mkdir -p "$D"; cp mac-regex.mjs "$D/t.mjs"; cd "$D"
+            npm init -y >/dev/null; npm install --ignore-scripts --no-audit --no-fund "shiki@$v" esbuild@0.25.0 >/dev/null
+            node node_modules/esbuild/install.js || true
+            npx esbuild t.mjs --bundle --format=iife --outfile=t.js --log-level=error
+            echo "== shiki $v node"; node t.js; echo "== shiki $v system jsc"; "$JSC" t.js
+            cd - >/dev/null
+          done
