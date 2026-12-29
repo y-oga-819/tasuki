@@ -275,15 +275,16 @@ export class TerminalManager {
    * 入力をシェルに送る。
    *
    * Rust は呼び出しを並べて動かすので、続けて呼ぶと順番が入れ替わることがある。
-   * 前の分を書き終えるまで待ち、その間に来た入力は、次にまとめて送る。
+   * 前の分を書き終えるまで待ち、その間に来た入力は、書き終わったらすぐ、まとめて送る。
    */
   private async sendInput(data: string): Promise<void> {
     this.pendingInput += data;
     if (this.sendingInput) return;
     this.sendingInput = true;
-    while (this.pendingInput) {
+    while (this.pendingInput !== "") {
       const input = this.pendingInput;
       this.pendingInput = "";
+      // 待つ間に来た入力は pendingInput にたまるので、終わったら while の条件をもう一度見る
       await api.writeTerminal(input).catch(() => {});
     }
     this.sendingInput = false;
