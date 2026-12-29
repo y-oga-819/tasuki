@@ -1,7 +1,6 @@
 use serde::Serialize;
 use tauri::State;
 
-use crate::cli::CliArgs;
 use crate::error::TasukiError;
 use crate::git::{self, CommitInfo, DiffResult, PendingCommit, RepoInfo};
 use crate::state::AppState;
@@ -143,12 +142,6 @@ pub async fn start_watching(
     let handle = watcher::start_watching(app_handle, repo_path)?;
     *watcher_guard = Some(handle);
     Ok(())
-}
-
-/// 起動時に渡された CLI 引数を取得する
-#[tauri::command]
-pub async fn get_cli_args(cli_args: State<'_, CliArgs>) -> Result<CliArgs, TasukiError> {
-    Ok(cli_args.inner().clone())
 }
 
 /// 変更の有無(HEAD の SHA と作業ツリーの状態)だけを調べる。

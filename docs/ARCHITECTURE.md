@@ -112,25 +112,13 @@ Tasuki は駅伝の「襷リレー」のように、AI と人間が作業を交�
 ```
 src-tauri/src/
 ├── main.rs       # エントリーポイント（lib::run() を呼ぶだけ）
-├── lib.rs        # CLI 引数パース、Tauri アプリ初期化
+├── lib.rs        # Tauri アプリ初期化
 ├── commands.rs   # Tauri コマンドハンドラ（フロントエンドとの橋渡し）
 ├── git.rs        # Git 操作の実装（git2-rs バインディング）
 ├── instance.rs   # 作業ツリーごとに 1 つだけ開くための鍵
 ├── watcher.rs    # ファイルシステム監視
 ├── pty.rs        # PTY（疑似端末）管理、xterm.js と連携するシェルセッション
 └── error.rs      # エラー型定義
-```
-
-### CLI 引数パース (`lib.rs`)
-
-アプリ起動時の引数を解析し、表示モードを決定する。`CliArgs` は Tauri のマネージド状態として保持され、フロントエンドから `get_cli_args` コマンドで取得できる。
-
-```
-tasuki                  → mode="uncommitted"
-tasuki HEAD~3           → mode="commit",  from_ref="HEAD~3"
-tasuki feature main     → mode="range",   from_ref="feature", to_ref="main"
-tasuki docs             → mode="docs"
-tasuki docs design.md   → mode="docs",    doc_file="design.md"
 ```
 
 ### Tauri コマンド一覧 (`commands.rs`)
@@ -150,7 +138,6 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 | `read_file` | `file_path` | `string` | ファイル内容を読み取り |
 | `start_watching` | - | `void` | ファイル監視を開始 |
 | `get_repo_path` | - | `string` | リポジトリパスを取得 |
-| `get_cli_args` | - | `CliArgs` | 起動時の CLI 引数を取得 |
 | `get_repo_info` | - | `RepoInfo` | リポジトリ名・ブランチ名・worktree 状態を取得 |
 | `get_head_sha` | - | `string` | HEAD コミットの SHA を取得 |
 | `get_diff_hash` | `diff_result` | `string` | diff の SHA-256 ハッシュを計算（変更検知用） |
@@ -440,22 +427,20 @@ CommitGateData
 
 ```
 1. main.rs → lib::run()
-2. CLI 引数パース → CliArgs 生成
-3. Tauri Builder 初期化
+2. Tauri Builder 初期化
    - プラグイン登録（clipboard, shell, dialog）
    - AppState（repo_path + watcher_handle）を Managed State に
    - PtyState を Managed State に
-   - CliArgs を Managed State に
    - コマンドハンドラ登録
-4. WebView 起動 → React アプリロード
-5. App.tsx の useEffect:
+3. WebView 起動 → React アプリロード
+4. App.tsx の useEffect:
    a. getRepoInfo() → repoInfo 設定（リポジトリ名、ブランチ名）
    b. getRepoPath() → repoPath 設定
    c. listDocs() → docFiles 設定、最初のドキュメントを選択
    d. listDesignDocs() → designDocs 設定
-6. useDiff hook: diffSource に基づいて差分を取得
-7. useFileWatcher: start_watching() でファイル監視開始
-8. useReviewPersistence: HEAD SHA + diff ハッシュでセッション復元を試行
+5. useDiff hook: diffSource に基づいて差分を取得
+6. useFileWatcher: start_watching() でファイル監視開始
+7. useReviewPersistence: HEAD SHA + diff ハッシュでセッション復元を試行
 ```
 
 ### レビューフロー
