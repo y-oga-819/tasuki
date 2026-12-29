@@ -49,11 +49,11 @@ test.describe("UX1: 差分レビュー", () => {
   });
 
   test("変更の前後に出る行は、git の差分と同じ", async ({ page }) => {
-    // 20 行のうち 10 行目を変えたファイル。git は前後 3 行ずつの、7〜13 行目を差分に入れる
+    // 20 行のうち 5 行目を変えたファイル。git は前後 3 行ずつの、2〜8 行目を差分に入れる
     await page.evaluate(() => {
       const text = (n: number) => `const value${n} = ${n};\n`;
-      const contents = (line10: string) =>
-        Array.from({ length: 20 }, (_, i) => (i === 9 ? line10 : text(i + 1))).join("");
+      const contents = (line5: string) =>
+        Array.from({ length: 20 }, (_, i) => (i === 4 ? line5 : text(i + 1))).join("");
       const same = (n: number) => ({ origin: " ", old_lineno: n, new_lineno: n, content: text(n) });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).__zustandStore.getState().setDiffResult({
@@ -70,16 +70,16 @@ test.describe("UX1: 差分レビュー", () => {
             },
             hunks: [
               {
-                header: "@@ -7,7 +7,7 @@",
-                old_start: 7,
+                header: "@@ -2,7 +2,7 @@",
+                old_start: 2,
                 old_lines: 7,
-                new_start: 7,
+                new_start: 2,
                 new_lines: 7,
                 lines: [
-                  ...[7, 8, 9].map(same),
-                  { origin: "-", old_lineno: 10, new_lineno: null, content: "before\n" },
-                  { origin: "+", old_lineno: null, new_lineno: 10, content: "after\n" },
-                  ...[11, 12, 13].map(same),
+                  ...[2, 3, 4].map(same),
+                  { origin: "-", old_lineno: 5, new_lineno: null, content: "before\n" },
+                  { origin: "+", old_lineno: null, new_lineno: 5, content: "after\n" },
+                  ...[6, 7, 8].map(same),
                 ],
               },
             ],
@@ -94,7 +94,7 @@ test.describe("UX1: 差分レビュー", () => {
     const newSide = page.locator("code[data-additions] [data-line]");
     await expect(newSide.filter({ hasText: "after" })).toBeVisible();
     expect(await newSide.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-line")))).toEqual(
-      ["7", "8", "9", "10", "11", "12", "13"],
+      ["2", "3", "4", "5", "6", "7", "8"],
     );
   });
 
