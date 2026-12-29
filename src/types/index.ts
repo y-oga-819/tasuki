@@ -166,17 +166,19 @@ export interface ChangeStatus {
   has_changes: boolean;
 }
 
-/** 止めたコミット */
+/** 次のコミットに入る中身 */
 export interface PendingCommit {
-  /** 入るはずだった中身の番号。別のコミットを止めると変わる */
+  /** 中身の番号。中身が変わると変わる */
   tree: string;
+  /** 止めたコミットのものか。今の stage なら false */
+  blocked: boolean;
   /** 変わっているのに、このコミットには入らないファイルの数 */
   left_out: number;
 }
 
 /** Diff source specification */
 export type DiffSource =
-  /** 止めたコミットに入るはずだった変更 */
+  /** 次のコミットに入る変更 */
   | { type: "pending"; unapproved?: true }
   /** コミットしていない変更すべて。unapproved を付けると、まだ承認していない分だけにする */
   | { type: "uncommitted"; unapproved?: true }

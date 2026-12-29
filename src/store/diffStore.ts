@@ -49,15 +49,21 @@ export const useDiffStore = create<DiffState>((set, get) => ({
       .switchCommentForm(JSON.stringify(get().diffSource), JSON.stringify(source));
     set({ diffSource: source });
   },
-  // コミットが止まったら、入るはずだった中身に切り替える。コミットできたら元に戻す
+  // コミットが止まったら、入るはずだった中身に切り替える。コミットできたら元に戻す。
+  // 今の stage が変わっただけなら、読んでいる途中の差分は変えず、更新を促す
   pendingCommit: null,
   setPendingCommit: (pending) => {
     const { pendingCommit: previous, diffSource, setDiffSource } = get();
     set({ pendingCommit: pending });
-    if (pending && pending.tree !== previous?.tree) {
+    const changed = pending?.tree !== previous?.tree;
+    if (pending?.blocked && (changed || !previous?.blocked)) {
       setDiffSource({ type: "pending" });
-    } else if (!pending && diffSource.type === "pending") {
-      setDiffSource({ type: "uncommitted" });
+    } else if (diffSource.type === "pending") {
+      if (!pending || (previous?.blocked && !pending.blocked)) {
+        setDiffSource({ type: "uncommitted" });
+      } else if (changed) {
+        set({ isStale: true });
+      }
     }
   },
 

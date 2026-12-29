@@ -171,6 +171,14 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(summary).toBeHidden();
   });
 
+  test("コミットが止まっていなくても、Staged で今の stage を見られる", async ({ page }) => {
+    const leftOut = page.locator('[data-file-path="src/hooks/useFileWatcher.ts"]');
+    await expect(leftOut.first()).toBeAttached();
+    await page.getByRole("button", { name: "Staged", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Not staged: 3" })).toBeVisible();
+    await expect(leftOut).toHaveCount(0);
+  });
+
   test("ファイルが変わったあとに更新すると、新しい中身が表示される", async ({ page }) => {
     const filePath = "src/components/DiffViewer.tsx";
     const diff = page.locator(`[data-file-path="${filePath}"]`);

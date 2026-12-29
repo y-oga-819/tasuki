@@ -129,19 +129,32 @@ describe("useDiffStore", () => {
 
   it("コミットが止まると入るはずだった中身に切り替え、コミットできると元に戻す", () => {
     const { setPendingCommit } = useDiffStore.getState();
-    setPendingCommit({ tree: "1", left_out: 0 });
+    setPendingCommit({ tree: "1", blocked: false, left_out: 0 });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "uncommitted" });
+    setPendingCommit({ tree: "1", blocked: true, left_out: 0 });
     expect(useDiffStore.getState().diffSource).toEqual({ type: "pending" });
-    setPendingCommit(null);
+    setPendingCommit({ tree: "1", blocked: false, left_out: 0 });
     expect(useDiffStore.getState().diffSource).toEqual({ type: "uncommitted" });
   });
 
   it("別のコミットが止まるまでは、自分で選んだ表示を変えない", () => {
     const { setPendingCommit, setDiffSource } = useDiffStore.getState();
-    setPendingCommit({ tree: "1", left_out: 0 });
+    setPendingCommit({ tree: "1", blocked: true, left_out: 0 });
     setDiffSource({ type: "uncommitted" });
-    setPendingCommit({ tree: "1", left_out: 2 });
+    setPendingCommit({ tree: "1", blocked: true, left_out: 2 });
     expect(useDiffStore.getState().diffSource).toEqual({ type: "uncommitted" });
-    setPendingCommit({ tree: "2", left_out: 0 });
+    setPendingCommit({ tree: "2", blocked: true, left_out: 0 });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "pending" });
+  });
+
+  it("今の stage を見ているときに stage が変わると、差分は変えずに更新を促す", () => {
+    const { setPendingCommit, setDiffSource } = useDiffStore.getState();
+    setPendingCommit({ tree: "1", blocked: false, left_out: 0 });
+    setDiffSource({ type: "pending" });
+    setPendingCommit({ tree: "1", blocked: false, left_out: 1 });
+    expect(useDiffStore.getState().isStale).toBe(false);
+    setPendingCommit({ tree: "2", blocked: false, left_out: 0 });
+    expect(useDiffStore.getState().isStale).toBe(true);
     expect(useDiffStore.getState().diffSource).toEqual({ type: "pending" });
   });
 });

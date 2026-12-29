@@ -1,9 +1,10 @@
-//! 止めたコミットに入るはずだった中身の差分。
-//! hooks/tasuki-git-hooks/ の pre-commit が、コミットを止めたときに記録を残す。
+//! 次のコミットに入る中身の差分。
+//! コミットを止めたときは、hooks/tasuki-git-hooks/ の pre-commit が残した記録を使う。
+//! 止めたコミットがなければ、今の stage を使う。
 
 use std::fs;
 
-use git2::{Index, Repository, Tree};
+use git2::{Index, Oid, Repository, Tree};
 use serde::{Deserialize, Serialize};
 
 use super::approvals::{comparable_approvals, hash_in_tree};
@@ -22,31 +23,42 @@ struct Record {
     tree: String,
 }
 
-/// 止めたコミット
+/// 次のコミットに入る中身
 #[derive(Debug, Serialize)]
 pub struct PendingCommit {
-    /// 入るはずだった中身の番号。別のコミットを止めると変わる
+    /// 中身の番号。中身が変わると変わる
     pub tree: String,
+    /// 止めたコミットのものか。今の stage なら false
+    pub blocked: bool,
     /// 変わっているのに、このコミットには入らないファイルの数
     pub left_out: usize,
 }
 
-/// HEAD と、止めたコミットの tree。止めたあとに HEAD が動いていれば、古い記録なので None
-fn head_and_pending(repo: &Repository) -> Option<(Tree<'_>, Tree<'_>)> {
+/// 止めたコミットの tree。止めたあとに HEAD が動いていれば、古い記録なので None
+fn blocked_tree(repo: &Repository, head: Oid) -> Option<Oid> {
     let json = fs::read_to_string(repo.path().join(PENDING_COMMIT)).ok()?;
     let record: Record = serde_json::from_str(&json).ok()?;
-    let head = repo.head().ok()?.peel_to_commit().ok()?;
-    if head.id().to_string() != record.head {
-        return None;
-    }
-    let pending = repo.find_tree(record.tree.parse().ok()?).ok()?;
-    Some((head.tree().ok()?, pending))
+    let tree = record.tree.parse().ok()?;
+    (head.to_string() == record.head && repo.find_tree(tree).is_ok()).then_some(tree)
 }
 
-/// 止めたコミットがあるかを調べる
+/// HEAD の tree と、次のコミットに入る tree と、それが止めたコミットのものか。
+/// まだコミットがないときと、マージの衝突が残っていて tree を作れないときは None
+fn head_and_pending(repo: &Repository) -> Option<(Tree<'_>, Tree<'_>, bool)> {
+    let head = repo.head().ok()?.peel_to_commit().ok()?;
+    let blocked = blocked_tree(repo, head.id());
+    let pending = match blocked {
+        Some(tree) => tree,
+        None => repo.index().ok()?.write_tree().ok()?,
+    };
+    let pending = repo.find_tree(pending).ok()?;
+    Some((head.tree().ok()?, pending, blocked.is_some()))
+}
+
+/// 次のコミットに入る中身があるかを調べる
 pub fn get_pending_commit(repo_path: &str) -> Result<Option<PendingCommit>, TasukiError> {
     let repo = open_repo(repo_path)?;
-    let Some((head, pending)) = head_and_pending(&repo) else {
+    let Some((head, pending, blocked)) = head_and_pending(&repo) else {
         return Ok(None);
     };
     let mut opts = workdir_options();
@@ -66,15 +78,19 @@ pub fn get_pending_commit(repo_path: &str) -> Result<Option<PendingCommit>, Tasu
         })
         .count();
     let tree = pending.id().to_string();
-    Ok(Some(PendingCommit { tree, left_out }))
+    Ok(Some(PendingCommit {
+        tree,
+        blocked,
+        left_out,
+    }))
 }
 
-/// 止めたコミットに入るはずだった変更を取得する。
+/// 次のコミットに入る変更を取得する。
 /// `unapproved` なら、承認したことのあるファイルは、承認した中身と比べる。
 pub fn get_pending_diff(repo_path: &str, unapproved: bool) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
-    let (head, pending) =
-        head_and_pending(&repo).ok_or_else(|| TasukiError::Git("No blocked commit".to_string()))?;
+    let (head, pending, _) = head_and_pending(&repo)
+        .ok_or_else(|| TasukiError::Git("Cannot read the staged changes".to_string()))?;
     let mut diff = repo.diff_tree_to_tree(Some(&head), Some(&pending), None)?;
 
     if unapproved {
@@ -115,7 +131,6 @@ mod tests {
     fn 止めたコミットに入る中身だけを出し_入らないファイルを数える() {
         let (dir, repo_path) = setup_repo();
         let write = |name: &str, body: &str| fs::write(dir.path().join(name), body).unwrap();
-        assert!(get_pending_commit(&repo_path).unwrap().is_none());
 
         write("staged.txt", "入る\n");
         fs::remove_file(dir.path().join("gone.txt")).unwrap();
@@ -166,7 +181,22 @@ mod tests {
         fs::write(dir.path().join("edited.txt"), "2\n").unwrap();
         git(dir.path(), &["add", "-A"]);
         block_commit(dir.path());
+        assert!(get_pending_commit(&repo_path).unwrap().unwrap().blocked);
         git(dir.path(), &["commit", "-qm", "x"]);
-        assert!(get_pending_commit(&repo_path).unwrap().is_none());
+        assert!(!get_pending_commit(&repo_path).unwrap().unwrap().blocked);
+    }
+
+    #[test]
+    fn 止めたコミットがなければ_今の_stage_を出す() {
+        let (dir, repo_path) = setup_repo();
+        fs::write(dir.path().join("edited.txt"), "1\n").unwrap();
+        git(dir.path(), &["add", "edited.txt"]);
+        fs::write(dir.path().join("new.txt"), "入らない\n").unwrap();
+
+        let pending = get_pending_commit(&repo_path).unwrap().unwrap();
+        assert_eq!((pending.blocked, pending.left_out), (false, 1));
+        let diff = get_pending_diff(&repo_path, false).unwrap();
+        let paths: Vec<_> = diff.files.iter().map(|f| &f.file.path).collect();
+        assert_eq!(paths, ["edited.txt"]);
     }
 }
