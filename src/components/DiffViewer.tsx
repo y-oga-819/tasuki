@@ -19,6 +19,7 @@ const isMac =
 import type { FileDiff, ReviewThread } from "../types";
 import { getCodeSnippet, toPierreDiff } from "../utils/diff-utils";
 import { DIFF_METRICS } from "../utils/diff-virtualizer";
+import { withdrawApproval } from "../utils/review-file";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
 
@@ -145,6 +146,9 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
                 created_at: Date.now(),
                 author: "human",
               });
+              withdrawApproval(filePath).catch((err) =>
+                console.error("Failed to withdraw approval:", err),
+              );
               setCommentFormTarget(null);
               setLineSelection(null);
             }}

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { useReviewStore } from "../store/reviewStore";
 import type { ReviewComment, DocComment } from "../types";
 
@@ -100,6 +100,24 @@ describe("useReviewStore - スレッド", () => {
     const thread = useReviewStore.getState().getFileThreads("src/App.tsx")[0];
     expect(thread.resolved).toBe(true);
     expect(thread.resolved_at).toBeTypeOf("number");
+  });
+
+  it("resolveFiles で、そのファイルの指摘だけが解決になり、取り消すと戻る", () => {
+    const store = useReviewStore.getState;
+    store().addThread("src/App.tsx", makeComment({ id: "c1" }));
+    store().addThread("src/App.tsx", makeComment({ id: "c2" }));
+    store().addThread("src/other.ts", makeComment({ id: "c3", file_path: "src/other.ts" }));
+    const resolved = () => store().getAllThreads().filter((t) => t.resolved).map((t) => t.root.id);
+
+    // 先に 1 件ずつ解決にした指摘は、承認を取り消しても戻さない
+    vi.spyOn(Date, "now").mockReturnValueOnce(1);
+    store().resolveThread("c1");
+    expect(resolved()).toEqual(["c1"]);
+
+    store().resolveFiles(["src/App.tsx"]);
+    expect(resolved()).toEqual(["c1", "c2"]);
+    store().reopenLastResolved();
+    expect(resolved()).toEqual(["c1"]);
   });
 
   it("unresolveThread で、resolved が false に戻る", () => {

@@ -16,6 +16,12 @@ interface ReviewState {
   addThread: (filePath: string, root: ReviewComment) => void;
   addReply: (threadId: string, body: string, author?: "human" | "claude") => void;
   resolveThread: (threadId: string) => void;
+  /** 承認したファイルに残っている指摘を、まとめて解決にする */
+  resolveFiles: (filePaths: string[]) => void;
+  /** 承認を取り消したときに、その承認で解決にした指摘を戻す */
+  reopenLastResolved: () => void;
+  /** 最後に resolveFiles を呼んだ時刻 */
+  lastResolvedAt: number | null;
   unresolveThread: (threadId: string) => void;
   removeThread: (threadId: string) => void;
   getFileThreads: (filePath: string) => ReviewThread[];
@@ -133,6 +139,29 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         resolved_at: Date.now(),
       })),
     })),
+
+  resolveFiles: (filePaths) =>
+    set((state) => {
+      const now = Date.now();
+      const threads = state.getAllThreads().map((t) =>
+        !t.resolved && filePaths.includes(t.root.file_path)
+          ? { ...t, resolved: true, resolved_at: now }
+          : t,
+      );
+      return { threads: threadsToMap(threads), lastResolvedAt: now };
+    }),
+
+  reopenLastResolved: () =>
+    set((state) => {
+      const threads = state.getAllThreads().map((t) =>
+        t.resolved && t.resolved_at === state.lastResolvedAt
+          ? { ...t, resolved: false, resolved_at: null }
+          : t,
+      );
+      return { threads: threadsToMap(threads), lastResolvedAt: null };
+    }),
+
+  lastResolvedAt: null,
 
   unresolveThread: (threadId) =>
     set((state) => ({
