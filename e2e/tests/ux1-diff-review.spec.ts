@@ -161,7 +161,7 @@ test.describe("UX1: 差分レビュー", () => {
     await page.goto("/?blocked-commit");
     await waitForAppReady(page);
     const leftOut = page.locator('[data-file-path="src/hooks/useFileWatcher.ts"]');
-    const summary = page.getByRole("button", { name: "Not in this commit: 3" });
+    const summary = page.getByRole("button", { name: "Not staged: 3" });
     await expect(summary).toBeVisible();
     await expect(leftOut).toHaveCount(0);
 

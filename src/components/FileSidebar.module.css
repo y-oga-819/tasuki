@@ -96,7 +96,7 @@
   min-height: 0;
 }
 
-/* 差分の種類の切り替え(Commit / All)と、重ねて使う絞り込み(Unapproved) */
+/* 差分の種類の切り替え(Staged / All)と、重ねて使う絞り込み(Unapproved) */
 .diffSourceRow {
   display: flex;
   gap: var(--space-2);

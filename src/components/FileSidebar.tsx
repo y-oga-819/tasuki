@@ -52,7 +52,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
     setExternalDocs,
   } = useDocStore();
   const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
-  // Commit と All のどちらにも重ねられる絞り込み
+  // Staged と All のどちらにも重ねられる絞り込み
   const unapproved = "unapproved" in diffSource ? diffSource.unapproved : undefined;
 
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(new Set());
@@ -641,7 +641,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
                 <div className={s.diffSourceToggle}>
                   {(
                     [
-                      { type: "pending", label: "Commit" },
+                      { type: "pending", label: "Staged" },
                       { type: "uncommitted", label: "All" },
                     ] as const
                   ).map(({ type, label }) => (
@@ -674,7 +674,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
                   className={s.leftOut}
                   onClick={() => setDiffSource({ type: "uncommitted" })}
                 >
-                  Not in this commit: {pendingCommit.left_out}
+                  Not staged: {pendingCommit.left_out}
                 </button>
               )}
               <div className={s.filter}>
