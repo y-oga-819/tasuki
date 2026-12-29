@@ -37,7 +37,7 @@ interface EditorState {
   /** 差分を切り替えるとき、今の入力欄をしまい、切り替え先の入力欄を戻す */
   switchCommentForm: (from: string, to: string) => void;
 
-  // 差分の検索(ファイルを切り替えても残る)[M7]
+  // 差分の検索。検索欄を閉じると空になる
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   searchMatches: number;

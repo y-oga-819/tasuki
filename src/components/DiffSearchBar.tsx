@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useEditorStore } from "../store/editorStore";
+import { findInPieces } from "../utils/diff-search";
 import s from "./DiffSearchBar.module.css";
 
 const highlightsSupported =
@@ -32,6 +34,27 @@ function collectTextNodes(root: Node): Text[] {
   return nodes;
 }
 
+/** コードの行は 1 行分をまとめ、ほかの文字は 1 つずつの組にする */
+function groupByLine(nodes: Text[]): Text[][] {
+  const groups: Text[][] = [];
+  let currentLine: Element | null = null;
+  for (const node of nodes) {
+    const line = node.parentElement?.closest("[data-line]") ?? null;
+    if (line && line === currentLine) groups[groups.length - 1].push(node);
+    else groups.push([node]);
+    currentLine = line;
+  }
+  return groups;
+}
+
+/** 差分の中身が描き変わったか。行番号の欄は、マウスを動かすだけで変わるので見ない */
+function isContentChange({ target }: MutationRecord): boolean {
+  return !(target instanceof Element && target.closest("[data-gutter]"));
+}
+
+/** 描いたあと、続けて描かれる分を待ってから探し直すまでの時間 */
+const RESEARCH_DELAY_MS = 100;
+
 /** Shadow DOM の中にも検索の色が付くように、::highlight() のスタイルを入れる */
 const styledRoots = new WeakSet<ShadowRoot>();
 function ensureShadowHighlightStyles(root: Node) {
@@ -61,7 +84,9 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  // 検索する文字を含むファイルを AllFileDiffs が描けるように、ストアに置く
+  const query = useEditorStore((s) => s.searchQuery);
+  const setQuery = useEditorStore((s) => s.setSearchQuery);
   const [matchCount, setMatchCount] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(-1);
   const rangesRef = useRef<Range[]>([]);
@@ -90,18 +115,13 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
     (q: string): Range[] => {
       if (!q || !scrollContainerRef.current) return [];
       ensureShadowHighlightStyles(scrollContainerRef.current);
-      const textNodes = collectTextNodes(scrollContainerRef.current);
       const ranges: Range[] = [];
-      const lowerQ = q.toLowerCase();
-      for (const node of textNodes) {
-        const text = node.textContent?.toLowerCase() ?? "";
-        let pos = text.indexOf(lowerQ);
-        while (pos !== -1) {
+      for (const nodes of groupByLine(collectTextNodes(scrollContainerRef.current))) {
+        for (const { start, end } of findInPieces(nodes.map((n) => n.data), q)) {
           const range = new Range();
-          range.setStart(node, pos);
-          range.setEnd(node, pos + q.length);
+          range.setStart(nodes[start.piece], start.offset);
+          range.setEnd(nodes[end.piece], end.offset);
           ranges.push(range);
-          pos = text.indexOf(lowerQ, pos + 1);
         }
       }
       return ranges;
@@ -143,6 +163,60 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
     [clearHighlights, findMatches, applyHighlights, scrollToRange],
   );
 
+  // 検索したあとに描かれたファイルや、色分けで作り直された行も探し直す
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!query || !container) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const watched = new WeakSet<Node>();
+    const observer = new MutationObserver((records) => {
+      if (records.some(isContentChange)) scheduleSearch();
+    });
+
+    function scheduleSearch() {
+      clearTimeout(timer);
+      timer = setTimeout(searchAgain, RESEARCH_DELAY_MS);
+    }
+
+    /** 新しく描かれたファイルの Shadow DOM も、変化を見る対象に足す */
+    function watch(root: HTMLElement) {
+      const shadowRoots = [...root.querySelectorAll("*")].flatMap((el) => el.shadowRoot ?? []);
+      for (const node of [root, ...shadowRoots]) {
+        if (watched.has(node)) continue;
+        watched.add(node);
+        observer.observe(node, { childList: true, subtree: true });
+      }
+    }
+
+    function searchAgain() {
+      if (!container) return;
+      watch(container);
+      if (rangesRef.current.length === 0) {
+        doSearch(query);
+        return;
+      }
+      // 見ている位置を動かさないように、番号だけを保って色を付け直す
+      const ranges = findMatches(query);
+      rangesRef.current = ranges;
+      setMatchCount(ranges.length);
+      clearHighlights();
+      setCurrentIndex((prev) => {
+        const next = Math.min(prev, ranges.length - 1);
+        applyHighlights(ranges, next);
+        return next;
+      });
+    }
+
+    watch(container);
+    // 変化を見始める前に描かれた分もあるので、1 度は探し直す
+    scheduleSearch();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [query, scrollContainerRef, doSearch, findMatches, clearHighlights, applyHighlights]);
+
   const navigate = useCallback(
     (direction: "next" | "prev") => {
       const ranges = rangesRef.current;
@@ -178,8 +252,11 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
   }, []);
 
   useEffect(() => {
-    return () => clearHighlights();
-  }, [clearHighlights]);
+    return () => {
+      clearHighlights();
+      setQuery("");
+    };
+  }, [clearHighlights, setQuery]);
 
   return (
     <div className={s.bar}>

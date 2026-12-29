@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
 import { DiffViewer } from "./DiffViewer";
 import { DiffSearchBar } from "./DiffSearchBar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
+import { fileContainsText } from "../utils/diff-search";
 import s from "./DiffPane.module.css";
 
 const isMac =
@@ -84,6 +85,13 @@ const AllFileDiffs: React.FC = () => {
     setForceMounted(new Set(forceMounted).add(selectedFile));
   }
 
+  // 検索は描いた文字から探すので、検索する文字を含むファイルは先に描く
+  const searchQuery = useEditorStore((s) => s.searchQuery);
+  const searchedFiles = useMemo(
+    () => new Set(diffResult?.files.filter((fd) => fileContainsText(fd, searchQuery))),
+    [diffResult, searchQuery],
+  );
+
   // collapsedFiles と toggleFileCollapse は getState() で読む。購読すると、
   // 折りたたむたびに AllFileDiffs 全体が描き直される(折りたたみは DiffViewer が購読する)
   /* eslint-disable react-hooks/exhaustive-deps */
@@ -125,7 +133,8 @@ const AllFileDiffs: React.FC = () => {
             fileDiff={fd}
             forceMount={
               i < EAGER_MOUNT_COUNT ||
-              forceMounted.has(fd.file.path)
+              forceMounted.has(fd.file.path) ||
+              searchedFiles.has(fd)
             }
           />
         </div>
