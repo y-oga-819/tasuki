@@ -8,6 +8,7 @@ import { renderMermaid, THEMES } from "beautiful-mermaid";
 import { useUiStore } from "../store/uiStore";
 import { useDocStore } from "../store/docStore";
 import { useDiffStore } from "../store/diffStore";
+import { HtmlDocument } from "./HtmlDocument";
 import { MermaidZoomModal } from "./MermaidZoomModal";
 import * as api from "../utils/tauri-api";
 import { rehypeReplaceHidden } from "../utils/markdown-elements";
@@ -181,11 +182,11 @@ export const MarkdownViewer: React.FC = () => {
         </header>
       )}
       {isHtml ? (
-        <iframe
+        <HtmlDocument
+          key={docContent}
           className={s.htmlFrame}
-          sandbox="allow-scripts"
-          srcDoc={docContent}
-          title={selectedDoc ?? "HTML Document"}
+          html={docContent}
+          title={selectedDoc}
         />
       ) : (
         <div className={s.scroll}>

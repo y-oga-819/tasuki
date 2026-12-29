@@ -413,7 +413,7 @@ code { background: #27272a; padding: 2px 6px; border-radius: 4px; font-size: 0.9
 <table>
 <thead><tr><th>Decision</th><th>Choice</th><th>Reason</th></tr></thead>
 <tbody>
-<tr><td>Rendering</td><td>iframe + srcdoc</td><td>CSS/JS isolation</td></tr>
+<tr><td>Rendering</td><td>iframe (doc-frame.html)</td><td>CSS/JS isolation</td></tr>
 <tr><td>Sandbox</td><td>allow-scripts</td><td>Mermaid.js support</td></tr>
 </tbody>
 </table>
