@@ -113,9 +113,10 @@ export const InspectorPanel: React.FC = () => {
           Inspector
           {analyzing && <span className={s.loadingSpinner} />}
         </span>
-        {analyzing && progress.total > 0 && (
+        {analyzing && (
           <span className={s.progressInfo}>
-            {progress.done}/{progress.total}
+            {/* 見つけた関数を調べ終わっても続いているのは、別の言語の読み込みを待っているとき */}
+            {progress.done < progress.total ? `${progress.done}/${progress.total}` : "Loading the project..."}
           </span>
         )}
         {!analyzing && methods.length > 0 && (
