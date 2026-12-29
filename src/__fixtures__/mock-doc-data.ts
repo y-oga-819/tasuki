@@ -161,7 +161,7 @@ tasuki --ref main
 - **Split view**: Side-by-side comparison (default)
 - **Unified view**: Single column with additions/deletions inline
 - **Scroll/Wrap**: Toggle long line handling
-- **Expand/Collapse**: Show or hide unchanged context lines
+- **Full file**: Read one file from top to bottom, including unchanged lines
 
 ### 3. Add Comments
 
