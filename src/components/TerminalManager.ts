@@ -163,7 +163,8 @@ export class TerminalManager {
       if (isPaste) {
         e.preventDefault();
         api.readFromClipboard().then((text) => {
-          if (text) api.writeTerminal(text).catch(() => {});
+          // 貼り付けの印は xterm.js が付ける。印がないと、シェルは改行のたびに実行する
+          if (text) term.paste(text);
         }).catch(() => {});
         return false;
       }
