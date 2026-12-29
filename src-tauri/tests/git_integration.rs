@@ -30,6 +30,7 @@ fn setup_repo() -> (TempDir, String) {
 }
 
 /// リポジトリの中のファイルに、中身を書き込む(なければ作り、あれば上書きする)
+#[track_caller] // 失敗したときに、ここではなく、呼んだテストの行を出す
 fn write_file(dir: &TempDir, name: &str, content: &str) {
     fs::write(dir.path().join(name), content).unwrap();
 }
