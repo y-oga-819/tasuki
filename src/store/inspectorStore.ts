@@ -75,14 +75,15 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
         set({ methods: [], analyzing: false });
         return;
       }
-      const results = await lspAnalyzeDiff(changedFiles);
+      const { methods, errors } = await lspAnalyzeDiff(changedFiles);
       const collapsed = new Set(get().methods.filter((m) => m.collapsed).map(cardName));
-      const cards: MethodCard[] = results.map((r) => ({
+      const cards: MethodCard[] = methods.map((r) => ({
         ...r,
         definitionHtml: null,
         collapsed: collapsed.has(cardName(r)),
       }));
-      set({ methods: cards, analyzing: false });
+      // 言語によっては調べられないことがある。調べられた分は出し、理由も一緒に見せる
+      set({ methods: cards, analyzing: false, error: errors.join("\n") || null });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       // analyzedDiffId は残す。消すと、画面が同じ差分をすぐ調べ直し、失敗をくり返す

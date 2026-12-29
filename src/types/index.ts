@@ -252,6 +252,13 @@ export interface MethodInspectionResult {
   used_by: ChangedUse[];
 }
 
+/** 差分を調べた結果 */
+export interface DiffInspection {
+  methods: MethodInspectionResult[];
+  /** 調べられなかった言語の、理由と次にすること。調べられた言語の結果は methods に入る */
+  errors: string[];
+}
+
 /** 変わった関数が、別の変わった関数を使っている所 */
 export interface ChangedUse {
   /** 使っている側が、解析結果の何番目か */

@@ -2,8 +2,10 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use tauri::State;
 
+use super::lsp::validate_file_path;
 use crate::error::TasukiError;
 use crate::git;
+use crate::lsp::LspServers;
 use crate::state::AppState;
 
 /// ドキュメント(.md と .html)の一覧を取得する
@@ -15,13 +17,16 @@ pub async fn list_docs(state: State<'_, AppState>) -> Result<Vec<String>, Tasuki
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// ファイルの中身を読む
+/// ファイルの中身を読む。
+/// 読めるのは、リポジトリの中と、Inspector が呼び出し元か呼び出し先として出したファイルだけ。
 #[tauri::command]
 pub async fn read_file(
     state: State<'_, AppState>,
+    lsp: State<'_, LspServers>,
     file_path: String,
 ) -> Result<String, TasukiError> {
     let repo_path = state.repo_path.clone();
+    check_readable(&lsp, &repo_path, &file_path)?;
     tokio::task::spawn_blocking(move || git::read_file(&repo_path, &file_path))
         .await
         .map_err(|e| TasukiError::Io(e.to_string()))?
@@ -116,6 +121,15 @@ pub async fn read_external_file(file_path: String) -> Result<String, TasukiError
 }
 
 // ---- 補助関数 ----
+
+/// `read_file` で読んでよいファイルかを確かめる
+fn check_readable(lsp: &LspServers, repo_path: &str, file_path: &str) -> Result<(), TasukiError> {
+    if lsp.has_shown(file_path) {
+        return Ok(());
+    }
+    validate_file_path(file_path, repo_path)
+        .map_err(|_| TasukiError::Io(format!("Cannot read {file_path}: not found in the repository")))
+}
 
 /// ~/.claude/{subdir}/{リポジトリ名}/ にあるドキュメントの一覧を、下の階層も含めて取得する
 async fn list_claude_docs(
@@ -306,6 +320,47 @@ fn collect_doc_files(base: &Path, dir: &Path, files: &mut Vec<String>) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lsp::CallHierarchyCall;
+
+    #[test]
+    fn リポジトリの中のファイルだけを_読めるようにする() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let repo = dir.path().join("repo");
+        fs::create_dir_all(repo.join("docs")).unwrap();
+        fs::write(repo.join("docs/guide.md"), "").unwrap();
+        fs::write(dir.path().join("secret.txt"), "").unwrap();
+        let lsp = LspServers::default();
+        let can_read = |path: &str| check_readable(&lsp, repo.to_str().unwrap(), path).is_ok();
+
+        assert!(can_read("docs/guide.md"));
+        assert!(can_read(repo.join("docs/guide.md").to_str().unwrap()));
+        assert!(!can_read("../secret.txt"));
+        assert!(!can_read(dir.path().join("secret.txt").to_str().unwrap()));
+        assert!(!can_read("docs/none.md"));
+    }
+
+    #[test]
+    fn inspector_が出した呼び出し先は_リポジトリの外でも読める() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let library = dir.path().join("vec.rs").to_str().unwrap().to_string();
+        fs::write(&library, "").unwrap();
+        let repo = tempfile::TempDir::new().unwrap();
+        let repo = repo.path().to_str().unwrap();
+        let lsp = LspServers::default();
+        assert!(check_readable(&lsp, repo, &library).is_err());
+
+        lsp.for_language("rust").unwrap().remember_shown(&[CallHierarchyCall {
+            name: "push".to_string(),
+            kind: "method".to_string(),
+            file_path: library.clone(),
+            line: 0,
+            character: 0,
+            code_snippet: String::new(),
+            call_lines: vec![],
+        }]);
+
+        assert!(check_readable(&lsp, repo, &library).is_ok());
+    }
 
     #[test]
     fn test_validate_design_doc_filename_valid() {
