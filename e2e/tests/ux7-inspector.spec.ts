@@ -39,14 +39,14 @@ test.describe("UX7: Code Inspector", () => {
     const panel = inspectorPanel(page);
 
     // Should show method names from mock data
-    await expect(panel.locator('[class*="methodName"]')).toHaveCount(5);
+    await expect(panel.locator('[class*="methodName"]')).toHaveCount(6);
   });
 
   test("method cards show change type badges", async ({ page }) => {
     await openInspectorWithCards(page);
     const panel = inspectorPanel(page);
 
-    // All mock methods are "added" type
+    // DiffViewer のほかは、新しく足した関数
     const addedBadges = panel.locator('[class*="changeAdded"]');
     expect(await addedBadges.count()).toBeGreaterThan(0);
   });
@@ -223,7 +223,38 @@ test.describe("UX7: Code Inspector", () => {
     await openInspectorWithCards(page);
     const panel = inspectorPanel(page);
 
-    // Should show "5 methods" (mockInspectorResults has 5 entries)
-    await expect(panel.locator('[class*="progressInfo"]')).toContainText("5 method");
+    // mockInspectorResults の6件
+    await expect(panel.locator('[class*="progressInfo"]')).toContainText("6 method");
+  });
+
+  test("図の箱を押すと、つながる相手が光り、カードが出る", async ({ page }) => {
+    await openInspectorWithCards(page);
+    const panel = inspectorPanel(page);
+    const map = panel.getByRole("group", { name: "Change map" });
+    await expect(map.getByRole("button")).toHaveCount(6);
+    await expect(map.getByText("Not linked to other changes")).toBeVisible();
+
+    // 閉じたカードも、図から押すと開く
+    const card = panel.locator('[class*="cardHeader"]').filter({ hasText: "formatLineRange()" }).locator("..");
+    await card.locator('[class*="cardHeader"]').click();
+    await expect(card.getByText("Definition")).not.toBeVisible();
+
+    const box = map.getByRole("button", { name: "formatLineRange" });
+    await box.click();
+    await expect(box).toHaveAttribute("aria-current", "true");
+    await expect(map.locator('[class*="edgeActive"]')).toHaveCount(1);
+    await expect(map.locator('button[class*="near"]')).toHaveText(["handleCommentSubmit", "formatLineRange"]);
+    await expect(card.getByText("Definition")).toBeInViewport();
+    // カードを動かしても、図は見えたまま
+    await expect(box).toBeInViewport();
+  });
+
+  test("カードの見出しを押すと、図の箱が選ばれる", async ({ page }) => {
+    await openInspectorWithCards(page);
+    const panel = inspectorPanel(page);
+    await panel.locator('[class*="cardHeader"]').filter({ hasText: "handleLineSelect()" }).click();
+    await expect(panel.getByRole("group", { name: "Change map" }).locator('[aria-current="true"]')).toHaveText(
+      "handleLineSelect",
+    );
   });
 });
