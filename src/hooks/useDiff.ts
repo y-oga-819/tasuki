@@ -38,6 +38,9 @@ export function useDiff() {
           case "uncommitted":
             result = await api.getDiff();
             break;
+          case "unapproved":
+            result = await api.getUnapprovedDiff();
+            break;
           case "staged":
             result = await api.getStagedDiff();
             break;

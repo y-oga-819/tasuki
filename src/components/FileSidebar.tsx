@@ -638,6 +638,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
                 {(
                   [
                     { type: "uncommitted", label: "All" },
+                    { type: "unapproved", label: "Unapproved" },
                     { type: "staged", label: "Staged" },
                     { type: "working", label: "Unstaged" },
                   ] as const

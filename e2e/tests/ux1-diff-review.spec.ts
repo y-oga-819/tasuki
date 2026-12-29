@@ -48,6 +48,18 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(splitBtn).toHaveClass(/active/);
   });
 
+  test("Unapproved を押すと、承認のあとに変わった所だけが表示される", async ({ page }) => {
+    const files = page.locator("[data-file-path]");
+    await page.getByRole("button", { name: "Unapproved", exact: true }).click();
+    await expect(files).toHaveCount(1);
+    await expect(files).toHaveAttribute("data-file-path", "src/utils/format-helpers.ts");
+    // All では 24 行足したファイルだが、承認のあとに足したのは 1 行だけ
+    await expect(files.getByText("+1", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "All", exact: true }).click();
+    await expect(files).toHaveCount(10);
+  });
+
   test("ファイルが変わったあとに更新すると、新しい中身が表示される", async ({ page }) => {
     const filePath = "src/components/DiffViewer.tsx";
     const diff = page.locator(`[data-file-path="${filePath}"]`);
