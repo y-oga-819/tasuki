@@ -119,6 +119,19 @@ describe("useInspectorStore", () => {
     expect(useInspectorStore.getState().methods.length).toBeGreaterThan(0);
   });
 
+  it("調べられない言語があったら、ほかの言語の結果と、理由の両方を出す", async () => {
+    const { methods } = await lspAnalyzeDiff([]);
+    vi.mocked(lspAnalyzeDiff).mockResolvedValueOnce({ methods, errors: ["gopls was not found", "rust-analyzer stopped"] });
+    const diffResult = makeMockDiffResult([
+      { path: "src/app.ts", lines: [{ origin: "+", old_lineno: null, new_lineno: 5 }] },
+    ]);
+
+    await useInspectorStore.getState().analyzeAll(diffResult);
+
+    expect(useInspectorStore.getState().methods).toHaveLength(methods.length);
+    expect(useInspectorStore.getState().error).toBe("gopls was not found\nrust-analyzer stopped");
+  });
+
   it("toggleCollapse で、関数のカードを開け閉めする", async () => {
     // 関数を 1 つ入れておく
     const method: MethodInspectionResult = {

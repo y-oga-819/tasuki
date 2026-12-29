@@ -5,13 +5,12 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::error::TasukiError;
 use crate::lsp::{
-    CallHierarchyCall, ChangedLines, DocumentSymbol, InspectorProgress, LspState,
-    MethodInspection,
+    CallHierarchyCall, ChangedLines, DiffInspection, DocumentSymbol, InspectorProgress, LspServers,
 };
 use crate::state::AppState;
 
 /// `file_path` が、リポジトリの中を指しているかを確かめる。
-fn validate_file_path(file_path: &str, root_path: &str) -> Result<(), TasukiError> {
+pub(super) fn validate_file_path(file_path: &str, root_path: &str) -> Result<(), TasukiError> {
     let root = PathBuf::from(root_path);
     let full = if file_path.starts_with('/') {
         PathBuf::from(file_path)
@@ -42,84 +41,76 @@ pub struct ChangedFileInfo {
 
 #[tauri::command]
 pub async fn lsp_start(
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     app_state: State<'_, AppState>,
     language_id: String,
 ) -> Result<(), TasukiError> {
-    lsp.ensure_started(&language_id, &app_state.repo_path).await
+    let server = lsp.for_language(&language_id)?;
+    server.ensure_started(&app_state.repo_path).await
 }
 
 #[tauri::command]
 pub async fn lsp_document_symbols(
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     app_state: State<'_, AppState>,
     file_path: String,
 ) -> Result<Vec<DocumentSymbol>, TasukiError> {
     validate_file_path(&file_path, &app_state.repo_path)?;
-    lsp.document_symbols(&file_path).await
+    let server = lsp.for_file(&file_path)?;
+    server.document_symbols(&file_path).await
 }
 
 #[tauri::command]
 pub async fn lsp_hover(
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     app_state: State<'_, AppState>,
     file_path: String,
     line: u32,
     character: u32,
 ) -> Result<Option<String>, TasukiError> {
     validate_file_path(&file_path, &app_state.repo_path)?;
-    lsp.hover(&file_path, line, character).await
+    let server = lsp.for_file(&file_path)?;
+    server.hover(&file_path, line, character).await
 }
 
 #[tauri::command]
 pub async fn lsp_incoming_calls(
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     app_state: State<'_, AppState>,
     file_path: String,
     line: u32,
     character: u32,
 ) -> Result<Vec<CallHierarchyCall>, TasukiError> {
     validate_file_path(&file_path, &app_state.repo_path)?;
-    lsp.incoming_calls(&file_path, line, character).await
+    let server = lsp.for_file(&file_path)?;
+    server.incoming_calls(&file_path, line, character).await
 }
 
 #[tauri::command]
 pub async fn lsp_outgoing_calls(
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     app_state: State<'_, AppState>,
     file_path: String,
     line: u32,
     character: u32,
 ) -> Result<Vec<CallHierarchyCall>, TasukiError> {
     validate_file_path(&file_path, &app_state.repo_path)?;
-    lsp.outgoing_calls(&file_path, line, character).await
+    let server = lsp.for_file(&file_path)?;
+    server.outgoing_calls(&file_path, line, character).await
 }
 
 #[tauri::command]
 pub async fn lsp_analyze_diff(
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     app_state: State<'_, AppState>,
     app_handle: AppHandle,
     changed_files: Vec<ChangedFileInfo>,
-) -> Result<Vec<MethodInspection>, TasukiError> {
+) -> Result<DiffInspection, TasukiError> {
     let root_path = app_state.repo_path.clone();
-
-    if changed_files.is_empty() {
-        return Ok(vec![]);
-    }
 
     // 調べる前に、すべてのパスを確かめる
     for f in &changed_files {
         validate_file_path(&f.file_path, &root_path)?;
-    }
-
-    let file_paths: Vec<String> = changed_files.iter().map(|f| f.file_path.clone()).collect();
-
-    let language = crate::lsp::detect_primary_language(&file_paths);
-    if let Some(lang) = &language {
-        lsp.ensure_started(lang, &root_path).await?;
-    } else {
-        return Ok(vec![]);
     }
 
     // 内部の型に直す
@@ -136,21 +127,20 @@ pub async fn lsp_analyze_diff(
         })
         .collect();
 
-    let handle = app_handle.clone();
-    let result = lsp
-        .analyze_diff_from_changed(&changed_map, &root_path, move |done, total| {
-            let _ = handle.emit(
+    let inspection = lsp
+        .analyze_diff(changed_map, &root_path, move |done, total| {
+            let _ = app_handle.emit(
                 "inspector:progress",
                 InspectorProgress { done, total },
             );
         })
-        .await?;
+        .await;
 
-    Ok(result)
+    Ok(inspection)
 }
 
 #[tauri::command]
-pub async fn lsp_stop(lsp: State<'_, LspState>) -> Result<(), TasukiError> {
+pub async fn lsp_stop(lsp: State<'_, LspServers>) -> Result<(), TasukiError> {
     lsp.stop();
     Ok(())
 }
