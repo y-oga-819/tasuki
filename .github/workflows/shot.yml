@@ -28,7 +28,10 @@ jobs:
           git add -A; git commit -qm init
           printf 'export function add(a: number, b: number): number {\n  // 足し算\n  return a + b;\n}\n' > src/add.ts
           printf '# Markdown の文書\n\n```mermaid\ngraph LR\n  A[依頼] --> B[実装] --> C[レビュー]\n```\n\n```ts\nconst a = 1;\n```\n' > docs/note.md
-          "$BIN" & P=$!; sleep 20; screencapture -x "$OUT/start.png"; sleep 20; screencapture -x "$OUT/blocked.png"; kill $P || true
+          "$BIN" & P=$!; sleep 20; screencapture -x "$OUT/start.png"; sleep 20; screencapture -x "$OUT/blocked.png"; kill $P; sleep 2
+          rm docs/note.md
+          printf '<!doctype html><meta charset="utf-8"><h1>HTML の文書</h1><p id="a">文書のスクリプト: 動いていない</p><script>document.getElementById("a").textContent = "文書のスクリプト: 動いた"</script>' > docs/page.html
+          "$BIN" & P=$!; sleep 20; screencapture -x "$OUT/html-start.png"; sleep 20; screencapture -x "$OUT/html-blocked.png"; kill $P || true
       - name: 写真をログに出す
         if: always()
         run: |
