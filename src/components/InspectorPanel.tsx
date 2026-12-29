@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useInspectorStore, type MethodCard } from "../store/inspectorStore";
 import { useDiffStore } from "../store/diffStore";
+import { findOtherChanges } from "../utils/changed-lines";
 import { highlightCode } from "../utils/shiki";
 import { ChangeMap } from "./ChangeMap";
 import { CodePreviewModal } from "./CodePreviewModal";
+import { OtherChanges } from "./OtherChanges";
 import type { CallHierarchyCall, InspectorProgress } from "../types";
 import s from "./InspectorPanel.module.css";
 
@@ -93,6 +95,12 @@ export const InspectorPanel: React.FC = () => {
     setJump({ index });
   };
 
+  // 解析が終わるまでは、どの変更がカードに出るか分からない
+  const otherChanges = useMemo(
+    () => (diffResult && !analyzing && !error ? findOtherChanges(diffResult, methods) : []),
+    [diffResult, methods, analyzing, error],
+  );
+
   return (
     <div className={s.panel}>
       <div className={s.header}>
@@ -135,6 +143,10 @@ export const InspectorPanel: React.FC = () => {
           selected={methods.findIndex((m) => methodKey(m) === selectedKey)}
           onSelect={selectFromMap}
         />
+      )}
+
+      {otherChanges.length > 0 && (
+        <OtherChanges changes={otherChanges} defaultOpen={methods.length === 0} />
       )}
 
       <div className={s.cardList} ref={cardListRef}>
