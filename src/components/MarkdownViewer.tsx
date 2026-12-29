@@ -10,6 +10,7 @@ import { useDocStore } from "../store/docStore";
 import { useDiffStore } from "../store/diffStore";
 import { MermaidZoomModal } from "./MermaidZoomModal";
 import * as api from "../utils/tauri-api";
+import { rehypeReplaceHidden } from "../utils/markdown-elements";
 import s from "./MarkdownViewer.module.css";
 
 function isHtmlFile(filename: string | null): boolean {
@@ -185,7 +186,7 @@ export const MarkdownViewer: React.FC = () => {
         <article className={s.content}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
-            rehypePlugins={[rehypeSlug, rehypeRaw]}
+            rehypePlugins={[rehypeSlug, rehypeRaw, rehypeReplaceHidden]}
             components={{
               code({ className, children, ...props }) {
                 const match = /language-(\w+)/.exec(className || "");
