@@ -3,7 +3,7 @@
 #
 # Claude Code が動かす git だけが、このフォルダを hook の置き場所として使う
 # (入れ方は README の「コミットゲート」)。リポジトリにもともとある hook は
-# 使われなくなるので、このフォルダに同じ名前のリンクを置き、続けて呼び出す。
+# 使われなくなるので、このフォルダに同じ名前のリンクを置き、代わりに呼び出す。
 
 set -euo pipefail
 
@@ -70,15 +70,15 @@ check_approvals() {
   fi
 }
 
-case "$NAME" in
-  pre-commit) check_approvals ;;
-  # コメントの記録は、コミットできたら消す。承認の記録は残すので、分けてコミットできる
-  post-commit) rm -f "$(review_file)" ;;
-esac
+# コメントの記録は、コミットできたら消す。承認の記録は残すので、分けてコミットできる
+if [ "$NAME" = post-commit ]; then rm -f "$(review_file)"; fi
 
-# リポジトリにもともとある hook を続けて呼ぶ。Claude Code の設定から来た
+# リポジトリにもともとある hook を呼ぶ。Claude Code の設定から来た
 # core.hooksPath を外すと、もとの置き場所が分かる (husky などが変えていても同じ)
 ORIGINAL="$(env -u GIT_CONFIG_COUNT git rev-parse --git-path hooks)/$NAME"
 if [ -x "$ORIGINAL" ] && ! [ "$ORIGINAL" -ef "$0" ]; then
-  exec "$ORIGINAL" "$@"
+  "$ORIGINAL" "$@"
 fi
+
+# もとの hook は、コミットされる中身を整形して変えることがある。変わったあとの中身を調べる
+if [ "$NAME" = pre-commit ]; then check_approvals; fi

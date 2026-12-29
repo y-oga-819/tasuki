@@ -175,7 +175,7 @@ describe("リポジトリにもともとある hook", () => {
   it.each([
     [".git/hooks", null],
     [".husky", ".husky"],
-  ])("%s の hook も続けて動く", (dir, hooksPath) => {
+  ])("%s の hook も動く", (dir, hooksPath) => {
     if (hooksPath) git("config", "core.hooksPath", hooksPath);
     for (const name of ["pre-commit", "commit-msg", "post-commit"]) addHook(`${dir}/${name}`);
     approve(["a.txt", "b.txt"]);
@@ -190,5 +190,16 @@ describe("リポジトリにもともとある hook", () => {
     chmodSync(join(repo, ".git/hooks/pre-commit"), 0o755);
     approve(["a.txt", "b.txt"]);
     expect(claudeGit("commit", "-qam", "x")).toContain("lint error");
+  });
+
+  it("もとの hook が整形したら、整形したあとの中身を調べる", () => {
+    write(".git/hooks/pre-commit", "#!/bin/sh\necho 整形した > a.txt\ngit add a.txt\n");
+    chmodSync(join(repo, ".git/hooks/pre-commit"), 0o755);
+    approve(["a.txt", "b.txt"]);
+    expect(claudeGit("commit", "-qam", "x")).toContain("  a.txt\n");
+
+    approve(["a.txt", "b.txt"]);
+    expect(claudeGit("commit", "-qam", "x")).toBe("通った");
+    expect(git("show", "HEAD:a.txt")).toBe("整形した");
   });
 });
