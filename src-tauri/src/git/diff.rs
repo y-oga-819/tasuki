@@ -305,11 +305,12 @@ impl DiffParser {
         let origin = line.origin();
         let content = String::from_utf8_lossy(line.content()).to_string();
 
+        // '>' と '<' は、末尾の改行の有無を知らせる印で、中身の行ではない
         match origin {
-            '+' | '>' => {
+            '+' => {
                 self.additions_count[file_idx] += 1;
             }
-            '-' | '<' => {
+            '-' => {
                 self.deletions_count[file_idx] += 1;
             }
             _ => {}
