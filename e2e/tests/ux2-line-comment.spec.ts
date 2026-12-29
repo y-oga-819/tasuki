@@ -135,6 +135,23 @@ test.describe("UX2: 行コメント", () => {
     await expect(textarea).toBeVisible();
   });
 
+  test("行を選んでコピーしても、コメントの入力欄は開かない", async ({ page }) => {
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore
+        .getState()
+        .setLineSelection({ start: 12, end: 14, side: "additions" }, "src/components/DiffViewer.tsx");
+    });
+
+    await page.keyboard.press("Control+c");
+    await page.keyboard.press("Meta+c");
+    await expect(form(page)).toBeHidden();
+
+    // c だけを押すと、選んだ行に入力欄が開く
+    await page.keyboard.press("c");
+    await expect(form(page)).toBeVisible();
+  });
+
   test("入力欄から送信すると、コメントが足される", async ({ page }) => {
     await openCommentForm(page, "src/components/DiffViewer.tsx", 12);
     await submitCommentForm(page, "This is a test comment");
