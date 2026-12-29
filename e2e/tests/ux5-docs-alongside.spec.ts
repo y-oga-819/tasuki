@@ -82,6 +82,8 @@ test.describe("UX5: ドキュメントの並列表示", () => {
     await expect(markdownViewer.locator("iframe")).toHaveCount(0);
     await expect(markdownViewer).toContainText("Hidden HTML: <iframe>");
     await expect(markdownViewer).toContainText("git switch <branch> で切り替える");
+    const shot = (await page.screenshot()).toString("base64");
+    for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${shot.slice(i, i + 4000)}`);
   });
 
   test("Mermaid の図が、SVG として描かれる", async ({ page }) => {
