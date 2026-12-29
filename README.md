@@ -16,12 +16,12 @@ Claude Code が変更する → Tasuki で差分と設計書を見る → Approv
 
 ## 主な機能
 
-- **差分**: Split / Unified、折り返し、差分の中の検索（Cmd/Ctrl+F）。すべての変更、ステージ済み、未ステージを切り替えられる
+- **差分**: Split / Unified、折り返し、差分の中の検索（Cmd/Ctrl+F）。次のコミットに入る変更だけ、まだ承認していない変更だけにも絞れる
 - **コメント**: 行や範囲に付け、返信し、解決できる。Copy All でレビュー全体を `ファイル:L行番号` の形でコピーできる
 - **Approve / Reject**: Approve すると、そのファイルに残っているコメントがまとめて解決になる。[cmux](https://github.com/manaflow-ai/cmux) の中で起動すると、結果が Claude Code に自動で送られる
 - **コミットゲート**: 承認していない変更を、Claude Code がコミットできないようにする
 - **設計書**: リポジトリの Markdown と HTML、`~/.claude/designs/{リポジトリ名}/` の設計書、追加したフォルダの文書を表示する。Mermaid の図と目次も出る
-- **Inspector**: 変わった関数の、呼び出し元と呼び出し先を表示する。TypeScript、Rust、Python、Go、PHP に対応し、それぞれの言語サーバーが必要
+- **Inspector**: 変わった関数の、呼び出し元と呼び出し先を表示する。TypeScript、Rust、Python、Go、PHP に対応し、それぞれのLSPサーバーが必要
 - **ターミナル**: 差分や設計書の横で使える
 - **変更の検知**: ファイルが変わると知らせ、ウィンドウに戻ると差分を更新する
 
@@ -34,7 +34,7 @@ cd your-project
 tasuki
 ```
 
-コミットしていない変更がすべて表示されます。`tasuki staged` や `tasuki HEAD~3` のような引数は、まだ画面につながっていません。
+コミットしていない変更がすべて表示されます。
 
 画面の使い方は[ユースケース集](docs/USAGE_EXAMPLES.md)にあります。
 
@@ -102,3 +102,5 @@ npm run build         # 型の検査と、画面のビルド
 ## ライセンス
 
 [MIT](LICENSE)
+
+ターミナルの字には [JetBrains Mono](https://www.jetbrains.com/lp/mono/) を使っています（[SIL Open Font License](public/fonts/JetBrainsMono-OFL.txt)）。

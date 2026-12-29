@@ -19,7 +19,7 @@ export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({ call, origin
   const [trail, setTrail] = useState<CallHierarchyCall[]>([call]);
   const current = trail[trail.length - 1];
 
-  // Close on Escape
+  // Escape で閉じる
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -28,7 +28,7 @@ export const CodePreviewModal: React.FC<CodePreviewModalProps> = ({ call, origin
     return () => document.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  // Prevent body scroll while modal is open
+  // 開いている間は、後ろの画面がスクロールしないようにする
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -97,7 +97,7 @@ const PreviewBody: React.FC<{
   const [startLine, setStartLine] = useState(0);
   const [callers, setCallers] = useState<CallHierarchyCall[] | null>(null);
 
-  // Load and highlight code
+  // ファイルを読み、色を付ける
   useEffect(() => {
     let cancelled = false;
 

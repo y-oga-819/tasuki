@@ -15,7 +15,7 @@ interface PreviewTarget {
   origin: string | null;
 }
 
-/** Right-pane panel showing auto-analyzed method inspections. */
+/** 右側に出す、変わった関数の一覧。自動で調べる。 */
 export const InspectorPanel: React.FC = () => {
   const { methods, analyzing, progress, error, analyzeAll, setDefinitionHtml, toggleCollapse, reset } =
     useInspectorStore();
@@ -28,7 +28,7 @@ export const InspectorPanel: React.FC = () => {
 
   const updateProgress = useInspectorStore((state) => state.updateProgress);
 
-  // Listen to inspector:progress events from Tauri backend
+  // バックエンドから届く inspector:progress を受け取る
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI__" in window)) return;
     let disposed = false;
@@ -58,14 +58,14 @@ export const InspectorPanel: React.FC = () => {
     if (useInspectorStore.getState().error) reset();
   }, [reset]);
 
-  // Auto-trigger analysis when diff data is available
+  // 差分が届いたら、自動で調べる
   useEffect(() => {
     if (diffResult && !analyzing) {
       analyzeAll(diffResult);
     }
   }, [diffResult, analyzing, analyzeAll]);
 
-  // Highlight definition code with Shiki after methods load
+  // 関数が届いたら、コードに Shiki で色を付ける
   useEffect(() => {
     let cancelled = false;
 
@@ -74,7 +74,7 @@ export const InspectorPanel: React.FC = () => {
         const key = methodKey(m);
         highlightCode(m.definition_code, m.file_path).then((html) => {
           if (cancelled) return;
-          // Use stable key to find the method, not array index
+          // 色を付けている間に並びが変わることがあるので、番号ではなくキーで探す
           const current = useInspectorStore.getState().methods;
           const idx = current.findIndex((c) => methodKey(c) === key);
           if (idx >= 0 && !current[idx].definitionHtml) {
@@ -180,7 +180,7 @@ export const InspectorPanel: React.FC = () => {
   );
 };
 
-// ---- Method Card ----
+// ---- 関数のカード ----
 
 const MethodCardView: React.FC<{
   method: MethodCard;
@@ -213,7 +213,7 @@ const MethodCardView: React.FC<{
             </div>
           )}
 
-          {/* Definition code */}
+          {/* 関数のコード */}
           {method.definition_code && (
             <div className={s.section}>
               <div className={s.sectionTitle}>Definition</div>
@@ -226,14 +226,14 @@ const MethodCardView: React.FC<{
             </div>
           )}
 
-          {/* Callers */}
+          {/* 呼び出し元 */}
           <CallSection
             title="Callers"
             calls={method.callers}
             onClickCall={(call) => onPreview({ call, origin: method.name })}
           />
 
-          {/* Callees */}
+          {/* 呼び出し先 */}
           <CallSection
             title="Callees"
             calls={method.callees}
@@ -245,7 +245,7 @@ const MethodCardView: React.FC<{
   );
 };
 
-// ---- Call Section ----
+// ---- 呼び出し元と呼び出し先の欄 ----
 
 const CallSection: React.FC<{
   title: string;

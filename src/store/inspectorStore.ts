@@ -3,7 +3,7 @@ import type { DiffResult, MethodInspectionResult, CallHierarchyCall, InspectorPr
 import { changedLines } from "../utils/changed-lines";
 import { lspAnalyzeDiff, type ChangedFileInfo } from "../utils/tauri-api";
 
-/** UI card state extending the backend result */
+/** バックエンドの結果に、画面のカードの状態を足したもの */
 export interface MethodCard extends MethodInspectionResult {
   definitionHtml: string | null;
   collapsed: boolean;

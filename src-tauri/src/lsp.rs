@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 
 use crate::error::TasukiError;
 
-// ---- Response types (shared with frontend) ----
+// ---- 画面に渡す型 ----
 
 #[derive(Debug, Clone, Serialize)]
 pub struct LspLocation {
@@ -80,7 +80,7 @@ pub struct InspectorProgress {
     pub total: usize,
 }
 
-// ---- Internal types ----
+// ---- この中だけで使う型 ----
 
 /// 1つのファイルの変わった行。どちらも新しいファイルの行番号 (0始まり)
 #[derive(Debug, Clone)]
@@ -101,7 +101,7 @@ pub(crate) struct ChangedMethod {
     change_type: String,
 }
 
-// ---- LSP State ----
+// ---- LSPサーバーの状態 ----
 
 pub struct LspState {
     writer: Mutex<Option<ChildStdin>>,
@@ -112,7 +112,7 @@ pub struct LspState {
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
-    /// 言語サーバーに中身を渡したファイルの URI と、渡した回数
+    /// LSPサーバーに中身を渡したファイルの URI と、渡した回数
     opened_files: Mutex<HashMap<String, i64>>,
 }
 
@@ -179,7 +179,7 @@ impl LspState {
         let root_uri = format!("file://{root_path}");
         *self.root_uri.lock() = root_uri;
 
-        // Background reader thread
+        // LSPサーバーからの返事を、別のスレッドで読み続ける
         let pending = Arc::clone(&self.pending);
         let alive = Arc::clone(&self.alive);
         let handle = std::thread::spawn(move || {
@@ -187,15 +187,15 @@ impl LspState {
             loop {
                 match read_lsp_message(&mut reader) {
                     Ok(Some(msg)) => {
-                        // If it has an `id` field, it's a response to a request
+                        // `id` があれば、送った要求への返事
                         if let Some(id) = msg.get("id").and_then(|v| v.as_i64()) {
                             if let Some(sender) = pending.lock().remove(&id) {
                                 let _ = sender.send(msg);
                             }
                         }
-                        // Notifications (no id) are ignored
+                        // `id` のない通知は読み飛ばす
                     }
-                    Ok(None) => break, // EOF
+                    Ok(None) => break, // 出力が終わった
                     Err(_) => break,
                 }
             }
@@ -219,6 +219,7 @@ impl LspState {
         result
     }
 
+    /// initialize のやり取りをして、LSPサーバーが使えるようになるまで待つ。
     async fn handshake(&self) -> Result<(), TasukiError> {
         let root_uri = self.root_uri.lock().clone();
 
@@ -254,13 +255,13 @@ impl LspState {
 
         let _result = self.send_request("initialize", params).await?;
 
-        // Send initialized notification (no response expected)
+        // initialized の通知を送る (返事は来ない)
         self.send_notification("initialized", json!({}));
 
         Ok(())
     }
 
-    /// Get all symbols in a file.
+    /// ファイルの中にある、関数や型などの一覧を取る。
     pub async fn document_symbols(
         &self,
         file_path: &str,
@@ -284,7 +285,7 @@ impl LspState {
         Ok(parse_document_symbols(&symbols, file_path))
     }
 
-    /// Get hover info (type signature, docs) for a position.
+    /// その位置にある名前の、型や説明を取る。
     pub async fn hover(
         &self,
         file_path: &str,
@@ -317,7 +318,7 @@ impl LspState {
         }
     }
 
-    /// Get call hierarchy items, then incoming calls.
+    /// その位置にある関数を、呼び出している関数を集める。
     pub async fn incoming_calls(
         &self,
         file_path: &str,
@@ -356,7 +357,7 @@ impl LspState {
         Ok(parse_references(result.get("result").unwrap_or(&Value::Null), &uri_to_path(&root_uri)))
     }
 
-    /// Get call hierarchy items, then outgoing calls.
+    /// その位置にある関数が、呼び出している関数を集める。
     pub async fn outgoing_calls(
         &self,
         file_path: &str,
@@ -378,7 +379,7 @@ impl LspState {
         Ok(parse_outgoing_calls(&calls))
     }
 
-    /// Stop the LSP server.
+    /// LSPサーバーを止める。
     pub fn stop(&self) {
         *self.writer.lock() = None;
 
@@ -396,7 +397,7 @@ impl LspState {
         self.alive.store(false, Ordering::SeqCst);
     }
 
-    // ---- Diff analysis ----
+    // ---- 差分の解析 ----
 
     /// 変わった行を、それを含むいちばん内側の関数に割り当てる。
     /// `arrow_functions` は、アロー関数が入った const の名前の位置。
@@ -448,7 +449,7 @@ impl LspState {
     }
 
     /// 変わった行を含む const のうち、アロー関数が入ったものの名前の位置を集める。
-    /// 記号の一覧だけでは値が関数かどうか分からないので、呼び出しの階層を持つかを LSP に聞く。
+    /// 記号の一覧だけでは値が関数かどうか分からないので、呼び出しの階層を持つかをLSPサーバーに聞く。
     async fn find_arrow_functions(
         &self,
         file_path: &str,
@@ -465,8 +466,8 @@ impl LspState {
         found
     }
 
-    /// Run the full diff analysis pipeline from pre-extracted changed lines.
-    /// The `on_progress` callback is invoked with (done, total) after each method is analyzed.
+    /// 変わった行から、変わった関数と、その呼び出し元と呼び出し先までを調べる。
+    /// 関数を 1 つ調べ終わるたびに、`on_progress` を (終わった数, 全体の数) で呼ぶ。
     pub async fn analyze_diff_from_changed<F>(
         &self,
         changed_files: &HashMap<String, ChangedLines>,
@@ -484,11 +485,11 @@ impl LspState {
 
         let mut all_methods: Vec<ChangedMethod> = Vec::new();
 
-        // Phase 1: Get document symbols for each file and match to changed lines
+        // 1. ファイルごとに関数の一覧を取り、変わった行を割り当てる
         for (file_path, changed_lines) in changed_files {
             let symbols = match self.document_symbols(file_path).await {
                 Ok(syms) => syms,
-                Err(_) => continue, // Skip files where LSP can't get symbols
+                Err(_) => continue, // 一覧を取れないファイルは飛ばす
             };
 
             let arrow_functions = self.find_arrow_functions(file_path, changed_lines, &symbols).await;
@@ -504,11 +505,11 @@ impl LspState {
         let total = all_methods.len();
         on_progress(0, total);
 
-        // Phase 2: For each method, get definition code and call hierarchy
+        // 2. 関数ごとに、コードと、呼び出し元と呼び出し先を取る
         let mut inspections: Vec<MethodInspection> = Vec::new();
 
         for (i, method) in all_methods.iter().enumerate() {
-            // Read definition code from file
+            // 関数のコードをファイルから読む
             let definition_code = read_method_code(root_path, &method.file_path, method.start_line, method.end_line);
 
             // 行の先頭 (export など) を渡すと、TypeScript では何も返ってこないので、名前の位置を渡す
@@ -558,7 +559,7 @@ impl LspState {
         Ok(inspections)
     }
 
-    // ---- Internal helpers ----
+    // ---- 内部で使う関数 ----
 
     /// 解析の途中でLSPサーバーが落ちていたら、失敗として返す。
     /// 1件ずつの失敗は飛ばしているので、確かめないと「変わった関数はない」という結果に見える。
@@ -603,7 +604,7 @@ impl LspState {
         self.pending.lock().insert(id, tx);
 
         if let Err(e) = self.write_message(&msg) {
-            // Clean up orphaned pending entry on write failure
+            // 書き込めなければ返事は来ないので、待つのをやめる
             self.pending.lock().remove(&id);
             return Err(e);
         }
@@ -613,10 +614,10 @@ impl LspState {
             self.pending.lock().remove(&id);
         }
 
-        // Timeout after 30 seconds to avoid indefinite hangs
+        // 返事が来ないまま止まらないように、30 秒で打ち切る
         match tokio::time::timeout(std::time::Duration::from_secs(30), rx).await {
             Ok(Ok(val)) => {
-                // Check for JSON-RPC error responses from the LSP server
+                // LSPサーバーがエラーを返していないかを確かめる
                 if let Some(error) = val.get("error") {
                     let code = error.get("code").and_then(Value::as_i64).unwrap_or_default();
                     let message = error
@@ -689,7 +690,7 @@ impl LspState {
     }
 
     /// 前に渡したファイルの、今の中身を渡し直す。
-    /// 言語サーバーは、一度渡されたファイルを、ディスクから読み直さない。
+    /// LSPサーバーは、一度渡されたファイルを、ディスクから読み直さない。
     fn resend_opened_documents(&self) {
         let uris: Vec<String> = self.opened_files.lock().keys().cloned().collect();
         for uri in uris {
@@ -697,7 +698,7 @@ impl LspState {
         }
     }
 
-    /// ファイルの今の中身を、言語サーバーに渡す。消えたファイルは空として渡す。
+    /// ファイルの今の中身を、LSPサーバーに渡す。消えたファイルは空として渡す。
     fn send_document(&self, uri: &str) {
         let path = uri.strip_prefix("file://").unwrap_or(uri);
         let text = std::fs::read_to_string(path).unwrap_or_default();
@@ -732,7 +733,7 @@ impl LspState {
     }
 }
 
-// ---- Free functions ----
+// ---- 状態を持たない関数 ----
 
 fn detect_lsp_command(language_id: &str) -> Option<(&'static str, Vec<&'static str>)> {
     match language_id {
@@ -761,7 +762,7 @@ fn detect_language_id(file_path: &str) -> &'static str {
     }
 }
 
-/// Detect the primary language from changed file extensions.
+/// 変わったファイルの拡張子から、いちばん多い言語を選ぶ。
 pub fn detect_primary_language(file_paths: &[String]) -> Option<String> {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for path in file_paths {
@@ -785,22 +786,22 @@ fn path_to_uri(file_path: &str, root_uri: &str) -> String {
     }
 }
 
-/// Read LSP JSON-RPC message from a buffered reader.
+/// LSPサーバーからのメッセージ (JSON-RPC) を 1 つ読む。
 fn read_lsp_message(reader: &mut BufReader<impl std::io::Read>) -> Result<Option<Value>, TasukiError> {
     let mut content_length: usize = 0;
 
-    // Read headers
+    // ヘッダーを読む
     loop {
         let mut header_line = String::new();
         let n = reader
             .read_line(&mut header_line)
             .map_err(|e| TasukiError::Lsp(format!("Failed to read LSP header: {e}")))?;
         if n == 0 {
-            return Ok(None); // EOF
+            return Ok(None); // 出力が終わった
         }
         let trimmed = header_line.trim();
         if trimmed.is_empty() {
-            break; // End of headers
+            break; // ヘッダーの終わり
         }
         if let Some(len_str) = trimmed.strip_prefix("Content-Length: ") {
             content_length = len_str
@@ -813,7 +814,7 @@ fn read_lsp_message(reader: &mut BufReader<impl std::io::Read>) -> Result<Option
         return Err(TasukiError::Lsp("Missing Content-Length header".to_string()));
     }
 
-    // Read body
+    // 本文を読む
     let mut body = vec![0u8; content_length];
     std::io::Read::read_exact(reader, &mut body)
         .map_err(|e| TasukiError::Lsp(format!("Failed to read LSP body: {e}")))?;
@@ -824,7 +825,7 @@ fn read_lsp_message(reader: &mut BufReader<impl std::io::Read>) -> Result<Option
     Ok(Some(msg))
 }
 
-/// Parse LSP DocumentSymbol response into our type.
+/// documentSymbol の返事を、こちらの型に直す。
 fn parse_document_symbols(value: &Value, file_path: &str) -> Vec<DocumentSymbol> {
     match value {
         Value::Array(arr) => arr.iter().filter_map(|v| parse_one_symbol(v, file_path)).collect(),
@@ -974,7 +975,7 @@ fn parse_references(value: &Value, root_path: &str) -> Vec<(String, u32)> {
         .collect()
 }
 
-/// Parse incoming calls response.
+/// incomingCalls の返事を、こちらの型に直す。
 fn parse_incoming_calls(value: &Value) -> Vec<CallHierarchyCall> {
     match value {
         Value::Array(arr) => arr
@@ -989,7 +990,7 @@ fn parse_incoming_calls(value: &Value) -> Vec<CallHierarchyCall> {
     }
 }
 
-/// Parse outgoing calls response.
+/// outgoingCalls の返事を、こちらの型に直す。
 fn parse_outgoing_calls(value: &Value) -> Vec<CallHierarchyCall> {
     match value {
         Value::Array(arr) => arr
@@ -1034,12 +1035,12 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
         file_path,
         line: start.get("line")?.as_u64()? as u32,
         character: start.get("character")?.as_u64()? as u32,
-        code_snippet: String::new(), // Will be filled by caller if needed
+        code_snippet: String::new(), // 今はどこでも使っておらず、いつも空
         call_lines: Vec::new(),
     })
 }
 
-/// URI をパスに戻す。言語サーバーは `[id].tsx` を `%5Bid%5D.tsx` のように書いて返す。
+/// URI をパスに戻す。LSPサーバーは `[id].tsx` を `%5Bid%5D.tsx` のように書いて返す。
 fn uri_to_path(uri: &str) -> String {
     let encoded = uri.strip_prefix("file://").unwrap_or(uri);
     let mut bytes = Vec::with_capacity(encoded.len());
@@ -1060,7 +1061,7 @@ fn uri_to_path(uri: &str) -> String {
     String::from_utf8(bytes).unwrap_or_else(|_| encoded.to_string())
 }
 
-/// Read method code from a source file given line range.
+/// ファイルから、指定した行の範囲を読む。
 fn read_method_code(root_path: &str, file_path: &str, start_line: u32, end_line: u32) -> String {
     use std::path::PathBuf;
 
@@ -1071,7 +1072,7 @@ fn read_method_code(root_path: &str, file_path: &str, start_line: u32, end_line:
         root.join(file_path)
     };
 
-    // Verify the resolved path stays within the repo root
+    // リポジトリの外を指すパスは読まない
     let canonical = match full_path.canonicalize() {
         Ok(p) => p,
         Err(_) => return String::new(),
@@ -1134,7 +1135,7 @@ mod tests {
             .collect()
     }
 
-    /// 言語サーバーの代わりに `cat` を動かす。送った内容がそのまま返ってくる
+    /// LSPサーバーの代わりに `cat` を動かす。送った内容がそのまま返ってくる
     fn echo_server() -> (LspState, BufReader<std::process::ChildStdout>) {
         let mut child = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let reader = BufReader::new(child.stdout.take().unwrap());

@@ -5,14 +5,19 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import * as api from "../utils/tauri-api";
+import {
+  DEFAULT_CELL_WIDTH,
+  TERMINAL_FONT_FAMILY,
+  evenGlyphWeight,
+  findSymbolRuns,
+  fontSizeForCellWidth,
+  loadTerminalFont,
+  stepCellWidth,
+} from "../utils/terminal-text";
 
 const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
-
-const DEFAULT_FONT_SIZE = 13;
-const MIN_FONT_SIZE = 8;
-const MAX_FONT_SIZE = 28;
 
 /**
  * Manages the XTerm.js instance lifecycle independently of React.
@@ -28,6 +33,7 @@ export class TerminalManager {
   private unlistenExit: (() => void) | null = null;
   private writeBuffer: string[] = [];
   private rafId: number | null = null;
+  private cellWidth = DEFAULT_CELL_WIDTH;
 
   /** Callbacks for React-managed search UI */
   private _onSearchToggle: ((visible: boolean) => void) | null = null;
@@ -92,10 +98,7 @@ export class TerminalManager {
         brightCyan: v("--term-bright-cyan") || "#56d4dd",
         brightWhite: v("--term-bright-white") || "#f0f6fc",
       },
-      fontFamily:
-        "SF Mono, Fira Code, Fira Mono, Roboto Mono, Menlo, Consolas, monospace",
-      fontSize: DEFAULT_FONT_SIZE,
-      lineHeight: 1.4,
+      fontSize: fontSizeForCellWidth(this.cellWidth),
       cursorBlink: true,
       allowProposedApi: true,
       scrollback: 10000,
@@ -131,7 +134,11 @@ export class TerminalManager {
       const webglAddon = new WebglAddon();
       webglAddon.onContextLoss(() => webglAddon.dispose());
       term.loadAddon(webglAddon);
+      evenGlyphWeight(term, webglAddon);
     } catch { /* WebGL not available */ }
+
+    // === や => のように、つながる字があるものはつなげて描く
+    term.registerCharacterJoiner(findSymbolRuns);
 
     this.term = term;
     this.fitAddon = fitAddon;
@@ -183,20 +190,17 @@ export class TerminalManager {
       }
 
       if ((isMac ? e.metaKey : e.ctrlKey) && (e.key === "=" || e.key === "+")) {
-        term.options.fontSize = Math.min(term.options.fontSize! + 1, MAX_FONT_SIZE);
-        fitAddon.fit();
+        this.setCellWidth(stepCellWidth(this.cellWidth, 1));
         return false;
       }
 
       if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "-") {
-        term.options.fontSize = Math.max(term.options.fontSize! - 1, MIN_FONT_SIZE);
-        fitAddon.fit();
+        this.setCellWidth(stepCellWidth(this.cellWidth, -1));
         return false;
       }
 
       if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "0") {
-        term.options.fontSize = DEFAULT_FONT_SIZE;
-        fitAddon.fit();
+        this.setCellWidth(DEFAULT_CELL_WIDTH);
         return false;
       }
 
@@ -231,13 +235,19 @@ export class TerminalManager {
     });
 
     // Fit and spawn
-    await document.fonts.ready;
+    await loadTerminalFont();
+    term.options.fontFamily = TERMINAL_FONT_FAMILY;
     requestAnimationFrame(async () => {
       fitAddon.fit();
       if (!this.spawned) {
         try {
-          await api.spawnTerminal(term.cols, term.rows);
+          const { cols, rows } = term;
+          await api.spawnTerminal(cols, rows);
           this.spawned = true;
+          // 起動を待つ間に大きさが変わっていたら、知らせ直す
+          if (term.cols !== cols || term.rows !== rows) {
+            api.resizeTerminal(term.cols, term.rows).catch(() => {});
+          }
         } catch (err) {
           term.writeln(`\x1b[31mFailed to spawn terminal: ${err}\x1b[0m`);
         }
@@ -253,6 +263,13 @@ export class TerminalManager {
   /** Fit terminal to container */
   fit(): void {
     this.fitAddon?.fit();
+  }
+
+  private setCellWidth(cellWidth: number): void {
+    if (!this.term) return;
+    this.cellWidth = cellWidth;
+    this.term.options.fontSize = fontSizeForCellWidth(cellWidth);
+    this.fit();
   }
 
   /** Focus the terminal */

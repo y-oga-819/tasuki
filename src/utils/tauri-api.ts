@@ -5,21 +5,19 @@ import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fix
 import { mockSourceFiles, mockInspectorResults, mockIncomingCalls } from "../__fixtures__/mock-inspector-data";
 
 /**
- * Bridge to Tauri backend commands.
+ * Tauri のバックエンドを呼ぶ関数。
  *
- * In development without Tauri, these return mock data.
- * When running inside Tauri, they invoke real Rust commands.
+ * Tauri の中では、Rust のコマンドを呼ぶ。
+ * ブラウザだけで開いたときは、モックのデータを返す。
  */
 
 const isTauri = typeof window !== "undefined" && "__TAURI__" in window;
 
-/** Return mock data for browser-only development. */
+/** ブラウザだけで開いたときに返す、モックのデータ */
 function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
   switch (cmd) {
-    // Diff APIs
+    // 差分
     case "get_diff":
-    case "get_ref_diff":
-    case "get_commit_diff":
       return mockDiffResult as T;
     case "get_unapproved_diff":
       return mockUnapprovedDiffResult as T;
@@ -29,7 +27,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "get_pending_diff":
       return (args?.unapproved ? mockUnapprovedDiffResult : mockPendingDiffResult) as T;
 
-    // Repository info APIs
+    // リポジトリの情報
     case "get_repo_info":
       return mockRepoInfo as T;
     case "get_repo_path":
@@ -39,7 +37,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "get_log":
       return mockCommitLog as T;
 
-    // Document APIs
+    // 文書
     case "list_docs":
       return mockDocPaths as T;
     case "read_file": {
@@ -59,7 +57,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       return (mockDocContents[filename] ?? `# ${filename}\n\nMock review doc content`) as T;
     }
 
-    // External docs APIs
+    // リポジトリの外の文書
     case "list_dir_docs":
       return ["example/design-overview.md", "example/api-spec.md"] as T;
     case "read_external_file": {
@@ -67,11 +65,11 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       return `# ${extPath}\n\nMock external file content for ${extPath}` as T;
     }
 
-    // Review persistence APIs
+    // レビューの保存
     case "get_diff_hash":
       return mockDiffHash as T;
 
-    // Terminal APIs (no-op)
+    // ターミナル(何もしない)
     case "spawn_terminal":
     case "write_terminal":
     case "resize_terminal":
@@ -80,7 +78,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "is_terminal_alive":
       return false as T;
 
-    // Commit gate APIs (no-op)
+    // コミットゲート(何もしない)
     case "write_commit_gate":
       console.log("[mock] writeCommitGate", args);
       return "/mock-repo/.git/tasuki/review.json" as T;
@@ -90,7 +88,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "update_approvals":
       return undefined as T;
 
-    // Claude Code communication (no-op in browser)
+    // Claude Code への送信(ブラウザでは何もしない)
     case "send_to_claude_code":
       console.log("[mock] sendToClaudeCode", args);
       return false as T;
@@ -98,7 +96,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       console.log("[mock] exitApp");
       return undefined as T;
 
-    // LSP / Inspector APIs
+    // LSPサーバーと Inspector
     case "lsp_start":
     case "lsp_stop":
       return undefined as T;
@@ -119,16 +117,16 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
         },
       ] as T;
 
-    // Zed integration (no-op)
+    // Zed で開く(何もしない)
     case "open_in_zed":
       console.log("[mock] openInZed", args);
       return undefined as T;
 
-    // Change detection
+    // 変わったかどうかの確認
     case "check_changes":
       return { head_sha: mockHeadSha, has_changes: true } as T;
 
-    // File watcher (no-op)
+    // ファイルの監視(何もしない)
     case "start_watching":
       return undefined as T;
 
@@ -160,14 +158,6 @@ export async function getPendingCommit(): Promise<PendingCommit | null> {
 
 export async function getPendingDiff(unapproved: boolean): Promise<DiffResult> {
   return invoke<DiffResult>("get_pending_diff", { unapproved });
-}
-
-export async function getRefDiff(fromRef: string, toRef: string): Promise<DiffResult> {
-  return invoke<DiffResult>("get_ref_diff", { fromRef, toRef });
-}
-
-export async function getCommitDiff(commitRef: string): Promise<DiffResult> {
-  return invoke<DiffResult>("get_commit_diff", { commitRef });
 }
 
 export async function getLog(maxCount?: number): Promise<CommitInfo[]> {
@@ -242,7 +232,7 @@ export async function isTerminalAlive(): Promise<boolean> {
   return invoke<boolean>("is_terminal_alive");
 }
 
-// ---- Commit Gate ----
+// ---- コミットゲート ----
 
 export async function writeCommitGate(
   status: ReviewStatus,
@@ -274,7 +264,7 @@ export async function updateApprovals(
   return invoke<void>("update_approvals", { shown, approved });
 }
 
-// ---- Claude Code Communication ----
+// ---- Claude Code への送信 ----
 
 export async function sendToClaudeCode(message: string): Promise<boolean> {
   return invoke<boolean>("send_to_claude_code", { message });
@@ -284,7 +274,7 @@ export async function exitApp(): Promise<void> {
   return invoke<void>("exit_app");
 }
 
-// ---- External Docs ----
+// ---- リポジトリの外の文書 ----
 
 export async function listDirDocs(dirPath: string): Promise<string[]> {
   return invoke<string[]>("list_dir_docs", { dirPath });
@@ -300,11 +290,11 @@ export async function pickFolder(): Promise<string | null> {
     const result = await open({ directory: true, multiple: false });
     return result as string | null;
   }
-  // Browser mock: return a fake path
+  // ブラウザでは、仮のパスを返す
   return "/mock/external/docs";
 }
 
-// ---- Zed Integration ----
+// ---- Zed で開く ----
 
 export async function openInZed(filePath?: string, line?: number): Promise<void> {
   return invoke<void>("open_in_zed", { filePath: filePath ?? null, line: line ?? null });
@@ -327,7 +317,7 @@ export async function copyToClipboard(text: string): Promise<void> {
   }
 }
 
-// ---- LSP / Inspector ----
+// ---- LSPサーバーと Inspector ----
 
 export async function lspStart(languageId: string): Promise<void> {
   return invoke<void>("lsp_start", { languageId });

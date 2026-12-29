@@ -10,7 +10,7 @@ use crate::lsp::{
 };
 use crate::state::AppState;
 
-/// Validate that file_path resolves to a location inside the repo root.
+/// `file_path` が、リポジトリの中を指しているかを確かめる。
 fn validate_file_path(file_path: &str, root_path: &str) -> Result<(), TasukiError> {
     let root = PathBuf::from(root_path);
     let full = if file_path.starts_with('/') {
@@ -32,7 +32,7 @@ fn validate_file_path(file_path: &str, root_path: &str) -> Result<(), TasukiErro
     Ok(())
 }
 
-/// Changed file info passed from frontend (extracted from DiffResult).
+/// 画面から受け取る、変わったファイル (`DiffResult` から取り出したもの)。
 #[derive(Debug, Deserialize)]
 pub struct ChangedFileInfo {
     pub file_path: String,
@@ -108,7 +108,7 @@ pub async fn lsp_analyze_diff(
         return Ok(vec![]);
     }
 
-    // Validate all file paths before processing
+    // 調べる前に、すべてのパスを確かめる
     for f in &changed_files {
         validate_file_path(&f.file_path, &root_path)?;
     }
@@ -122,7 +122,7 @@ pub async fn lsp_analyze_diff(
         return Ok(vec![]);
     }
 
-    // Convert to internal type
+    // 内部の型に直す
     let changed_map: std::collections::HashMap<String, ChangedLines> = changed_files
         .into_iter()
         .map(|f| {

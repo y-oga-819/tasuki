@@ -1,7 +1,6 @@
 use serde::Serialize;
 use tauri::State;
 
-use crate::cli::CliArgs;
 use crate::error::TasukiError;
 use crate::git::{self, CommitInfo, DiffResult, PendingCommit, RepoInfo};
 use crate::state::AppState;
@@ -51,31 +50,6 @@ pub async fn get_pending_diff(
 ) -> Result<DiffResult, TasukiError> {
     let repo_path = state.repo_path.clone();
     tokio::task::spawn_blocking(move || git::get_pending_diff(&repo_path, unapproved))
-        .await
-        .map_err(|e| TasukiError::Io(e.to_string()))?
-}
-
-/// 2つの ref の差分を取得する
-#[tauri::command]
-pub async fn get_ref_diff(
-    state: State<'_, AppState>,
-    from_ref: String,
-    to_ref: String,
-) -> Result<DiffResult, TasukiError> {
-    let repo_path = state.repo_path.clone();
-    tokio::task::spawn_blocking(move || git::get_ref_diff(&repo_path, &from_ref, &to_ref))
-        .await
-        .map_err(|e| TasukiError::Io(e.to_string()))?
-}
-
-/// 指定したコミットの差分を取得する
-#[tauri::command]
-pub async fn get_commit_diff(
-    state: State<'_, AppState>,
-    commit_ref: String,
-) -> Result<DiffResult, TasukiError> {
-    let repo_path = state.repo_path.clone();
-    tokio::task::spawn_blocking(move || git::get_commit_diff(&repo_path, &commit_ref))
         .await
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
@@ -143,12 +117,6 @@ pub async fn start_watching(
     let handle = watcher::start_watching(app_handle, repo_path)?;
     *watcher_guard = Some(handle);
     Ok(())
-}
-
-/// 起動時に渡された CLI 引数を取得する
-#[tauri::command]
-pub async fn get_cli_args(cli_args: State<'_, CliArgs>) -> Result<CliArgs, TasukiError> {
-    Ok(cli_args.inner().clone())
 }
 
 /// 変更の有無(HEAD の SHA と作業ツリーの状態)だけを調べる。

@@ -138,48 +138,6 @@ fn uncommitted_diff_includes_staged_working_and_untracked() {
 }
 
 #[test]
-fn commit_diff_returns_changes_from_commit() {
-    let (dir, repo_path) = setup_repo();
-
-    // 2つ目のコミットを作る
-    fs::write(dir.path().join("hello.txt"), "updated content\n").unwrap();
-    commit_all(&dir, "second commit");
-
-    let result = git::get_commit_diff(&repo_path, "HEAD").unwrap();
-    let file = result.files.iter().find(|f| f.file.path == "hello.txt");
-    assert!(
-        file.is_some(),
-        "Committed file should appear in commit diff"
-    );
-    assert_eq!(file.unwrap().file.status, "modified");
-}
-
-#[test]
-fn range_diff_returns_changes_between_commits() {
-    let (dir, repo_path) = setup_repo();
-
-    // 2つ目のコミット
-    fs::write(dir.path().join("hello.txt"), "second version\n").unwrap();
-    commit_all(&dir, "second commit");
-
-    // 3つ目のコミット
-    fs::write(
-        dir.path().join("src/main.rs"),
-        "fn main() { println!(\"v3\"); }\n",
-    )
-    .unwrap();
-    commit_all(&dir, "third commit");
-
-    // HEAD~2 から HEAD までの差分に、両方の変更が入っている
-    let result = git::get_ref_diff(&repo_path, "HEAD~2", "HEAD").unwrap();
-    assert!(
-        result.files.len() >= 2,
-        "Range diff should include changes from both commits, got {}",
-        result.files.len()
-    );
-}
-
-#[test]
 fn old_content_and_new_content_set_for_modified_file() {
     let (dir, repo_path) = setup_repo();
 
@@ -272,34 +230,20 @@ fn text(s: &str) -> Option<String> {
 }
 
 #[test]
-fn コミットの差分の全文は_そのコミットと親の中身になる() {
+fn 次のコミットに入る差分の全文は_作業ツリーではなく_stage_の中身になる() {
     let (dir, repo_path) = setup_repo();
-    fs::write(dir.path().join("hello.txt"), "2つ目\n").unwrap();
-    commit_all(&dir, "2つ目");
-    fs::write(dir.path().join("hello.txt"), "3つ目\n").unwrap();
-    commit_all(&dir, "3つ目");
+    fs::write(dir.path().join("hello.txt"), "stage した中身\n").unwrap();
+    let repo = Repository::open(dir.path()).unwrap();
+    let mut index = repo.index().unwrap();
+    index.add_path(Path::new("hello.txt")).unwrap();
+    index.write().unwrap();
+    fs::write(dir.path().join("hello.txt"), "あとで変えた中身\n").unwrap();
 
-    let result = git::get_commit_diff(&repo_path, "HEAD~1").unwrap();
+    let result = git::get_pending_diff(&repo_path, false).unwrap();
 
     assert_eq!(
         contents_of(&result, "hello.txt"),
-        (text("hello world\n"), text("2つ目\n"))
-    );
-}
-
-#[test]
-fn 範囲の差分の全文は_両端のコミットの中身になる() {
-    let (dir, repo_path) = setup_repo();
-    fs::write(dir.path().join("hello.txt"), "2つ目\n").unwrap();
-    commit_all(&dir, "2つ目");
-    fs::write(dir.path().join("hello.txt"), "3つ目\n").unwrap();
-    commit_all(&dir, "3つ目");
-
-    let result = git::get_ref_diff(&repo_path, "HEAD~2", "HEAD~1").unwrap();
-
-    assert_eq!(
-        contents_of(&result, "hello.txt"),
-        (text("hello world\n"), text("2つ目\n"))
+        (text("hello world\n"), text("stage した中身\n"))
     );
 }
 

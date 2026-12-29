@@ -1,0 +1,20 @@
+/* ターミナルで使う字。OS に入っていなくても同じ見た目になるように、アプリに入れて配る。
+   ライセンスは public/fonts/JetBrainsMono-OFL.txt にある。 */
+
+@font-face {
+  font-family: "Terminal JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Terminal JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: "Terminal JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Italic.woff2") format("woff2");
+  font-style: italic;
+}

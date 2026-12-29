@@ -1,4 +1,3 @@
-pub mod cli;
 pub mod commands;
 pub mod error;
 pub mod git;
@@ -21,9 +20,6 @@ fn resolve_repo_root() -> String {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let args: Vec<String> = std::env::args().collect();
-    let cli_args = cli::parse_cli_args(&args);
-
     let repo_path = resolve_repo_root();
     let Some(_instance_lock) = instance::lock(&repo_path) else {
         eprintln!("Tasuki is already open for this repository.");
@@ -55,20 +51,16 @@ pub fn run() {
         })
         .manage(pty::PtyState::new())
         .manage(lsp::LspState::new())
-        .manage(cli_args)
         .invoke_handler(tauri::generate_handler![
             commands::get_diff,
             commands::get_unapproved_diff,
             commands::get_pending_commit,
             commands::get_pending_diff,
-            commands::get_ref_diff,
-            commands::get_commit_diff,
             commands::get_log,
             commands::list_docs,
             commands::read_file,
             commands::start_watching,
             commands::get_repo_path,
-            commands::get_cli_args,
             commands::get_head_sha,
             commands::get_diff_hash,
             commands::get_repo_info,

@@ -112,27 +112,13 @@ Tasuki は駅伝の「襷リレー」のように、AI と人間が作業を交�
 ```
 src-tauri/src/
 ├── main.rs       # エントリーポイント（lib::run() を呼ぶだけ）
-├── lib.rs        # CLI 引数パース、Tauri アプリ初期化
+├── lib.rs        # Tauri アプリ初期化
 ├── commands.rs   # Tauri コマンドハンドラ（フロントエンドとの橋渡し）
 ├── git.rs        # Git 操作の実装（git2-rs バインディング）
 ├── instance.rs   # 作業ツリーごとに 1 つだけ開くための鍵
 ├── watcher.rs    # ファイルシステム監視
 ├── pty.rs        # PTY（疑似端末）管理、xterm.js と連携するシェルセッション
 └── error.rs      # エラー型定義
-```
-
-### CLI 引数パース (`lib.rs`)
-
-アプリ起動時の引数を解析し、表示モードを決定する。`CliArgs` は Tauri のマネージド状態として保持され、フロントエンドから `get_cli_args` コマンドで取得できる。
-
-```
-tasuki                  → mode="uncommitted"
-tasuki staged           → mode="staged"
-tasuki working          → mode="working"
-tasuki HEAD~3           → mode="commit",  from_ref="HEAD~3"
-tasuki feature main     → mode="range",   from_ref="feature", to_ref="main"
-tasuki docs             → mode="docs"
-tasuki docs design.md   → mode="docs",    doc_file="design.md"
 ```
 
 ### Tauri コマンド一覧 (`commands.rs`)
@@ -145,14 +131,11 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 | `get_unapproved_diff` | - | `DiffResult` | まだ承認していない変更のみ取得 |
 | `get_pending_commit` | - | `PendingCommit?` | 次のコミットに入る tree と、止めたコミットのものか、入らないファイルの数を取得 |
 | `get_pending_diff` | `unapproved` | `DiffResult` | 次のコミットに入る変更を取得 |
-| `get_ref_diff` | `from_ref`, `to_ref` | `DiffResult` | 2 つの ref 間の差分を取得 |
-| `get_commit_diff` | `commit_ref` | `DiffResult` | 特定コミットの差分（vs 親）を取得 |
 | `get_log` | `max_count?` | `CommitInfo[]` | コミット履歴を取得 |
 | `list_docs` | - | `string[]` | Markdown ドキュメント一覧を取得 |
 | `read_file` | `file_path` | `string` | ファイル内容を読み取り |
 | `start_watching` | - | `void` | ファイル監視を開始 |
 | `get_repo_path` | - | `string` | リポジトリパスを取得 |
-| `get_cli_args` | - | `CliArgs` | 起動時の CLI 引数を取得 |
 | `get_repo_info` | - | `RepoInfo` | リポジトリ名・ブランチ名・worktree 状態を取得 |
 | `get_head_sha` | - | `string` | HEAD コミットの SHA を取得 |
 | `get_diff_hash` | `diff_result` | `string` | diff の SHA-256 ハッシュを計算（変更検知用） |
@@ -174,8 +157,6 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 
 - **`get_uncommitted_diff`** — HEAD と index の差分 + index と working tree の差分をマージ
 - **`get_unapproved_diff`** — 承認した中身（承認していないファイルは HEAD）と working tree の差分
-- **`get_ref_diff`** — 任意の 2 つの tree 間の差分
-- **`get_commit_diff`** — コミットとその親 tree 間の差分
 
 `parse_diff` 関数で `git2::Diff` を独自の `DiffResult` 構造体にパースする。この過程で：
 - ファイルごとの追加・削除行数をカウント
@@ -426,7 +407,7 @@ CommitGateData
 
 | 型 | 説明 |
 |----|------|
-| `DiffSource` | 差分取得元の指定（pending / uncommitted / commit / range）。pending と uncommitted には `unapproved` を重ねられる |
+| `DiffSource` | 差分取得元の指定（pending / uncommitted）。pending と uncommitted には `unapproved` を重ねられる |
 | `DisplayMode` | 表示モード（diff / split） |
 | `LeftPaneMode` | 右ペイン内容（docs / terminal / review） |
 | `DiffLayout` | diff レイアウト（split / unified） |
@@ -442,22 +423,20 @@ CommitGateData
 
 ```
 1. main.rs → lib::run()
-2. CLI 引数パース → CliArgs 生成
-3. Tauri Builder 初期化
+2. Tauri Builder 初期化
    - プラグイン登録（clipboard, shell, dialog）
    - AppState（repo_path + watcher_handle）を Managed State に
    - PtyState を Managed State に
-   - CliArgs を Managed State に
    - コマンドハンドラ登録
-4. WebView 起動 → React アプリロード
-5. App.tsx の useEffect:
+3. WebView 起動 → React アプリロード
+4. App.tsx の useEffect:
    a. getRepoInfo() → repoInfo 設定（リポジトリ名、ブランチ名）
    b. getRepoPath() → repoPath 設定
    c. listDocs() → docFiles 設定、最初のドキュメントを選択
    d. listDesignDocs() → designDocs 設定
-6. useDiff hook: diffSource に基づいて差分を取得
-7. useFileWatcher: start_watching() でファイル監視開始
-8. useReviewPersistence: HEAD SHA + diff ハッシュでセッション復元を試行
+5. useDiff hook: diffSource に基づいて差分を取得
+6. useFileWatcher: start_watching() でファイル監視開始
+7. useReviewPersistence: HEAD SHA + diff ハッシュでセッション復元を試行
 ```
 
 ### レビューフロー
