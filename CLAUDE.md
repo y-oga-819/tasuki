@@ -44,6 +44,7 @@
 - [ ] ツールバーの「Scroll / Wrap」ボタンで長い行の折り返し/横スクロールが切り替わる
 - [ ] 省かれた行の帯(「67 unmodified lines」など)の矢印を押すと、その場で15行ずつ開く
 - [ ] ファイル名のバーの「Full file」か `o` キーで、そのファイルの全文がダイアログで開き、一覧で見ていた変更が出る(対応E2E: ux8)
+- [ ] 自動生成のファイル(`package-lock.json` など)と、名前だけを変えたファイルも、「Full file」で全文が開く
 - [ ] ダイアログの中で行にコメントを付けられ、入力欄のEscapeでは入力欄だけが閉じる
 - [ ] 変更から46行以上離れた行にコメントすると、一覧では「Full file · 1 hidden comment」のように件数が出る
 - [ ] ダイアログの中でCmd/Ctrl+Fを押すと、変わっていない行も含めて、そのファイルの中を検索できる
@@ -131,6 +132,26 @@
 - [ ] コピーボタンでクリップボードにコピーできる(Tauri clipboard API経由)
 - [ ] ファイル変更を検知してdiffが自動更新される(ファイルウォッチャー)
 - [ ] レビューセッションがアプリ再起動後も復元される(.git/tasuki/review.jsonに保存)
+
+## PR に写真を貼る
+
+画面が変わる PR では、変わった所の写真を、PR の説明の「スクリーンショット」の下に貼る。
+貼るのは `.github/workflows/attach-screenshots.yml`。撮影用の PR(題名に「マージ禁止」、撮れたら close)の workflow から呼ぶ。
+
+```yaml
+  attach:
+    needs: shoot
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
+    with:
+      pr: 123 # 貼る先の PR
+```
+
+- `shoot` の job で撮り、PNG だけを `screenshots` という名前の artifact に入れる。PR のコードを動かすので、書き込む権限は渡さない
+- ファイル名が写真の説明になり、名前の順に並ぶ。頭の番号は説明に出ない(例: `1_直す前.png`、`2_直したあと.png`)。10枚、1枚10MBまで
+- もう一度動かすと、写真だけが入れ替わる。ほかの文は変わらない
 
 ## 注意事項
 

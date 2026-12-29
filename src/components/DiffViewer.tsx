@@ -22,6 +22,8 @@ import {
   canOpenFullFile,
   formatLineRef,
   getCodeSnippet,
+  hasChangedLines,
+  hasFullContents,
   isNearDiff,
   toLineRange,
   toPierreDiff,
@@ -197,6 +199,7 @@ export const DiffBody: React.FC<DiffBodyProps> = ({
     commentFormTarget === null,
     showAllLines,
     !pierreDiff.isPartial,
+    hasChangedLines(fileDiff),
     revealedLines,
   );
 
@@ -240,9 +243,17 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({
   const fileThreads = useReviewStore(
     useCallback((s) => s.threads.get(filePath) ?? EMPTY_THREADS, [filePath]),
   );
-  const hiddenComments = fileThreads.filter(
-    ({ root, resolved }) => !resolved && !isNearDiff(fileDiff, root.line_end, root.end_side),
-  ).length;
+  // 全文か差分の行がないと、省いた行を開けず、ダイアログで書きかけた入力欄も一覧に出せない
+  const canReveal = hasFullContents(fileDiff) && fileDiff.hunks.length > 0;
+  const isFormHidden = useEditorStore(({ commentFormTarget: target }) =>
+    target?.filePath === filePath &&
+    !canReveal &&
+    !isNearDiff(fileDiff, target.range.line_end, target.range.end_side),
+  );
+  const hiddenComments =
+    fileThreads.filter(
+      ({ root, resolved }) => !resolved && !isNearDiff(fileDiff, root.line_end, root.end_side),
+    ).length + (isFormHidden ? 1 : 0);
 
   // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
   const fileStatus = fileDiff.file.status;
@@ -356,13 +367,16 @@ function usePierreOptions(
   onGutterUtilityClick: (range: SelectedLineRange) => void,
   enableGutterUtility: boolean,
   showAllLines: boolean,
-  hasFullContents: boolean,
+  isExpandable: boolean,
+  hasChanges: boolean,
   revealedLines: DiffLineAnnotation<AnnotationMeta>[],
 ): FileDiffOptions<AnnotationMeta, undefined> {
-  const diffStyle = useUiStore((s) => s.diffLayout);
+  const diffLayout = useUiStore((s) => s.diffLayout);
+  // 名前だけを変えたファイルは、並べても左右が同じになるので、1 列で出す
+  const diffStyle = hasChanges ? diffLayout : "unified";
   const overflow = useUiStore((s) => s.diffOverflow);
   // 全文がないと開く行がなく、Pierre はエラーになる。差分の行だけを出したままにする
-  const expandUnchanged = showAllLines && hasFullContents;
+  const expandUnchanged = showAllLines && isExpandable;
 
   return useMemo(() => ({
     diffStyle,

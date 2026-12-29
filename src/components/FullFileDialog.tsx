@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VirtualizerContext } from "@pierre/diffs/react";
+import { useFullFile } from "../hooks/useFullFile";
 import type { FileDiff } from "../types";
-import { listChanges, stepChange } from "../utils/change-navigation";
+import { listChanges, stepChange, type LineTarget } from "../utils/change-navigation";
 import { openCommentFormAtSelection } from "../utils/comment-form";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
 import { isFindKey, isTyping } from "../utils/keyboard";
@@ -20,9 +21,23 @@ interface FullFileDialogProps {
   onClose: () => void;
 }
 
+/** 全文の行。描いたときに 1 回だけ、initialTarget の行を出す */
+const FullFileBody: React.FC<{
+  fileDiff: FileDiff;
+  virtualizer: DiffVirtualizer;
+  initialTarget: LineTarget | undefined;
+}> = ({ fileDiff, virtualizer, initialTarget }) => {
+  const target = useRef(initialTarget);
+  useEffect(() => {
+    if (target.current) virtualizer.scrollToLine(target.current);
+  }, [virtualizer]);
+  return <DiffBody fileDiff={fileDiff} showAllLines />;
+};
+
 /** 1 つのファイルを、変わっていない行も含めて上から下まで読むダイアログ */
 export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initialChange, onClose }) => {
   const { path, status, additions, deletions } = fileDiff.file;
+  const { fullDiff, error, contentsKey } = useFullFile(fileDiff);
   const [virtualizer] = useState(() => new DiffVirtualizer());
   const scrollRef = useRef<HTMLDivElement>(null);
   const setScrollElement = useCallback(
@@ -50,12 +65,6 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
     [changes, current, virtualizer],
   );
 
-  // 開いたときに 1 回だけ、一覧で見ていた変更を出す
-  const initialTarget = useRef(changes[initialChange]);
-  useEffect(() => {
-    if (initialTarget.current) virtualizer.scrollToLine(initialTarget.current);
-  }, [virtualizer]);
-
   // 矢印キーですぐにスクロールできるようにし、閉じたら元の場所へ戻す
   useEffect(() => {
     const previous = document.activeElement;
@@ -67,7 +76,7 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
 
   // --- このファイルの中の検索 ---
   const [searching, setSearching] = useState(false);
-  const searched = useMemo(() => ({ files: [fileDiff] }), [fileDiff]);
+  const searched = useMemo(() => ({ files: fullDiff ? [fullDiff] : [] }), [fullDiff]);
   const closeSearch = useCallback(() => {
     setSearching(false);
     scrollRef.current?.focus({ preventScroll: true });
@@ -84,13 +93,13 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
       if (e.key === "Escape") (searching ? closeSearch : onClose)();
       else if (e.key === "n") goTo(1);
       else if (e.key === "N") goTo(-1);
-      else if (e.key === "c") openCommentFormAtSelection([fileDiff]);
+      else if (e.key === "c") openCommentFormAtSelection(searched.files);
       else return;
       e.preventDefault();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [fileDiff, goTo, onClose, searching, closeSearch]);
+  }, [searched, goTo, onClose, searching, closeSearch]);
 
   return (
     <div
@@ -109,15 +118,19 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
             {additions > 0 && <span className="stat-added">+{additions}</span>}
             {deletions > 0 && <span className="stat-deleted">-{deletions}</span>}
           </span>
-          <button type="button" className="layout-btn" title="Previous change (Shift+N)" onClick={() => goTo(-1)}>
-            Previous
-          </button>
-          <span className={s.count} aria-label="Current change">
-            {current + 1} / {changes.length}
-          </span>
-          <button type="button" className="layout-btn" title="Next change (n)" onClick={() => goTo(1)}>
-            Next
-          </button>
+          {changes.length > 0 && (
+            <>
+              <button type="button" className="layout-btn" title="Previous change (Shift+N)" onClick={() => goTo(-1)}>
+                Previous
+              </button>
+              <span className={s.count} aria-label="Current change">
+                {current + 1} / {changes.length}
+              </span>
+              <button type="button" className="layout-btn" title="Next change (n)" onClick={() => goTo(1)}>
+                Next
+              </button>
+            </>
+          )}
           {isTauri && status !== "deleted" && (
             <button
               type="button"
@@ -146,13 +159,22 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
           />
         )}
         <div ref={setScrollElement} className={s.body} tabIndex={-1}>
-          <div data-file-path={path}>
-            <ErrorBoundary>
-              <VirtualizerContext.Provider value={virtualizer}>
-                <DiffBody fileDiff={fileDiff} showAllLines />
-              </VirtualizerContext.Provider>
-            </ErrorBoundary>
-          </div>
+          {fullDiff ? (
+            <div data-file-path={path}>
+              <ErrorBoundary>
+                <VirtualizerContext.Provider value={virtualizer}>
+                  <FullFileBody
+                    key={contentsKey}
+                    fileDiff={fullDiff}
+                    virtualizer={virtualizer}
+                    initialTarget={changes[current]}
+                  />
+                </VirtualizerContext.Provider>
+              </ErrorBoundary>
+            </div>
+          ) : (
+            <div className={s.message}>{error ? `Cannot show the full file. ${error}` : "Loading..."}</div>
+          )}
         </div>
       </div>
     </div>
