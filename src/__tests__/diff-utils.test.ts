@@ -10,6 +10,7 @@ import {
   getStatusColor,
   getStatusLabel,
   generateGitPatch,
+  isNearDiff,
   toPierreDiff,
 } from "../utils/diff-utils";
 import type { DiffHunk, FileDiff, LineRange } from "../types";
@@ -605,5 +606,25 @@ describe("canOpenFullFile", () => {
     expect(canOpenFullFile({ ...loaded, old_content: null, new_content: null })).toBe(false);
     expect(canOpenFullFile({ ...loaded, hunks: [] })).toBe(false);
     expect(canOpenFullFile({ ...loaded, file: { ...loaded.file, is_binary: true } })).toBe(false);
+  });
+});
+
+// --- isNearDiff -------------------------------------------------------------
+
+describe("isNearDiff", () => {
+  it("差分の行から 45 行以内かを、変更前と変更後の行番号で別々に調べる", () => {
+    const hunk: DiffHunk = {
+      header: "@@ -100,2 +200,3 @@",
+      old_start: 100,
+      old_lines: 2,
+      new_start: 200,
+      new_lines: 3,
+      lines: [],
+    };
+    const fileDiff = makeFileDiff({ hunks: [hunk] });
+    const near = (side: "additions" | "deletions") =>
+      [54, 55, 100, 146, 147, 154, 155, 247, 248].filter((line) => isNearDiff(fileDiff, line, side));
+    expect(near("deletions")).toEqual([55, 100, 146]);
+    expect(near("additions")).toEqual([155, 247]);
   });
 });

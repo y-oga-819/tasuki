@@ -52,6 +52,13 @@
   font-size: var(--font-size-sm);
 }
 
+.count {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .close {
   padding: 0 var(--space-2);
   background: transparent;

@@ -116,6 +116,9 @@ pub struct LspState {
     root_uri: Mutex<String>,
     /// LSPサーバーに中身を渡したファイルの URI と、渡した回数
     opened_files: Mutex<HashMap<String, i64>>,
+    /// 呼び出し元と呼び出し先として画面に渡したファイル。
+    /// ライブラリの定義など、リポジトリの外にあっても画面で開ける
+    shown_files: Mutex<HashSet<String>>,
 }
 
 impl LspState {
@@ -130,6 +133,7 @@ impl LspState {
             next_id: Mutex::new(1),
             root_uri: Mutex::new(String::new()),
             opened_files: Mutex::new(HashMap::new()),
+            shown_files: Mutex::new(HashSet::new()),
         }
     }
 
@@ -343,8 +347,9 @@ impl LspState {
             .send_request("callHierarchy/incomingCalls", params)
             .await?;
 
-        let calls = result.get("result").cloned().unwrap_or(Value::Null);
-        Ok(parse_incoming_calls(&calls))
+        let calls = parse_incoming_calls(result.get("result").unwrap_or(&Value::Null));
+        self.remember_shown(&calls);
+        Ok(calls)
     }
 
     /// 名前が使われている場所を、(ファイルのパス、行) で集める。定義そのものは含まない。
@@ -382,8 +387,18 @@ impl LspState {
             .send_request("callHierarchy/outgoingCalls", params)
             .await?;
 
-        let calls = result.get("result").cloned().unwrap_or(Value::Null);
-        Ok(parse_outgoing_calls(&calls))
+        let calls = parse_outgoing_calls(result.get("result").unwrap_or(&Value::Null));
+        self.remember_shown(&calls);
+        Ok(calls)
+    }
+
+    pub(crate) fn remember_shown(&self, calls: &[CallHierarchyCall]) {
+        self.shown_files.lock().extend(calls.iter().map(|call| call.file_path.clone()));
+    }
+
+    /// 呼び出し元か呼び出し先として、画面に渡したことのあるファイルか。
+    pub fn has_shown(&self, file_path: &str) -> bool {
+        self.shown_files.lock().contains(file_path)
     }
 
     /// LSPサーバーを止める。
@@ -1256,6 +1271,29 @@ mod tests {
         let result = soon(state.analyze_diff_from_changed(&changed_files, "/repo", |_, _| {})).await;
 
         assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn 呼び出し先として画面に渡したファイルを_覚えておく() {
+        // 2 つの問い合わせに、順に返事をする。メッセージの終わりに改行がないので、
+        // 次のメッセージの 1 行目までを読めば、次の問い合わせが来るまで待てる
+        let state = fake_server(
+            r#"reply() { printf 'Content-Length: %d\r\n\r\n%s' "${#1}" "$1"; }
+            item='{"name":"push","kind":6,"uri":"file:///lib/vec.rs","range":{"start":{"line":1,"character":0}}}'
+            read header
+            reply '{"jsonrpc":"2.0","id":1,"result":['"$item"']}'
+            read blank; read next
+            reply '{"jsonrpc":"2.0","id":2,"result":[{"to":'"$item"'}]}'
+            exec sleep 60"#,
+        );
+        assert!(!state.has_shown("/lib/vec.rs"));
+
+        let calls = soon(state.outgoing_calls("src/main.rs", 0, 0)).await.unwrap();
+
+        assert_eq!(calls[0].file_path, "/lib/vec.rs");
+        assert!(state.has_shown("/lib/vec.rs"));
+        assert!(!state.has_shown("/lib/string.rs"));
+        state.stop();
     }
 
     #[test]
