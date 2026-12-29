@@ -294,7 +294,8 @@ function usePierreOptions(
     diffIndicators: "bars",
     lineDiffType: "word-alt",
     overflow,
-    hunkSeparators: "metadata",
+    hunkSeparators: location.search.includes("inline") ? "line-info" : "metadata",
+    expansionLineCount: 10,
     // 差分に入っていない行は、1 行だけでも出さない(Pierre は、1 行なら開いて出す)
     collapsedContextThreshold: 0,
   }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);

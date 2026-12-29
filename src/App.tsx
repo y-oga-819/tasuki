@@ -1,5 +1,6 @@
 import React, { useEffect, useCallback, useRef, useState } from "react";
 import { WorkerPoolContextProvider } from "@pierre/diffs/react";
+import { FileViewSpike } from "./components/FileViewSpike";
 import { Toolbar } from "./components/Toolbar";
 import { FileSidebar } from "./components/FileSidebar";
 import { MainContent } from "./components/MainContent";
@@ -169,6 +170,7 @@ const App: React.FC = () => {
       <ErrorBoundary>
         <div className="app">
           <Toolbar />
+          <FileViewSpike />
           <StaleBanner onRefresh={refetch} />
           <div className="app-body">
             <FileSidebar style={{ width: sidebarWidth }} />
