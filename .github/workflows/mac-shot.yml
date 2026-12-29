@@ -1,0 +1,48 @@
+name: Mac 撮影 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - name: 撮る
+        run: |
+          BIN="$PWD/src-tauri/target/debug/tasuki"; OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs" "$R/src"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
+          printf 'export function add(a: number, b: number) {\n  return a + b;\n}\n' > src/add.ts
+          git add -A; git commit -qm init
+          printf 'export function add(a: number, b: number): number {\n  // 足し算\n  return a + b;\n}\n' > src/add.ts
+          cat > docs/page.html <<'H'
+          <!doctype html><meta charset="utf-8"><style>body{background:#fff;font:20px sans-serif}</style>
+          <h1>HTML の文書</h1><p id="a">文書のスクリプト: 動いていない</p><p id="b">CDN のスクリプト: 動いていない</p><p id="c"></p>
+          <pre class="mermaid">graph LR; 依頼-->実装-->レビュー</pre>
+          <script>document.getElementById("a").textContent = "文書のスクリプト: 動いた";
+          let r = "触れた"; try { parent.document.title } catch { r = "触れない" }
+          document.getElementById("c").textContent = "tasuki の画面には: " + r + " / Tauri: " + typeof window.__TAURI_INTERNALS__;</script>
+          <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+          <script>if (window.mermaid) { document.getElementById("b").textContent = "CDN のスクリプト: 動いた"; mermaid.initialize({ startOnLoad: true }); }</script>
+          H
+          "$BIN" & P=$!; sleep 25; screencapture -x "$OUT/html.png"; kill $P; sleep 2
+          rm docs/page.html
+          printf '# Markdown の文書\n\n```mermaid\ngraph LR\n  A[依頼] --> B[実装] --> C[レビュー]\n```\n\n```ts\nconst a = 1;\n```\n' > docs/note.md
+          "$BIN" & P=$!; sleep 20; screencapture -x "$OUT/md.png"; kill $P || true
+      - name: 写真をログに出す
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out"
+          for f in *.png; do sips -Z 1600 "$f" >/dev/null; echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done
