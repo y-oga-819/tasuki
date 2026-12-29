@@ -137,24 +137,25 @@ impl LspState {
         self.alive.load(Ordering::SeqCst)
     }
 
-    /// LSPサーバーを使える状態にする。動いていれば何もせず、止まっていれば起動し直す。
+    /// `language_id` のLSPサーバーを使える状態にする。
+    /// 止まっているときと、別の言語のサーバーが動いているときは、起動し直す。
     pub async fn ensure_started(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
-        if self.is_alive() {
-            return Ok(());
-        }
-        self.start(language_id, root_path)?;
-        self.initialize().await
-    }
-
-    fn start(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
-        // 前のサーバーの後始末をする。途中で落ちたときも、プロセスや渡したファイルの記録が残っている
-        self.stop();
-
         let (cmd, args) = detect_lsp_command(language_id)
             .ok_or_else(|| TasukiError::Lsp(format!("No LSP server for language: {language_id}")))?;
 
+        if self.is_alive() && *self.command.lock() == cmd {
+            return Ok(());
+        }
+        self.start(cmd, &args, root_path)?;
+        self.initialize().await
+    }
+
+    fn start(&self, cmd: &'static str, args: &[&str], root_path: &str) -> Result<(), TasukiError> {
+        // 前のサーバーの後始末をする。途中で落ちたときも、プロセスや渡したファイルの記録が残っている
+        self.stop();
+
         let child = Command::new(cmd)
-            .args(&args)
+            .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -781,6 +782,7 @@ fn detect_language_id(file_path: &str) -> &'static str {
 }
 
 /// 変わったファイルの拡張子から、いちばん多い言語を選ぶ。
+/// 同じ数のときは名前で決める。調べるたびに変わると、そのたびにサーバーを起動し直してしまう。
 pub fn detect_primary_language(file_paths: &[String]) -> Option<String> {
     let mut counts: HashMap<&str, usize> = HashMap::new();
     for path in file_paths {
@@ -791,7 +793,7 @@ pub fn detect_primary_language(file_paths: &[String]) -> Option<String> {
     }
     counts
         .into_iter()
-        .max_by_key(|(_, c)| *c)
+        .max_by_key(|&(lang, count)| (count, lang))
         .map(|(lang, _)| lang.to_string())
 }
 
