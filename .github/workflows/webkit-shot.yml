@@ -1,0 +1,25 @@
+name: WebKit で撮る (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  webkit-shot:
+    strategy:
+      matrix:
+        mode: [before, after]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: |
+          if [ ${{ matrix.mode }} = before ]; then sed -i '/preferredHighlighter/d' src/App.tsx; fi
+          export PW="$RUNNER_TEMP/pw"; mkdir -p "$PW"; (cd "$PW"; npm init -y >/dev/null; npm i playwright@1.51.1 >/dev/null; npx playwright install --with-deps webkit >/dev/null 2>&1)
+          (npm run dev >/dev/null 2>&1 &) ; for i in $(seq 30); do curl -sf localhost:1420 >/dev/null && break; sleep 1; done
+          node shot.mjs ${{ matrix.mode }}
