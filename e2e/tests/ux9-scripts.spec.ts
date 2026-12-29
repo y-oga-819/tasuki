@@ -42,12 +42,13 @@ test.describe("UX9: 画面で動かせるスクリプト", () => {
     expect(blocked).toEqual({ ran: undefined, violations: ["script-src-attr", "script-src-elem"] });
   });
 
-  test("止めたものがあると分かり、押すと中身が見える", async ({ page }) => {
-    const notice = page.getByText("2 blocked");
+  test("止めたものがあると Docs の右上で分かり、押すと中身が見える", async ({ page }) => {
+    const viewer = page.getByRole("article", { name: "Document" });
+    const notice = viewer.getByText("2 blocked");
     // コードの色付けや図も動かしたあとで、何も止めていないことを確かめる
     await expect(page.locator("diffs-container").first()).toBeVisible();
     await selectDocumentFromSidebar(page, "architecture");
-    await expect(page.getByRole("article", { name: "Document" })).toContainText("Architecture");
+    await expect(viewer).toContainText("Architecture");
     await page.evaluate(() => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (window as any).__zustandStore.getState().setDocContent("```mermaid\ngraph LR\n  A --> B\n```");
@@ -65,8 +66,13 @@ test.describe("UX9: 画面で動かせるスクリプト", () => {
     });
 
     await notice.click();
-    const items = page.locator("details", { has: notice }).getByRole("listitem");
-    await expect(items).toHaveText([/Script inline\s*script-src/, /Font https:\/\/fonts\.example\.com\/a\.woff2\s*font-src/]);
+    await expect(viewer.getByRole("listitem")).toHaveText([/Script inline\s*script-src/, /Font https:\/\/fonts\.example\.com\/a\.woff2\s*font-src/]);
+
+    // Docs を閉じている間は、上のバーに出る
+    const toolbarNotice = page.getByRole("banner").getByText("2 blocked");
+    await expect(toolbarNotice).toBeHidden();
+    await page.getByRole("tab", { name: "Review" }).click();
+    await expect(toolbarNotice).toBeVisible();
   });
 
   test(".html の文書の中では、文書のスクリプトと、よそから読むスクリプトが動く", async ({ page }) => {

@@ -10,11 +10,16 @@ export interface Blocked {
 
 interface BlockedState {
   blocked: Blocked[];
+  /** Docs の右上に印の場所があるか。ないときは、上のバーに出す */
+  docsVisible: boolean;
+  setDocsVisible: (visible: boolean) => void;
   record: (e: Pick<SecurityPolicyViolationEvent, "effectiveDirective" | "blockedURI">) => void;
 }
 
 export const useBlockedStore = create<BlockedState>((set, get) => ({
   blocked: [],
+  docsVisible: false,
+  setDocsVisible: (visible) => set({ docsVisible: visible }),
 
   record: ({ effectiveDirective, blockedURI: source }) => {
     // ブラウザは script-src-elem のように細かく知らせてくる。許すときに足す行の名前に直す
