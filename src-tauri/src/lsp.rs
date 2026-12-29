@@ -107,7 +107,7 @@ pub struct LspState {
     writer: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
     reader_handle: Mutex<Option<JoinHandle<()>>>,
-    /// 言語サーバーと、やり取りできるか。返事を読めなくなるか、書き込みに失敗すると false になる
+    /// LSPサーバーと、やり取りできるか。返事を読めなくなるか、書き込みに失敗すると false になる
     alive: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
@@ -134,7 +134,7 @@ impl LspState {
         self.alive.load(Ordering::SeqCst)
     }
 
-    /// 言語サーバーを使える状態にする。動いていれば何もせず、止まっていれば起動し直す。
+    /// LSPサーバーを使える状態にする。動いていれば何もせず、止まっていれば起動し直す。
     pub async fn ensure_started(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
         if self.is_alive() {
             return Ok(());
@@ -209,7 +209,7 @@ impl LspState {
         Ok(())
     }
 
-    /// 言語サーバーと最初のやり取りをし、使えるようになるのを待つ。
+    /// LSPサーバーと最初のやり取りをし、使えるようになるのを待つ。
     /// 失敗したサーバーは使えないので止める。残すと、次から動いている扱いになる。
     async fn initialize(&self) -> Result<(), TasukiError> {
         let result = self.handshake().await;
@@ -560,7 +560,7 @@ impl LspState {
 
     // ---- Internal helpers ----
 
-    /// 解析の途中で言語サーバーが落ちていたら、失敗として返す。
+    /// 解析の途中でLSPサーバーが落ちていたら、失敗として返す。
     /// 1件ずつの失敗は飛ばしているので、確かめないと「変わった関数はない」という結果に見える。
     fn check_alive(&self) -> Result<(), TasukiError> {
         if self.is_alive() {
@@ -1144,7 +1144,7 @@ mod tests {
         (state, reader)
     }
 
-    /// 言語サーバーの代わりに、シェルのスクリプトを動かす
+    /// LSPサーバーの代わりに、シェルのスクリプトを動かす
     fn fake_server(script: &str) -> LspState {
         let child = Command::new("sh")
             .args(["-c", script])
