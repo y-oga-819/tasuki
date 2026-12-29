@@ -96,7 +96,7 @@
   min-height: 0;
 }
 
-/* 差分の種類の切り替え(All / Staged / Unstaged) */
+/* 差分の種類の切り替え(All / Unapproved) */
 .diffSourceToggle {
   display: flex;
   gap: 1px;

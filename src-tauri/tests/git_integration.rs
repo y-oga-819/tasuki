@@ -46,24 +46,7 @@ fn commit_all(dir: &TempDir, message: &str) {
 }
 
 #[test]
-fn staged_diff_contains_modified_file() {
-    let (dir, repo_path) = setup_repo();
-
-    // 変更してステージする
-    fs::write(dir.path().join("hello.txt"), "hello updated\n").unwrap();
-    let repo = Repository::open(dir.path()).unwrap();
-    let mut index = repo.index().unwrap();
-    index.add_path(Path::new("hello.txt")).unwrap();
-    index.write().unwrap();
-
-    let result = git::get_staged_diff(&repo_path).unwrap();
-    let file = result.files.iter().find(|f| f.file.path == "hello.txt");
-    assert!(file.is_some(), "Staged modified file should appear");
-    assert_eq!(file.unwrap().file.status, "modified");
-}
-
-#[test]
-fn staged_diff_has_correct_hunk_structure() {
+fn uncommitted_diff_has_correct_hunk_structure() {
     let (dir, repo_path) = setup_repo();
 
     // 差分に前後の行が出るように、複数行のファイルを足す
@@ -85,7 +68,7 @@ fn staged_diff_has_correct_hunk_structure() {
     index.add_path(Path::new("multi.txt")).unwrap();
     index.write().unwrap();
 
-    let result = git::get_staged_diff(&repo_path).unwrap();
+    let result = git::get_uncommitted_diff(&repo_path).unwrap();
     let file = result
         .files
         .iter()
@@ -118,19 +101,6 @@ fn staged_diff_has_correct_hunk_structure() {
             _ => {}
         }
     }
-}
-
-#[test]
-fn working_diff_contains_unstaged_changes() {
-    let (dir, repo_path) = setup_repo();
-
-    // 変更だけして、ステージしない
-    fs::write(dir.path().join("hello.txt"), "hello modified\n").unwrap();
-
-    let result = git::get_working_diff(&repo_path).unwrap();
-    let file = result.files.iter().find(|f| f.file.path == "hello.txt");
-    assert!(file.is_some(), "Unstaged modified file should appear");
-    assert_eq!(file.unwrap().file.status, "modified");
 }
 
 #[test]
@@ -273,7 +243,7 @@ fn deleted_file_has_no_new_content() {
     index.remove_path(Path::new("hello.txt")).unwrap();
     index.write().unwrap();
 
-    let result = git::get_staged_diff(&repo_path).unwrap();
+    let result = git::get_uncommitted_diff(&repo_path).unwrap();
     let file = result
         .files
         .iter()
@@ -291,15 +261,6 @@ fn deleted_file_has_no_new_content() {
     );
 }
 
-/// ファイルを書き換えて、ステージする
-fn write_and_stage(dir: &TempDir, path: &str, contents: &str) {
-    fs::write(dir.path().join(path), contents).unwrap();
-    let repo = Repository::open(dir.path()).unwrap();
-    let mut index = repo.index().unwrap();
-    index.add_path(Path::new(path)).unwrap();
-    index.write().unwrap();
-}
-
 /// 差分に含まれるファイルの、変更前と変更後の全文
 fn contents_of(result: &git::DiffResult, path: &str) -> (Option<String>, Option<String>) {
     let file = result.files.iter().find(|f| f.file.path == path).unwrap();
@@ -308,34 +269,6 @@ fn contents_of(result: &git::DiffResult, path: &str) -> (Option<String>, Option<
 
 fn text(s: &str) -> Option<String> {
     Some(s.to_string())
-}
-
-#[test]
-fn ステージした差分の全文に_ステージしていない変更は混ざらない() {
-    let (dir, repo_path) = setup_repo();
-    write_and_stage(&dir, "hello.txt", "ステージした\n");
-    fs::write(dir.path().join("hello.txt"), "ステージしていない\n").unwrap();
-
-    let result = git::get_staged_diff(&repo_path).unwrap();
-
-    assert_eq!(
-        contents_of(&result, "hello.txt"),
-        (text("hello world\n"), text("ステージした\n"))
-    );
-}
-
-#[test]
-fn ステージしていない差分の変更前は_ステージした中身になる() {
-    let (dir, repo_path) = setup_repo();
-    write_and_stage(&dir, "hello.txt", "ステージした\n");
-    fs::write(dir.path().join("hello.txt"), "ステージしていない\n").unwrap();
-
-    let result = git::get_working_diff(&repo_path).unwrap();
-
-    assert_eq!(
-        contents_of(&result, "hello.txt"),
-        (text("ステージした\n"), text("ステージしていない\n"))
-    );
 }
 
 #[test]

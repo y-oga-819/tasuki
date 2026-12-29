@@ -170,8 +170,6 @@ export interface ChangeStatus {
 export type DiffSource =
   | { type: "uncommitted" }
   | { type: "unapproved" }
-  | { type: "staged" }
-  | { type: "working" }
   | { type: "commit"; ref: string }
   | { type: "range"; from: string; to: string };
 

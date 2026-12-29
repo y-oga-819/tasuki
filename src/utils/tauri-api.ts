@@ -1,5 +1,5 @@
 import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, ChangeStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
-import { mockDiffResult, mockUnapprovedDiffResult, mockStagedDiffResult, mockWorkingDiffResult } from "../__fixtures__/mock-diff-data";
+import { mockDiffResult, mockUnapprovedDiffResult } from "../__fixtures__/mock-diff-data";
 import { mockDocPaths, mockDesignDocNames, mockReviewDocNames, mockDocContents } from "../__fixtures__/mock-doc-data";
 import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fixtures__/mock-repo-data";
 import { mockSourceFiles, mockInspectorResults, mockIncomingCalls } from "../__fixtures__/mock-inspector-data";
@@ -23,10 +23,6 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       return mockDiffResult as T;
     case "get_unapproved_diff":
       return mockUnapprovedDiffResult as T;
-    case "get_staged_diff":
-      return mockStagedDiffResult as T;
-    case "get_working_diff":
-      return mockWorkingDiffResult as T;
 
     // Repository info APIs
     case "get_repo_info":
@@ -151,14 +147,6 @@ export async function getDiff(): Promise<DiffResult> {
 
 export async function getUnapprovedDiff(): Promise<DiffResult> {
   return invoke<DiffResult>("get_unapproved_diff");
-}
-
-export async function getStagedDiff(): Promise<DiffResult> {
-  return invoke<DiffResult>("get_staged_diff");
-}
-
-export async function getWorkingDiff(): Promise<DiffResult> {
-  return invoke<DiffResult>("get_working_diff");
 }
 
 export async function getRefDiff(fromRef: string, toRef: string): Promise<DiffResult> {

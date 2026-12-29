@@ -143,8 +143,6 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 |---------|------|--------|------|
 | `get_diff` | - | `DiffResult` | 未コミット変更（staged + working）を取得 |
 | `get_unapproved_diff` | - | `DiffResult` | まだ承認していない変更のみ取得 |
-| `get_staged_diff` | - | `DiffResult` | ステージ済み変更のみ取得 |
-| `get_working_diff` | - | `DiffResult` | 未ステージ変更のみ取得 |
 | `get_ref_diff` | `from_ref`, `to_ref` | `DiffResult` | 2 つの ref 間の差分を取得 |
 | `get_commit_diff` | `commit_ref` | `DiffResult` | 特定コミットの差分（vs 親）を取得 |
 | `get_log` | `max_count?` | `CommitInfo[]` | コミット履歴を取得 |
@@ -176,8 +174,6 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 
 - **`get_uncommitted_diff`** — HEAD と index の差分 + index と working tree の差分をマージ
 - **`get_unapproved_diff`** — 承認した中身（承認していないファイルは HEAD）と working tree の差分
-- **`get_staged_diff`** — HEAD と index の差分
-- **`get_working_diff`** — index と working tree の差分
 - **`get_ref_diff`** — 任意の 2 つの tree 間の差分
 - **`get_commit_diff`** — コミットとその親 tree 間の差分
 
@@ -443,7 +439,7 @@ CommitGateData
 
 | 型 | 説明 |
 |----|------|
-| `DiffSource` | 差分取得元の指定（uncommitted / staged / working / commit / range） |
+| `DiffSource` | 差分取得元の指定（uncommitted / unapproved / commit / range） |
 | `DisplayMode` | 表示モード（diff / split） |
 | `LeftPaneMode` | 右ペイン内容（docs / terminal / review） |
 | `DiffLayout` | diff レイアウト（split / unified） |

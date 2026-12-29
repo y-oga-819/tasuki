@@ -116,22 +116,6 @@ fn workdir_options() -> DiffOptions {
     opts
 }
 
-/// 作業ツリーと index の差分(ステージしていない変更)を取得する
-pub fn get_working_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
-    let repo = open_repo(repo_path)?;
-    let mut opts = workdir_options();
-    let mut diff = repo.diff_index_to_workdir(None, Some(&mut opts))?;
-    parse_diff(&repo, &mut diff, NewSide::WorkingTree)
-}
-
-/// ステージした変更の差分(index と HEAD)を取得する
-pub fn get_staged_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
-    let repo = open_repo(repo_path)?;
-    let head = repo.head().and_then(|h| h.peel_to_tree())?;
-    let mut diff = repo.diff_tree_to_index(Some(&head), None, None)?;
-    parse_diff(&repo, &mut diff, NewSide::Git)
-}
-
 /// コミットしていない変更をすべて取得する(ステージ済み、未ステージ、未追跡)
 pub fn get_uncommitted_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
@@ -603,7 +587,7 @@ mod tests {
         let before = fs::read(&index_path).unwrap();
 
         get_uncommitted_diff(&repo_path).unwrap();
-        get_working_diff(&repo_path).unwrap();
+        get_unapproved_diff(&repo_path).unwrap();
         has_changes(&open_repo(&repo_path).unwrap()).unwrap();
 
         assert_eq!(before, fs::read(&index_path).unwrap());

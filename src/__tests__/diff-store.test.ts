@@ -38,8 +38,8 @@ describe("useDiffStore", () => {
   });
 
   it("setDiffSource で差分の種類を変える", () => {
-    useDiffStore.getState().setDiffSource({ type: "staged" });
-    expect(useDiffStore.getState().diffSource).toEqual({ type: "staged" });
+    useDiffStore.getState().setDiffSource({ type: "unapproved" });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "unapproved" });
   });
 
   it("setSelectedFile で選択中のファイルを変える", () => {
@@ -116,8 +116,6 @@ describe("useDiffStore", () => {
     const sources = [
       { type: "uncommitted" as const },
       { type: "unapproved" as const },
-      { type: "staged" as const },
-      { type: "working" as const },
       { type: "commit" as const, ref: "abc123" },
       { type: "range" as const, from: "abc", to: "def" },
     ];
