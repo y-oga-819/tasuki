@@ -95,6 +95,15 @@ test.describe("UX9: 画面で動かせるスクリプト", () => {
     await expect(frame.locator("#result")).toHaveText("CDN と文書のスクリプト");
   });
 
+  test("背景を書いていない .html の文書は、白い背景に出る", async ({ page }) => {
+    const frame = await openHtmlDocument(page, "<!doctype html><h1>背景を書いていない</h1>");
+    await expect(frame.getByRole("heading", { level: 1 })).toHaveText("背景を書いていない");
+    await expect(page.locator('iframe[title*="0007_html-view-mode.html"]')).toHaveCSS(
+      "background-color",
+      "rgb(255, 255, 255)",
+    );
+  });
+
   test(".html の文書から、tasuki の画面には触れない", async ({ page }) => {
     const frame = await openHtmlDocument(
       page,
