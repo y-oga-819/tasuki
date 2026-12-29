@@ -155,6 +155,26 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(page.getByText("No results")).toBeVisible();
   });
 
+  test("Skip collapsed を押すと、折りたたんだファイルを除いて検索する", async ({ page }) => {
+    await showGeneratedDiff(page, 3);
+    const first = page.locator('[data-file-path="src/file0.ts"]').first();
+    await first.locator(".dv-file-header").click();
+    await expect(first.locator("diffs-container")).toHaveCount(0);
+
+    await page.keyboard.press("Control+f");
+    const skip = page.getByRole("button", { name: "Skip collapsed" });
+    await skip.click();
+    await page.getByPlaceholder("Search in diff...").fill("sharedWord");
+    await expect(page.getByText("1/2", { exact: true })).toBeVisible();
+    await expect.poll(() => currentMatchText(page)).toBe("sharedWord");
+    await expect(first.locator("diffs-container")).toHaveCount(0);
+
+    // 戻すと、折りたたんだファイルでも見つけて、開く
+    await skip.click();
+    await expect(page.getByText("1/3", { exact: true })).toBeVisible();
+    await expect(first.getByText("sharedWord")).toBeInViewport();
+  });
+
   test("たくさんのファイルで見つかっても、検索で描くのは移動した先だけ", async ({ page }) => {
     const fileCount = 60;
     await showGeneratedDiff(page, fileCount);
