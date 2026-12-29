@@ -4,9 +4,10 @@ import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
 import { DiffViewer } from "./DiffViewer";
 import { DiffSearchBar } from "./DiffSearchBar";
+import { FullFileDialog } from "./FullFileDialog";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
-import { toLineRange } from "../utils/diff-utils";
+import { canOpenFullFile, toLineRange } from "../utils/diff-utils";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
 import s from "./DiffPane.module.css";
 
@@ -30,7 +31,8 @@ function estimateHeight(fileDiff: FileDiff): number {
 const LazyDiffViewer: React.FC<{
   fileDiff: FileDiff;
   forceMount: boolean;
-}> = ({ fileDiff, forceMount }) => {
+  onOpenFullFile: (filePath: string) => void;
+}> = ({ fileDiff, forceMount, onOpenFullFile }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(forceMount);
   // 描いている途中で状態を変え、これ以降は差分を残しておく
@@ -66,7 +68,7 @@ const LazyDiffViewer: React.FC<{
 
   return (
     <ErrorBoundary>
-      <DiffViewer fileDiff={fileDiff} />
+      <DiffViewer fileDiff={fileDiff} onOpenFullFile={onOpenFullFile} />
     </ErrorBoundary>
   );
 };
@@ -78,7 +80,8 @@ const EAGER_MOUNT_COUNT = 5;
 const AllFileDiffs: React.FC<{
   /** 検索で見つけた所のファイル。離れていても描く */
   revealedFile: string | null;
-}> = ({ revealedFile }) => {
+  onOpenFullFile: (filePath: string) => void;
+}> = ({ revealedFile, onOpenFullFile }) => {
   const diffResult = useDiffStore((s) => s.diffResult);
   const diffSource = useDiffStore((s) => s.diffSource);
   const selectedFile = useDiffStore((s) => s.selectedFile);
@@ -139,6 +142,7 @@ const AllFileDiffs: React.FC<{
               i < EAGER_MOUNT_COUNT ||
               forceMounted.has(fd.file.path)
             }
+            onOpenFullFile={onOpenFullFile}
           />
         </div>
       ))}
@@ -146,7 +150,20 @@ const AllFileDiffs: React.FC<{
   );
 };
 
-/** 差分の表示。差分の中を検索する欄(Cmd+F)が付く */
+/** キーで開くファイル。選んだファイルが画面に出ていればそれを、なければ一番上に出ているファイルを選ぶ */
+function findFileInView(scroller: HTMLElement, selectedFile: string | null): string | null {
+  const view = scroller.getBoundingClientRect();
+  const paths = [...scroller.querySelectorAll("[data-file-path]")]
+    .filter((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      // 端が画面の縁に重なっただけのファイルは、出ているとみなさない
+      return bottom > view.top + 1 && top < view.bottom - 1;
+    })
+    .map((el) => el.getAttribute("data-file-path"));
+  return paths.find((path) => path === selectedFile) ?? paths[0] ?? null;
+}
+
+/** 差分の表示。差分の中を検索する欄(Cmd+F)と、1 つのファイルを通して読むダイアログが付く */
 export const DiffPane: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   // 描く行を減らすには、スクロールする要素を Virtualizer に渡す必要がある
@@ -169,12 +186,22 @@ export const DiffPane: React.FC = () => {
     if (collapsedFiles.has(path)) toggleFileCollapse(path);
     setRevealedFile(path);
   }, []);
+  // 全文をダイアログで開いているファイル
+  const [openedFile, setOpenedFile] = useState<string | null>(null);
+  const closeFullFile = useCallback(() => setOpenedFile(null), []);
+  const openedDiff = diffResult?.files.find((f) => f.file.path === openedFile);
+  const isDialogOpen = openedDiff !== undefined && canOpenFullFile(openedDiff);
+  // 更新でファイルが差分からなくなったら、閉じる。差分に戻ってきても、勝手に開かないようにする
+  if (openedFile && !isDialogOpen) setOpenedFile(null);
+
   // 1 文字打つたびに描き直さないように、使う値だけを購読する
   const lineSelection = useEditorStore((s) => s.lineSelection);
   const commentFormTarget = useEditorStore((s) => s.commentFormTarget);
   const setCommentFormTarget = useEditorStore((s) => s.setCommentFormTarget);
 
   useEffect(() => {
+    // ダイアログを開いている間は、後ろの一覧を動かさない
+    if (isDialogOpen) return;
     const handler = (e: KeyboardEvent) => {
       if ((isMac ? e.metaKey : e.ctrlKey) && e.key === "f") {
         e.preventDefault();
@@ -234,6 +261,14 @@ export const DiffPane: React.FC = () => {
           }
           break;
         }
+        case "o": {
+          // 見ているファイルの全文を、ダイアログで開く
+          const filePath = scrollRef.current && findFileInView(scrollRef.current, selectedFile);
+          if (!filePath) break;
+          e.preventDefault();
+          setOpenedFile(filePath);
+          break;
+        }
         case "c": {
           // 選択中の行に、コメントの入力欄を開く
           if (commentFormTarget) break; // もう開いている
@@ -251,7 +286,7 @@ export const DiffPane: React.FC = () => {
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [diffResult, selectedFile, setSelectedFile, lineSelection, commentFormTarget, setCommentFormTarget]);
+  }, [diffResult, selectedFile, setSelectedFile, lineSelection, commentFormTarget, setCommentFormTarget, isDialogOpen]);
 
   return (
     <div className={s.wrapper}>
@@ -267,10 +302,11 @@ export const DiffPane: React.FC = () => {
       <div className={s.scrollContainer} ref={setScrollElement}>
         <div className={s.content}>
           <VirtualizerContext.Provider value={virtualizer}>
-            <AllFileDiffs revealedFile={revealedFile} />
+            <AllFileDiffs revealedFile={revealedFile} onOpenFullFile={setOpenedFile} />
           </VirtualizerContext.Provider>
         </div>
       </div>
+      {isDialogOpen && <FullFileDialog fileDiff={openedDiff} onClose={closeFullFile} />}
     </div>
   );
 };

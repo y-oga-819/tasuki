@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  canOpenFullFile,
   getCodeSnippet,
   getContentCacheKey,
   formatLineRef,
@@ -583,5 +584,26 @@ describe("toPierreDiff", () => {
     expect(key({})).toBe(key({}));
     expect(key({})).not.toBe(key({ new_content: "b\n" }));
     expect(key({})).not.toBe(key({ hunks: [hunk] }));
+  });
+});
+
+// --- canOpenFullFile --------------------------------------------------------
+
+describe("canOpenFullFile", () => {
+  it("差分と全文があるファイルだけを開ける", () => {
+    const hunk: DiffHunk = {
+      header: "@@ -1 +1 @@",
+      old_start: 1,
+      old_lines: 1,
+      new_start: 1,
+      new_lines: 1,
+      lines: [],
+    };
+    const loaded = makeFileDiff({ hunks: [hunk], old_content: "a", new_content: "b" });
+    expect(canOpenFullFile(loaded)).toBe(true);
+    expect(canOpenFullFile({ ...loaded, old_content: null })).toBe(true);
+    expect(canOpenFullFile({ ...loaded, old_content: null, new_content: null })).toBe(false);
+    expect(canOpenFullFile({ ...loaded, hunks: [] })).toBe(false);
+    expect(canOpenFullFile({ ...loaded, file: { ...loaded.file, is_binary: true } })).toBe(false);
   });
 });

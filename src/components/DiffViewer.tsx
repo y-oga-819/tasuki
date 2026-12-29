@@ -17,8 +17,9 @@ import s from "./DiffViewer.module.css";
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, LineRange, ReviewThread } from "../types";
-import { formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
+import { canOpenFullFile, formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
 import { DIFF_METRICS } from "../utils/diff-virtualizer";
+import { PIERRE_LOOK } from "../utils/pierre-options";
 import { withdrawApproval } from "../utils/review-file";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
@@ -62,9 +63,11 @@ type AnnotationMeta =
 
 interface DiffViewerProps {
   fileDiff: FileDiff;
+  /** このファイルの全文を、ダイアログで開く */
+  onOpenFullFile: (filePath: string) => void;
 }
 
-export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ fileDiff }) {
+export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ fileDiff, onOpenFullFile }) {
   const filePath = fileDiff.file.path;
 
   // ほかのファイルの変化で描き直さないように、このファイルの分だけを購読する
@@ -175,6 +178,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     handleGutterUtilityClick,
     commentFormTarget === null,
     !pierreDiff.isPartial,
+    lineAnnotations,
   );
 
   // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
@@ -206,6 +210,19 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
         {fileDiff.file.is_generated && (
           <span className={s.generated}>Generated</span>
         )}
+        {canOpenFullFile(fileDiff) && (
+          <button
+            type="button"
+            className={s.openFull}
+            title="Read the full file (o)"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenFullFile(filePath);
+            }}
+          >
+            Full file
+          </button>
+        )}
       </div>
     </div>
   );
@@ -227,6 +244,9 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
       {fileHeader}
       {!isCollapsed && (
         <PierreFileDiff<AnnotationMeta>
+          // Pierre は、開いた帯を「上から何番目か」で覚えている。更新で変更の場所が動くと
+          // 別の帯が開いてしまうので、場所が変わったら作り直して、すべて閉じた形に戻す
+          key={fileDiff.hunks.map((hunk) => hunk.header).join()}
           fileDiff={pierreDiff}
           options={options}
           metrics={DIFF_METRICS}
@@ -269,12 +289,16 @@ function buildAnnotations(
   return annotations;
 }
 
+/** 帯の矢印を 1 回押したときに開く行数 */
+const EXPANSION_LINE_COUNT = 15;
+
 // --- Pierre のオプションを作る hook ---
 function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
   onGutterUtilityClick: (range: SelectedLineRange) => void,
   enableGutterUtility: boolean,
   hasFullContents: boolean,
+  lineAnnotations: DiffLineAnnotation<AnnotationMeta>[],
 ): FileDiffOptions<AnnotationMeta, undefined> {
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
@@ -282,22 +306,26 @@ function usePierreOptions(
   const expandUnchanged = useUiStore((s) => s.expandUnchanged) && hasFullContents;
 
   return useMemo(() => ({
+    ...PIERRE_LOOK,
     diffStyle,
-    theme: { dark: "github-dark", light: "github-light" },
-    themeType: "dark",
-    disableFileHeader: true,
     enableLineSelection: true,
     onLineSelected,
     enableGutterUtility,
     onGutterUtilityClick,
     expandUnchanged,
-    diffIndicators: "bars",
-    lineDiffType: "word-alt",
     overflow,
-    hunkSeparators: "metadata",
+    // 省いた行の帯に矢印を出し、押すとその場で開く。全文がないファイルでは、矢印が出ない
+    hunkSeparators: "line-info",
+    expansionLineCount: EXPANSION_LINE_COUNT,
+    // 開いた行は、ファイルを折りたたんだり更新したりすると閉じる。そのときも、
+    // コメントと書きかけの入力欄が隠れないように、付いている行までは開く
+    onPostRender: (_node, diff, phase) => {
+      if (phase === "unmount") return;
+      for (const { lineNumber, side } of lineAnnotations) diff.revealLine(lineNumber, side);
+    },
     // 差分に入っていない行は、1 行だけでも出さない(Pierre は、1 行なら開いて出す)
     collapsedContextThreshold: 0,
-  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);
+  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility, lineAnnotations]);
 }
 
 // --- 小さい部品 ---
