@@ -89,11 +89,15 @@ test.describe("UX5: 読み込みの遅い文書", () => {
     await waitForAppReady(page);
     expect(delayed).toBe(true);
 
-    await selectDocumentFromSidebar(page, "architecture");
-    await selectDocumentFromSidebar(page, "getting-started");
+    // 文書の画面は初めて使うときに読み込まれるので、先に別の文書を開いておく
     const heading = page
       .getByRole("article", { name: "Document" })
       .getByRole("heading", { level: 1 });
+    await selectDocumentFromSidebar(page, "review-workflow");
+    await expect(heading).toHaveText("Review Workflow");
+
+    await selectDocumentFromSidebar(page, "architecture");
+    await selectDocumentFromSidebar(page, "getting-started");
     await expect(heading).toHaveText("Getting Started");
 
     // 遅い文書が届いて、画面が描き直されるまで待つ
