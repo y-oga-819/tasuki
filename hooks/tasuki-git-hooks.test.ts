@@ -194,9 +194,9 @@ describe("止めたコミットを Tasuki で見る", () => {
 
 describe("コメントの記録", () => {
   const review = () => join(repo, ".git/tasuki/review.json");
-  const writeReview = (status: string) => {
+  const writeReview = (status: string, threads: { id: string; resolved: boolean }[] = []) => {
     mkdirSync(dirname(review()), { recursive: true });
-    writeFileSync(review(), JSON.stringify({ status }));
+    writeFileSync(review(), JSON.stringify({ status, threads, doc_threads: [] }));
   };
 
   it("差し戻されていたら、承認した中身でも止める", () => {
@@ -208,7 +208,19 @@ describe("コメントの記録", () => {
     expect(claudeGit("commit", "-qam", "x")).toContain("review was rejected");
   });
 
-  it("コミットできたときだけ消す", () => {
+  it("コミットできたら、解決した指摘と判定だけを消す", () => {
+    const [open, done] = [{ id: "1", resolved: false }, { id: "2", resolved: true }];
+    writeReview("approved", [open, done]);
+    approve(["a.txt", "b.txt"]);
+    claudeGit("commit", "-qam", "x");
+    expect(JSON.parse(readFileSync(review(), "utf8"))).toEqual({
+      status: null,
+      threads: [open],
+      doc_threads: [],
+    });
+  });
+
+  it("残す指摘がなければ、コミットできたときだけファイルを消す", () => {
     writeReview("approved");
     claudeGit("commit", "-qam", "x");
     expect(existsSync(review())).toBe(true);
