@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::TasukiError;
 
@@ -86,9 +86,22 @@ impl PathFilter {
     }
 }
 
-/// コミットやブランチの切り替えで変わるファイルか
+/// 止めたコミットの記録。git のディレクトリの中に、git の hook が書く
+const PENDING_COMMIT: &str = "tasuki/pending-commit.json";
+
+/// コミットやブランチの切り替えで変わるファイルか、止めたコミットの記録か
 fn is_watched_git_path(in_git_dir: &Path) -> bool {
-    in_git_dir == Path::new("HEAD") || in_git_dir.starts_with("refs")
+    in_git_dir == Path::new("HEAD")
+        || in_git_dir.starts_with("refs")
+        || in_git_dir == Path::new(PENDING_COMMIT)
+}
+
+/// コミットが止まったときに、後ろに隠れたウィンドウを前に出す
+fn show_window(app_handle: &AppHandle) {
+    if let Some(window) = app_handle.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
 }
 
 /// .gitignore などで無視されていて、差分に出ないファイルか
@@ -156,6 +169,7 @@ pub fn start_watching(
     }
 
     let filter = PathFilter::new(&path);
+    let pending_commit = filter.repo.as_ref().map(|r| r.path().join(PENDING_COMMIT));
 
     let (tx, rx) = mpsc::channel();
 
@@ -206,6 +220,10 @@ pub fn start_watching(
                                 gate_changed = true;
                                 continue;
                             }
+                        }
+                        // コミットできて記録が消えたときは、前に出さない
+                        if pending_commit.as_ref() == Some(&event.path) && event.path.exists() {
+                            show_window(&app_handle);
                         }
                         if !filter.should_ignore(&event.path) {
                             file_changed.push(event.path.to_string_lossy().to_string());
@@ -346,9 +364,13 @@ mod tests {
     }
 
     #[test]
-    fn git_の中はコミットとブランチの変更だけに気づく() {
+    fn git_の中はコミットとブランチの変更と_止めたコミットの記録だけに気づく() {
         let (dir, filter) = setup_repo();
-        for path in [".git/HEAD", ".git/refs/heads/main"] {
+        for path in [
+            ".git/HEAD",
+            ".git/refs/heads/main",
+            ".git/tasuki/pending-commit.json",
+        ] {
             assert!(is_noticed(&dir, &filter, path), "{path}");
         }
         // 末尾が .git のパスでは、以前は監視のスレッドが止まっていた
