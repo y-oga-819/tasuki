@@ -68,4 +68,23 @@ test.describe("UX1: 差分レビュー", () => {
     ).toBeVisible();
     await expect(diff.getByText("handleLineSelect")).toHaveCount(0);
   });
+
+  test("検索は、まだ描いていないファイルと、色分けをまたぐ文字も見つける", async ({ page }) => {
+    // 下のほうのファイルは、近くまでスクロールするまで描かれない
+    const docs = page.locator('[data-file-path="docs/USAGE_EXAMPLES.md"]').first();
+    await expect(docs.locator("[data-line]")).toHaveCount(0);
+
+    await page.keyboard.press("Control+f");
+    const input = page.getByPlaceholder("Search in diff...");
+    await input.fill("cd your-project");
+    await expect(page.getByText("1/1", { exact: true })).toBeVisible();
+    await expect(docs.getByText("cd your-project")).toBeInViewport();
+
+    // "import" と "React" は、別々の色で描かれる
+    await input.fill("import React");
+    await expect(page.getByText(/^1\/\d+$/)).toBeVisible();
+
+    await input.fill("no such text");
+    await expect(page.getByText("No results")).toBeVisible();
+  });
 });
