@@ -33,3 +33,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <App />
   </React.StrictMode>,
 );
+
+// 撮影用: 起動してしばらくたってから、止められるものを入れて、一覧を開く
+if ("__TAURI_INTERNALS__" in window) setTimeout(() => {
+  const script = document.createElement("script");
+  script.textContent = "0";
+  document.body.append(script);
+  new FontFace("Blocked", "url(https://fonts.example.com/a.woff2)").load().catch(() => {});
+  setTimeout(() => document.querySelector("header details")?.setAttribute("open", ""), 1000);
+}, 25000);
