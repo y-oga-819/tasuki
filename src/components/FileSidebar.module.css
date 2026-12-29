@@ -107,7 +107,7 @@
 }
 
 .diffSourceBtn {
-  flex: 1;
+  flex: auto;
   padding: var(--space-1) 0;
   font-size: var(--font-size-sm);
   font-family: var(--font-sans);
