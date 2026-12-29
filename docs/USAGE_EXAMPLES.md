@@ -64,7 +64,7 @@ Please address the above comments and request re-review.
 
 | ボタン | 表示する変更 |
 |--------|-------------|
-| Staged | 止めたコミットに入るはずだった変更。止めたコミットがなければ押せない |
+| Staged | 次のコミットに入る変更。止めたコミットがあれば、それに入るはずだった変更 |
 | All | コミットしていない変更すべて |
 | Unapproved | Staged か All のうち、まだ承認していない変更だけ。もう一度押すと戻る |
 

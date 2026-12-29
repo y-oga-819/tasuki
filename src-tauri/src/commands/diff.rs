@@ -32,7 +32,7 @@ pub async fn get_unapproved_diff(state: State<'_, AppState>) -> Result<DiffResul
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// 止めたコミットがあるかを調べる
+/// 次のコミットに入る中身があるかを調べる
 #[tauri::command]
 pub async fn get_pending_commit(
     state: State<'_, AppState>,
@@ -43,7 +43,7 @@ pub async fn get_pending_commit(
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }
 
-/// 止めたコミットに入るはずだった変更を取得する
+/// 次のコミットに入る変更を取得する
 #[tauri::command]
 pub async fn get_pending_diff(
     state: State<'_, AppState>,

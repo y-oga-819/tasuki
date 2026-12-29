@@ -25,7 +25,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       return mockUnapprovedDiffResult as T;
     case "get_pending_commit":
       // ?blocked-commit を付けて開くと、コミットを止めたときの画面になる
-      return (location.search === "?blocked-commit" ? mockPendingCommit : null) as T;
+      return { ...mockPendingCommit, blocked: location.search === "?blocked-commit" } as T;
     case "get_pending_diff":
       return (args?.unapproved ? mockUnapprovedDiffResult : mockPendingDiffResult) as T;
 

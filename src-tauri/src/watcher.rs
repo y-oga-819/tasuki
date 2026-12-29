@@ -168,7 +168,10 @@ pub fn start_watching(
     }
 
     let filter = PathFilter::new(&path);
-    let pending_commit = filter.repo.as_ref().map(|r| r.path().join(PENDING_COMMIT));
+    let git_path = |name| filter.repo.as_ref().map(|r| r.path().join(name));
+    let pending_commit = git_path(PENDING_COMMIT);
+    // git add で変わるファイル
+    let index = git_path("index");
 
     let (tx, rx) = mpsc::channel();
 
@@ -211,6 +214,7 @@ pub fn start_watching(
                 Ok(Ok(DebouncedEventBatch::Events(events))) => {
                     let mut file_changed = Vec::new();
                     let mut gate_changed = false;
+                    let mut pending_changed = false;
 
                     for event in events.iter().filter(|e| e.kind == DebouncedEventKind::Any) {
                         // ゲートファイルの変更かを調べる
@@ -221,11 +225,12 @@ pub fn start_watching(
                             }
                         }
                         // コミットできると記録は消える。そのときは前に出さない
-                        if pending_commit.as_ref() == Some(&event.path) {
-                            if event.path.exists() {
-                                show_window(&app_handle);
-                            }
-                            let _ = app_handle.emit(PENDING_COMMIT_CHANGED_EVENT, ());
+                        let is_record = pending_commit.as_ref() == Some(&event.path);
+                        if is_record && event.path.exists() {
+                            show_window(&app_handle);
+                        }
+                        if is_record || index.as_ref() == Some(&event.path) {
+                            pending_changed = true;
                             continue;
                         }
                         if !filter.should_ignore(&event.path) {
@@ -235,6 +240,9 @@ pub fn start_watching(
 
                     if !file_changed.is_empty() {
                         let _ = app_handle.emit(FILE_CHANGED_EVENT, &file_changed);
+                    }
+                    if pending_changed {
+                        let _ = app_handle.emit(PENDING_COMMIT_CHANGED_EVENT, ());
                     }
                     if gate_changed {
                         let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());

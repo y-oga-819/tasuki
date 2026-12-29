@@ -731,12 +731,13 @@ export const mockUnapprovedDiffResult: DiffResult = {
   stats: computeStats([changedAfterApproval]),
 };
 
-// 止めたコミットに入るはずだった変更。設定とドキュメントは add していない
+// 次のコミットに入る変更。設定とドキュメントは add していない
 const leftOutFiles = [hookFile, docsFile, lockFile];
 const pendingFiles = allFiles.filter((f) => !leftOutFiles.includes(f));
 
 export const mockPendingCommit: PendingCommit = {
   tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+  blocked: false,
   left_out: leftOutFiles.length,
 };
 

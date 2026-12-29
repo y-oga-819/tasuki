@@ -650,7 +650,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
                       className={`${s.diffSourceBtn} ${diffSource.type === type ? s.diffSourceActive : ""}`}
                       onClick={() => setDiffSource({ type, unapproved })}
                       disabled={type === "pending" && !pendingCommit}
-                      title={type === "pending" ? "What the blocked commit would contain" : undefined}
+                      title={type === "pending" ? "What the next commit will contain" : undefined}
                     >
                       {label}
                     </button>

@@ -143,8 +143,8 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 |---------|------|--------|------|
 | `get_diff` | - | `DiffResult` | 未コミット変更（staged + working）を取得 |
 | `get_unapproved_diff` | - | `DiffResult` | まだ承認していない変更のみ取得 |
-| `get_pending_commit` | - | `PendingCommit?` | 止めたコミットの tree と、入らないファイルの数を取得 |
-| `get_pending_diff` | `unapproved` | `DiffResult` | 止めたコミットに入るはずだった変更を取得 |
+| `get_pending_commit` | - | `PendingCommit?` | 次のコミットに入る tree と、止めたコミットのものか、入らないファイルの数を取得 |
+| `get_pending_diff` | `unapproved` | `DiffResult` | 次のコミットに入る変更を取得 |
 | `get_ref_diff` | `from_ref`, `to_ref` | `DiffResult` | 2 つの ref 間の差分を取得 |
 | `get_commit_diff` | `commit_ref` | `DiffResult` | 特定コミットの差分（vs 親）を取得 |
 | `get_log` | `max_count?` | `CommitInfo[]` | コミット履歴を取得 |
@@ -192,7 +192,7 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 次の変更は知らせない:
 
 - `.gitignore` などで無視していて、git で管理していないファイル
-- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/` は知らせる。止めたコミットの記録は、別のイベント `pending-commit-changed` で知らせる）
+- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/` は知らせる。`git add` で変わる `index` と、止めたコミットの記録は、別のイベント `pending-commit-changed` で知らせる）
 - `.worktrees/` の中と、リポジトリの外
 
 ### エラーハンドリング (`error.rs`)
@@ -429,7 +429,7 @@ CommitGateData
 
 ### 止めたコミット
 
-コミットを止めた hook は、入るはずだった中身を `.git/tasuki/pending-commit.json` に残して、`tasuki` を起動します。`git commit -a` やファイル名を付けたコミットでは、入る中身が一時的な index にしかないため、`git write-tree` で tree にしています。コミットできると消えます。
+コミットを止めた hook は、入るはずだった中身を `.git/tasuki/pending-commit.json` に残して、`tasuki` を起動します。`git commit -a` やファイル名を付けたコミットでは、入る中身が一時的な index にしかないため、`git write-tree` で tree にしています。コミットできると消えます。記録がなければ、画面の Staged は今の stage を出します。
 
 ```
 {"head": "止めたときの HEAD", "tree": "入るはずだった中身の tree"}
