@@ -26,10 +26,12 @@ export function diffRoots(container: Element): ShadowRoot[] {
 /** 描いてある行を「どちら側か:行番号」で引けるようにする */
 function rowsByLine(root: ShadowRoot): Map<string, HTMLElement> {
   const rows = new Map<string, HTMLElement>();
-  for (const row of root.querySelectorAll<HTMLElement>("[data-line]")) {
-    const deleted =
-      row.dataset.lineType === "change-deletion" || row.closest("[data-deletions]") !== null;
-    rows.set(`${deleted ? "deletions" : "additions"}:${row.dataset.line}`, row);
+  for (const code of root.querySelectorAll("code")) {
+    const isOldSide = code.hasAttribute("data-deletions");
+    for (const row of code.querySelectorAll<HTMLElement>("[data-line]")) {
+      const deleted = isOldSide || row.dataset.lineType === "change-deletion";
+      rows.set(`${deleted ? "deletions" : "additions"}:${row.dataset.line}`, row);
+    }
   }
   return rows;
 }
@@ -55,14 +57,21 @@ function textRange(row: HTMLElement, start: number, end: number): Range | null {
   return null;
 }
 
-/** 描いてある行のうち、見つけた文字に色を付ける。今いる所を描いてあれば、その範囲を返す */
+/** 今いる所の前後で、色を付ける数。1 万か所に色を付けると、画面が数秒固まる */
+const PAINTED_AROUND = 300;
+
+/**
+ * 描いてある行のうち、今いる所の近くで見つけた文字に色を付ける。
+ * 今いる所を描いてあれば、その範囲を返す。
+ */
 export function paintMatches(
   container: Element,
   matches: SearchMatch[],
-  current: SearchMatch,
+  currentIndex: number,
 ): Range | null {
   const byFile = new Map<string, SearchMatch[]>();
-  for (const match of matches) {
+  const near = matches.slice(Math.max(0, currentIndex - PAINTED_AROUND), currentIndex + PAINTED_AROUND);
+  for (const match of near) {
     const inFile = byFile.get(match.filePath);
     if (inFile) inFile.push(match);
     else byFile.set(match.filePath, [match]);
@@ -82,7 +91,7 @@ export function paintMatches(
       const range = row ? textRange(row, match.start, match.end) : null;
       if (!range) continue;
       ranges.push(range);
-      if (match === current) currentRange = range;
+      if (match === matches[currentIndex]) currentRange = range;
     }
   }
 
