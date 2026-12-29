@@ -383,13 +383,15 @@ ReviewComment                          DocComment
 ├── id: string (UUID)                  ├── id: string (UUID)
 ├── file_path: string                  ├── file_path: string
 ├── line_start: number                 ├── section: string
-├── line_end: number                   ├── body: string
-├── code_snippet: string               ├── type: comment | suggestion | ...
-├── body: string                       ├── created_at: number
-├── type: comment | suggestion | ...   ├── author: "human" | "claude"
-├── created_at: number                 ├── resolved: boolean
-├── parent_id: string | null           ├── resolved_at: number | null
-├── author: "human" | "claude"         └── resolution_memo: string | null
+├── start_side: 変更前か変更後か       ├── body: string
+├── line_end: number                   ├── type: comment | suggestion | ...
+├── end_side: 変更前か変更後か         ├── created_at: number
+├── code_snippet: string               ├── author: "human" | "claude"
+├── body: string                       ├── resolved: boolean
+├── type: comment | suggestion | ...   ├── resolved_at: number | null
+├── created_at: number                 └── resolution_memo: string | null
+├── parent_id: string | null
+├── author: "human" | "claude"
 ├── resolved: boolean
 ├── resolved_at: number | null
 └── resolution_memo: string | null
