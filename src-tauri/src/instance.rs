@@ -12,6 +12,16 @@ pub struct InstanceLock {
     file: Option<File>,
 }
 
+impl Drop for InstanceLock {
+    /// ファイルを閉じるだけだと、ちょうど作っている途中の子プロセスにも渡っていて、
+    /// 子が閉じるまで鍵が残ることがある。先に鍵を外す
+    fn drop(&mut self) {
+        if let Some(file) = &self.file {
+            let _ = file.unlock();
+        }
+    }
+}
+
 /// 同じ作業ツリーの Tasuki がほかに開いていれば None
 pub fn lock(repo_path: &str) -> Option<InstanceLock> {
     let file = open_repo(repo_path)
