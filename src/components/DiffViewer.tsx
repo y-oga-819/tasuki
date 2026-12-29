@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback } from "react";
-import { FileDiff as PierreFileDiff, Virtualizer } from "@pierre/diffs/react";
+import { FileDiff as PierreFileDiff } from "@pierre/diffs/react";
 import type {
   DiffLineAnnotation,
 } from "@pierre/diffs/react";
@@ -18,6 +18,7 @@ const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, ReviewThread } from "../types";
 import { getCodeSnippet, toPierreDiff } from "../utils/diff-utils";
+import { DIFF_METRICS } from "../utils/diff-virtualizer";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
 
@@ -232,15 +233,14 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     <div>
       {fileHeader}
       {!isCollapsed && (
-        <Virtualizer config={VIRTUALIZER_CONFIG}>
-          <PierreFileDiff<AnnotationMeta>
-            fileDiff={pierreDiff}
-            options={options}
-            selectedLines={selectedLines}
-            lineAnnotations={lineAnnotations}
-            renderAnnotation={renderAnnotation}
-          />
-        </Virtualizer>
+        <PierreFileDiff<AnnotationMeta>
+          fileDiff={pierreDiff}
+          options={options}
+          metrics={DIFF_METRICS}
+          selectedLines={selectedLines}
+          lineAnnotations={lineAnnotations}
+          renderAnnotation={renderAnnotation}
+        />
       )}
     </div>
   );
@@ -248,7 +248,6 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
 
 // --- 定数 ---
 const EMPTY_THREADS: ReviewThread[] = [];
-const VIRTUALIZER_CONFIG = { overscrollSize: 1000, intersectionObserverMargin: 4000 };
 
 // --- スレッドと開いている入力欄から、行に付けるものを作る ---
 function buildAnnotations(

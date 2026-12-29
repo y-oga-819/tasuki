@@ -10,11 +10,11 @@ import type { Page } from "@playwright/test";
 const currentMatchText = (page: Page) =>
   page.evaluate(() => [...(CSS.highlights.get("diff-search-current") ?? [])].join(""));
 
-/** 60 行を足したファイルを、いくつも並べた差分に替える。どのファイルにも sharedWord が 1 つある */
-const showGeneratedDiff = (page: Page, fileCount: number) =>
-  page.evaluate((fileCount) => {
+/** 行を足しただけのファイルを、いくつも並べた差分に替える。どのファイルにも sharedWord が 1 つある */
+const showGeneratedDiff = (page: Page, fileCount: number, lineCount = 60) =>
+  page.evaluate(({ fileCount, lineCount }) => {
     const text = (i: number) => (i === 30 ? "const sharedWord = 1;" : `const value${i} = ${i};`);
-    const lines = Array.from({ length: 60 }, (_, i) => text(i + 1));
+    const lines = Array.from({ length: lineCount }, (_, i) => text(i + 1));
     const files = Array.from({ length: fileCount }, (_, f) => ({
       file: {
         path: `src/file${f}.ts`,
@@ -48,7 +48,7 @@ const showGeneratedDiff = (page: Page, fileCount: number) =>
       files,
       stats: { files_changed: fileCount, additions: fileCount * lines.length, deletions: 0 },
     });
-  }, fileCount);
+  }, { fileCount, lineCount });
 
 test.describe("UX1: 差分レビュー", () => {
   test.beforeEach(async ({ page }) => {
@@ -264,5 +264,25 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(last.getByText("sharedWord")).toBeInViewport();
     await expect.poll(() => currentMatchText(page)).toBe("sharedWord");
     expect(await drawn.count()).toBeLessThan(fileCount / 2);
+  });
+
+  test("行の多いファイルでも、描くのは画面の近くの行だけ", async ({ page }) => {
+    const lineCount = 5000;
+    await showGeneratedDiff(page, 1, lineCount);
+    const file = page.locator('[data-file-path="src/file0.ts"]').first();
+    const rows = file.locator("[data-line]");
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count()).toBeLessThan(500);
+    // 描いていない行の分も場所を取ってあるので、スクロールバーの長さは変わらない
+    const { height } = (await file.locator("diffs-container").boundingBox())!;
+    expect(Math.abs(height - lineCount * 21)).toBeLessThan(50);
+
+    // まだ描いていない行にも、検索で移動できる
+    await page.keyboard.press("Control+f");
+    const input = page.getByPlaceholder("Search in diff...");
+    await input.fill("value4321 ");
+    await expect(file.getByText("value4321")).toBeInViewport();
+    await expect.poll(() => currentMatchText(page)).toBe("value4321 ");
+    expect(await rows.count()).toBeLessThan(500);
   });
 });

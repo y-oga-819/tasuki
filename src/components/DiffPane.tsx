@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { VirtualizerContext } from "@pierre/diffs/react";
 import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
 import { DiffViewer } from "./DiffViewer";
 import { DiffSearchBar } from "./DiffSearchBar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
+import { DiffVirtualizer } from "../utils/diff-virtualizer";
 import s from "./DiffPane.module.css";
 
 const isMac =
@@ -129,7 +131,7 @@ const AllFileDiffs: React.FC<{
   return (
     <div ref={containerRef}>
       {diffResult.files.map((fd, i) => (
-        <div key={fd.file.path} data-file-path={fd.file.path}>
+        <div key={fd.file.path} className={s.file} data-file-path={fd.file.path}>
           <LazyDiffViewer
             fileDiff={fd}
             forceMount={
@@ -146,6 +148,16 @@ const AllFileDiffs: React.FC<{
 /** 差分の表示。差分の中を検索する欄(Cmd+F)が付く */
 export const DiffPane: React.FC = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
+  // 描く行を減らすには、スクロールする要素を Virtualizer に渡す必要がある
+  const [virtualizer] = useState(() => new DiffVirtualizer());
+  const setScrollElement = useCallback(
+    (el: HTMLDivElement | null) => {
+      scrollRef.current = el;
+      if (el) virtualizer.setup(el);
+      else virtualizer.cleanUp();
+    },
+    [virtualizer],
+  );
   const { diffResult, selectedFile, setSelectedFile } = useDiffStore();
   // 検索は今の差分から見つけた所を持っているので、差分が入れ替わったら閉じる
   const [searchedDiff, setSearchedDiff] = useState<DiffResult | null>(null);
@@ -247,13 +259,18 @@ export const DiffPane: React.FC = () => {
       {searchVisible && (
         <DiffSearchBar
           scrollContainerRef={scrollRef}
+          virtualizer={virtualizer}
           diffResult={diffResult}
           onReveal={revealFile}
           onClose={() => setSearchedDiff(null)}
         />
       )}
-      <div className={s.scrollContainer} ref={scrollRef}>
-        <AllFileDiffs revealedFile={revealedFile} />
+      <div className={s.scrollContainer} ref={setScrollElement}>
+        <div className={s.content}>
+          <VirtualizerContext.Provider value={virtualizer}>
+            <AllFileDiffs revealedFile={revealedFile} />
+          </VirtualizerContext.Provider>
+        </div>
       </div>
     </div>
   );
