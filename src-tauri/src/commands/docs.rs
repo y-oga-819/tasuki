@@ -5,7 +5,7 @@ use tauri::State;
 use super::lsp::validate_file_path;
 use crate::error::TasukiError;
 use crate::git;
-use crate::lsp::LspState;
+use crate::lsp::LspServers;
 use crate::state::AppState;
 
 /// ドキュメント(.md と .html)の一覧を取得する
@@ -22,7 +22,7 @@ pub async fn list_docs(state: State<'_, AppState>) -> Result<Vec<String>, Tasuki
 #[tauri::command]
 pub async fn read_file(
     state: State<'_, AppState>,
-    lsp: State<'_, LspState>,
+    lsp: State<'_, LspServers>,
     file_path: String,
 ) -> Result<String, TasukiError> {
     let repo_path = state.repo_path.clone();
@@ -123,7 +123,7 @@ pub async fn read_external_file(file_path: String) -> Result<String, TasukiError
 // ---- 補助関数 ----
 
 /// `read_file` で読んでよいファイルかを確かめる
-fn check_readable(lsp: &LspState, repo_path: &str, file_path: &str) -> Result<(), TasukiError> {
+fn check_readable(lsp: &LspServers, repo_path: &str, file_path: &str) -> Result<(), TasukiError> {
     if lsp.has_shown(file_path) {
         return Ok(());
     }
@@ -329,7 +329,7 @@ mod tests {
         fs::create_dir_all(repo.join("docs")).unwrap();
         fs::write(repo.join("docs/guide.md"), "").unwrap();
         fs::write(dir.path().join("secret.txt"), "").unwrap();
-        let lsp = LspState::new();
+        let lsp = LspServers::default();
         let can_read = |path: &str| check_readable(&lsp, repo.to_str().unwrap(), path).is_ok();
 
         assert!(can_read("docs/guide.md"));
@@ -346,10 +346,10 @@ mod tests {
         fs::write(&library, "").unwrap();
         let repo = tempfile::TempDir::new().unwrap();
         let repo = repo.path().to_str().unwrap();
-        let lsp = LspState::new();
+        let lsp = LspServers::default();
         assert!(check_readable(&lsp, repo, &library).is_err());
 
-        lsp.remember_shown(&[CallHierarchyCall {
+        lsp.for_language("rust").unwrap().remember_shown(&[CallHierarchyCall {
             name: "push".to_string(),
             kind: "method".to_string(),
             file_path: library.clone(),

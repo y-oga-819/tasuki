@@ -50,7 +50,7 @@ pub fn run() {
             watcher_handle: Mutex::new(None),
         })
         .manage(pty::PtyState::new())
-        .manage(lsp::LspState::new())
+        .manage(lsp::LspServers::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_diff,
             commands::get_unapproved_diff,

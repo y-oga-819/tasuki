@@ -1,4 +1,4 @@
-import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, ReviewStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
+import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, ReviewStatus, GateThread, GateDocThread, DiffInspection, CallHierarchyCall } from "../types";
 import { mockDiffResult, mockUnapprovedDiffResult, mockPendingCommit, mockPendingDiffResult } from "../__fixtures__/mock-diff-data";
 import { mockDocPaths, mockDesignDocNames, mockReviewDocNames, mockDocContents } from "../__fixtures__/mock-doc-data";
 import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fixtures__/mock-repo-data";
@@ -101,7 +101,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "lsp_stop":
       return undefined as T;
     case "lsp_analyze_diff":
-      return mockInspectorResults as T;
+      return { methods: mockInspectorResults, errors: [] } as T;
     case "lsp_incoming_calls":
       return (mockIncomingCalls[args?.filePath as string] ?? []) as T;
     case "lsp_outgoing_calls":
@@ -329,8 +329,8 @@ export interface ChangedFileInfo {
   deleted_lines: number[];
 }
 
-export async function lspAnalyzeDiff(changedFiles: ChangedFileInfo[]): Promise<MethodInspectionResult[]> {
-  return invoke<MethodInspectionResult[]>("lsp_analyze_diff", { changedFiles });
+export async function lspAnalyzeDiff(changedFiles: ChangedFileInfo[]): Promise<DiffInspection> {
+  return invoke<DiffInspection>("lsp_analyze_diff", { changedFiles });
 }
 
 export async function lspIncomingCalls(

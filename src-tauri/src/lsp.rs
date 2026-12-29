@@ -74,6 +74,25 @@ pub struct ChangedUse {
     pub lines: Vec<u32>,
 }
 
+/// 差分を調べた結果
+#[derive(Debug, Default, Serialize)]
+pub struct DiffInspection {
+    pub methods: Vec<MethodInspection>,
+    /// 調べられなかった言語の、理由と次にすること。調べられた言語の結果は `methods` に入る
+    pub errors: Vec<String>,
+}
+
+impl DiffInspection {
+    /// 別のサーバーの結果を、後ろに足す
+    fn append(&mut self, mut methods: Vec<MethodInspection>) {
+        let offset = self.methods.len();
+        for used in methods.iter_mut().flat_map(|m| &mut m.used_by) {
+            used.method_index += offset;
+        }
+        self.methods.append(&mut methods);
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct InspectorProgress {
     pub done: usize,
@@ -103,14 +122,105 @@ pub(crate) struct ChangedMethod {
 
 // ---- LSPサーバーの状態 ----
 
+/// 言語ごとのLSPサーバー。差分に出てきた言語の分だけ起動する。
+/// 起動してからプロジェクトを読み込むまで時間がかかるので、差分の言語が変わっても止めない。
+#[derive(Default)]
+pub struct LspServers {
+    /// 起動するコマンドの名前ごとに持つ。同じコマンドを使う言語は、1 つのサーバーを使う
+    servers: Mutex<BTreeMap<&'static str, Arc<LspState>>>,
+}
+
+impl LspServers {
+    /// 指定した言語のサーバー。まだ起動していないこともある。
+    pub fn for_language(&self, language_id: &str) -> Result<Arc<LspState>, TasukiError> {
+        let (command, args) = detect_lsp_command(language_id)
+            .ok_or_else(|| TasukiError::Lsp(format!("No LSP server for language: {language_id}")))?;
+        let mut servers = self.servers.lock();
+        let server = servers.entry(command).or_insert_with(|| Arc::new(LspState::new(command, args)));
+        Ok(Arc::clone(server))
+    }
+
+    /// 指定したファイルを調べるサーバー。
+    pub fn for_file(&self, file_path: &str) -> Result<Arc<LspState>, TasukiError> {
+        self.for_language(detect_language_id(file_path))
+    }
+
+    /// 呼び出し元か呼び出し先として、画面に渡したことのあるファイルか。
+    pub fn has_shown(&self, file_path: &str) -> bool {
+        self.servers.lock().values().any(|server| server.has_shown(file_path))
+    }
+
+    /// すべてのサーバーを止める。
+    pub fn stop(&self) {
+        for server in self.servers.lock().values() {
+            server.stop();
+        }
+    }
+
+    /// 変わったファイルを言語ごとのサーバーに分けて同時に調べ、結果を 1 つにまとめる。
+    /// `on_progress` には、すべてのサーバーを合わせた (終わった数, 全体の数) を渡す。
+    pub async fn analyze_diff<F>(
+        &self,
+        changed_files: HashMap<String, ChangedLines>,
+        root_path: &str,
+        on_progress: F,
+    ) -> DiffInspection
+    where
+        F: Fn(usize, usize) + Send + Sync + 'static,
+    {
+        let mut by_server: BTreeMap<&str, (Arc<LspState>, HashMap<String, ChangedLines>)> = BTreeMap::new();
+        for (file_path, lines) in changed_files {
+            let Ok(server) = self.for_file(&file_path) else {
+                continue; // 調べられない種類のファイル
+            };
+            let (_, files) = by_server.entry(server.command).or_insert_with(|| (server, HashMap::new()));
+            files.insert(file_path, lines);
+        }
+
+        let progress = Arc::new(Mutex::new(vec![(0usize, 0usize); by_server.len()]));
+        let on_progress = Arc::new(on_progress);
+        let mut tasks = Vec::new();
+        for (i, (server, files)) in by_server.into_values().enumerate() {
+            let root_path = root_path.to_string();
+            let progress = Arc::clone(&progress);
+            let on_progress = Arc::clone(&on_progress);
+            tasks.push(tokio::spawn(async move {
+                server.ensure_started(&root_path).await?;
+                server
+                    .analyze_diff_from_changed(&files, &root_path, |done, total| {
+                        let mut progress = progress.lock();
+                        progress[i] = (done, total);
+                        on_progress(
+                            progress.iter().map(|(done, _)| done).sum(),
+                            progress.iter().map(|(_, total)| total).sum(),
+                        );
+                    })
+                    .await
+            }));
+        }
+
+        let mut inspection = DiffInspection::default();
+        for task in tasks {
+            match task.await {
+                Ok(Ok(methods)) => inspection.append(methods),
+                Ok(Err(e)) => inspection.errors.push(e.to_string()),
+                Err(e) => inspection.errors.push(format!("Inspector failed: {e}")),
+            }
+        }
+        inspection
+    }
+}
+
+/// LSPサーバー 1 つ
 pub struct LspState {
+    /// 起動するコマンド
+    command: &'static str,
+    args: &'static [&'static str],
     writer: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
     reader_handle: Mutex<Option<JoinHandle<()>>>,
     /// LSPサーバーと、やり取りできるか。返事を読めなくなるか、書き込みに失敗すると false になる
     alive: Arc<AtomicBool>,
-    /// 起動したコマンドの名前。落ちたときに、どのサーバーかを伝えるために持つ
-    command: Mutex<&'static str>,
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
@@ -122,13 +232,14 @@ pub struct LspState {
 }
 
 impl LspState {
-    pub fn new() -> Self {
+    fn new(command: &'static str, args: &'static [&'static str]) -> Self {
         Self {
+            command,
+            args,
             writer: Mutex::new(None),
             child: Mutex::new(None),
             reader_handle: Mutex::new(None),
             alive: Arc::new(AtomicBool::new(false)),
-            command: Mutex::new("LSP server"),
             pending: Arc::new(Mutex::new(HashMap::new())),
             next_id: Mutex::new(1),
             root_uri: Mutex::new(String::new()),
@@ -141,31 +252,27 @@ impl LspState {
         self.alive.load(Ordering::SeqCst)
     }
 
-    /// LSPサーバーを使える状態にする。動いていれば何もせず、止まっていれば起動し直す。
-    pub async fn ensure_started(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
+    /// 使える状態にする。動いていれば何もせず、止まっていれば起動し直す。
+    pub async fn ensure_started(&self, root_path: &str) -> Result<(), TasukiError> {
         if self.is_alive() {
             return Ok(());
         }
-        self.start(language_id, root_path)?;
+        self.start(root_path)?;
         self.initialize().await
     }
 
-    fn start(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
-        // 前のサーバーの後始末をする。途中で落ちたときも、プロセスや渡したファイルの記録が残っている
+    fn start(&self, root_path: &str) -> Result<(), TasukiError> {
+        // 落ちたサーバーの後始末をする。プロセスや、渡したファイルの記録が残っている
         self.stop();
 
-        let (cmd, args) = detect_lsp_command(language_id)
-            .ok_or_else(|| TasukiError::Lsp(format!("No LSP server for language: {language_id}")))?;
-
-        let child = Command::new(cmd)
-            .args(&args)
+        let child = Command::new(self.command)
+            .args(self.args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| start_error(cmd, &e))?;
+            .map_err(|e| start_error(self.command, &e))?;
 
-        *self.command.lock() = cmd;
         self.connect(child, root_path)
     }
 
@@ -588,7 +695,7 @@ impl LspState {
         if self.is_alive() {
             Ok(())
         } else {
-            let cmd = *self.command.lock();
+            let cmd = self.command;
             Err(TasukiError::Lsp(format!(
                 "{cmd} stopped. Press Retry to start it again. \
                  If it keeps stopping, run {cmd} in a terminal to see why"
@@ -768,24 +875,24 @@ fn start_error(cmd: &str, e: &std::io::Error) -> TasukiError {
     })
 }
 
-fn detect_lsp_command(language_id: &str) -> Option<(&'static str, Vec<&'static str>)> {
+fn detect_lsp_command(language_id: &str) -> Option<(&'static str, &'static [&'static str])> {
     match language_id {
         "typescript" | "javascript" | "typescriptreact" | "javascriptreact" => {
-            Some(("typescript-language-server", vec!["--stdio"]))
+            Some(("typescript-language-server", &["--stdio"]))
         }
-        "rust" => Some(("rust-analyzer", vec![])),
-        "python" => Some(("pyright-langserver", vec!["--stdio"])),
-        "go" => Some(("gopls", vec!["serve"])),
-        "php" => Some(("intelephense", vec!["--stdio"])),
+        "rust" => Some(("rust-analyzer", &[])),
+        "python" => Some(("pyright-langserver", &["--stdio"])),
+        "go" => Some(("gopls", &["serve"])),
+        "php" => Some(("intelephense", &["--stdio"])),
         _ => None,
     }
 }
 
 fn detect_language_id(file_path: &str) -> &'static str {
     match file_path.rsplit('.').next() {
-        Some("ts") => "typescript",
+        Some("ts" | "mts" | "cts") => "typescript",
         Some("tsx") => "typescriptreact",
-        Some("js") => "javascript",
+        Some("js" | "mjs" | "cjs") => "javascript",
         Some("jsx") => "javascriptreact",
         Some("rs") => "rust",
         Some("py") => "python",
@@ -793,21 +900,6 @@ fn detect_language_id(file_path: &str) -> &'static str {
         Some("php") => "php",
         _ => "plaintext",
     }
-}
-
-/// 変わったファイルの拡張子から、いちばん多い言語を選ぶ。
-pub fn detect_primary_language(file_paths: &[String]) -> Option<String> {
-    let mut counts: HashMap<&str, usize> = HashMap::new();
-    for path in file_paths {
-        let lang = detect_language_id(path);
-        if lang != "plaintext" {
-            *counts.entry(lang).or_insert(0) += 1;
-        }
-    }
-    counts
-        .into_iter()
-        .max_by_key(|(_, c)| *c)
-        .map(|(lang, _)| lang.to_string())
 }
 
 fn path_to_uri(file_path: &str, root_uri: &str) -> String {
@@ -1172,7 +1264,7 @@ mod tests {
     fn echo_server() -> (LspState, BufReader<std::process::ChildStdout>) {
         let mut child = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let reader = BufReader::new(child.stdout.take().unwrap());
-        let state = LspState::new();
+        let state = LspState::new("cat", &[]);
         *state.writer.lock() = child.stdin.take();
         *state.child.lock() = Some(child);
         (state, reader)
@@ -1180,15 +1272,50 @@ mod tests {
 
     /// LSPサーバーの代わりに、シェルのスクリプトを動かす
     fn fake_server(script: &str) -> LspState {
+        fake_server_as("lsp-server", script)
+    }
+
+    fn fake_server_as(command: &'static str, script: &str) -> LspState {
         let child = Command::new("sh")
             .args(["-c", script])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
-        let state = LspState::new();
+        let state = LspState::new(command, &[]);
         state.connect(child, "/repo").unwrap();
         state
+    }
+
+    /// どのファイルにも関数 `a` (0〜3行目) と `b` (5〜8行目) があり、`b` が `a` を使っている、と答えるサーバー
+    fn two_functions_server(command: &'static str, file_path: &str) -> LspState {
+        let script = r#"
+            function_at() { echo '{"name":"'$1'","kind":12,"range":{"start":{"line":'$2',"character":0},"end":{"line":'$3',"character":1}}}'; }
+            while read -r name length; do
+                read -r blank
+                body=$(dd bs=1 count="${length%?}" 2>/dev/null)
+                case "$body" in
+                    *textDocument/documentSymbol*) result="[$(function_at a 0 3),$(function_at b 5 8)]" ;;
+                    *textDocument/references*) result='[{"uri":"file:///repo/FILE","range":{"start":{"line":6,"character":0}}}]' ;;
+                    *'"id":'*) result=null ;;
+                    *) continue ;;
+                esac
+                id=${body#*'"id":'}
+                reply="{\"jsonrpc\":\"2.0\",\"id\":${id%%,*},\"result\":$result}"
+                printf 'Content-Length: %d\r\n\r\n%s' "${#reply}" "$reply"
+            done"#;
+        fake_server_as(command, &script.replace("FILE", file_path))
+    }
+
+    fn servers(list: Vec<LspState>) -> LspServers {
+        let servers = LspServers::default();
+        servers.servers.lock().extend(list.into_iter().map(|server| (server.command, Arc::new(server))));
+        servers
+    }
+
+    fn changed_in(file_paths: &[&str]) -> HashMap<String, ChangedLines> {
+        let lines = ChangedLines { added: vec![1, 6], deleted: vec![] };
+        file_paths.iter().map(|path| (path.to_string(), lines.clone())).collect()
     }
 
     /// 時間切れ (30秒) を待たずに終わることを確かめる
@@ -1218,6 +1345,66 @@ mod tests {
         let state = fake_server("exit 1");
         let e = soon(state.initialize()).await.unwrap_err().to_string();
         assert!(e.contains("stopped. Press Retry"), "{e}");
+    }
+
+    #[test]
+    fn 同じコマンドを使う言語は_1_つのサーバーを使う() {
+        let servers = LspServers::default();
+        let of = |path: &str| servers.for_file(path).unwrap();
+
+        assert!(Arc::ptr_eq(&of("src/app.tsx"), &of("vite.config.mjs")));
+        assert!(!Arc::ptr_eq(&of("src/app.tsx"), &of("src/main.rs")));
+        assert!(servers.for_file("README.md").is_err());
+    }
+
+    #[tokio::test]
+    async fn 差分に出てきた言語を全部調べ_1_つの結果にまとめる() {
+        let servers = servers(vec![
+            two_functions_server("rust-analyzer", "src/main.rs"),
+            two_functions_server("typescript-language-server", "src/app.ts"),
+        ]);
+        let progress = Arc::new(Mutex::new(vec![]));
+        let seen = Arc::clone(&progress);
+
+        let files = changed_in(&["src/app.ts", "src/main.rs", "README.md"]);
+        let result = soon(servers.analyze_diff(files, "/repo", move |done, total| {
+            seen.lock().push((done, total));
+        }))
+        .await;
+
+        assert!(result.errors.is_empty(), "{:?}", result.errors);
+        let methods: Vec<_> = result
+            .methods
+            .iter()
+            .map(|m| (m.file_path.as_str(), m.name.as_str(), m.used_by.iter().map(|u| u.method_index).collect()))
+            .collect();
+        assert_eq!(
+            methods,
+            [
+                ("src/main.rs", "a", vec![1]),
+                ("src/main.rs", "b", vec![]),
+                ("src/app.ts", "a", vec![3]),
+                ("src/app.ts", "b", vec![]),
+            ]
+        );
+        assert_eq!(progress.lock().last(), Some(&(4, 4)));
+        servers.stop();
+    }
+
+    #[tokio::test]
+    async fn 片方のサーバーが落ちても_もう片方の結果を出す() {
+        let servers = servers(vec![
+            fake_server_as("rust-analyzer", "read line; exit 1"),
+            two_functions_server("typescript-language-server", "src/app.ts"),
+        ]);
+
+        let files = changed_in(&["src/app.ts", "src/main.rs"]);
+        let result = soon(servers.analyze_diff(files, "/repo", |_, _| {})).await;
+
+        assert_eq!(result.methods.len(), 2);
+        assert_eq!(result.errors.len(), 1);
+        assert!(result.errors[0].contains("rust-analyzer stopped"), "{:?}", result.errors);
+        servers.stop();
     }
 
     #[tokio::test]
@@ -1385,17 +1572,6 @@ mod tests {
         assert_eq!(calls.len(), 1);
         assert_eq!((calls[0].line, calls[0].character), (5, 16));
         assert_eq!(calls[0].call_lines, vec![8, 12]);
-    }
-
-    #[test]
-    fn test_detect_primary_language() {
-        let files = vec![
-            "src/app.ts".to_string(),
-            "src/utils.ts".to_string(),
-            "src/styles.css".to_string(),
-            "README.md".to_string(),
-        ];
-        assert_eq!(detect_primary_language(&files), Some("typescript".to_string()));
     }
 
     fn method(file_path: &str, start_line: u32, end_line: u32) -> ChangedMethod {

@@ -220,6 +220,8 @@
   color: var(--color-diff-del-text, #f85149);
   font-size: var(--font-size-sm);
   text-align: center;
+  /* 言語ごとの理由を、1 行ずつ出す */
+  white-space: pre-line;
 }
 
 .errorState button {
