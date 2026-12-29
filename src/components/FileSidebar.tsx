@@ -656,7 +656,7 @@ export const FileSidebar: React.FC<FileSidebarProps> = ({ style }) => {
                   ref={filterInputRef}
                   type="text"
                   className={s.filterInput}
-                  placeholder="Filter files\u2026"
+                  placeholder="Filter files…"
                   value={fileFilter}
                   onChange={(e) => setFileFilter(e.target.value)}
                   onClick={(e) => e.stopPropagation()}
