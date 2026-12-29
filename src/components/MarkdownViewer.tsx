@@ -260,7 +260,9 @@ const MermaidBlock: React.FC<{ code: string }> = ({ code }) => {
 
     renderMermaid(code, THEMES["github-dark"])
       .then((result) => {
-        if (!cancelled) setState({ status: "ok", svg: result });
+        // 図のフォントを Google Fonts から読む指定が入ってくる。画面の制限で止まるので、OS のフォントで出す
+        const svg = result.replace(/@import url\('https:\/\/fonts\.googleapis\.com[^)]*\);/g, "");
+        if (!cancelled) setState({ status: "ok", svg });
       })
       .catch((e) => {
         if (!cancelled) setState({ status: "error", message: e instanceof Error ? e.message : String(e) });
