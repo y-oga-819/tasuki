@@ -100,7 +100,7 @@ pub(crate) struct ChangedMethod {
     change_type: String,
 }
 
-// ---- LSP サーバーの状態 ----
+// ---- LSPサーバーの状態 ----
 
 pub struct LspState {
     writer: Mutex<Option<ChildStdin>>,
@@ -110,7 +110,7 @@ pub struct LspState {
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
-    /// LSP サーバーに中身を渡したファイルの URI と、渡した回数
+    /// LSPサーバーに中身を渡したファイルの URI と、渡した回数
     opened_files: Mutex<HashMap<String, i64>>,
 }
 
@@ -132,7 +132,7 @@ impl LspState {
         *self.alive.lock()
     }
 
-    /// 指定した言語の LSP サーバーを起動する。もう動いていれば、何もしない。
+    /// 指定した言語のLSPサーバーを起動する。もう動いていれば、何もしない。
     pub fn start(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
         // もう動いていれば、そのまま返す
         if *self.alive.lock() {
@@ -169,7 +169,7 @@ impl LspState {
         let root_uri = format!("file://{root_path}");
         *self.root_uri.lock() = root_uri;
 
-        // LSP サーバーからの返事を、別のスレッドで読み続ける
+        // LSPサーバーからの返事を、別のスレッドで読み続ける
         let pending = Arc::clone(&self.pending);
         let handle = std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
@@ -195,7 +195,7 @@ impl LspState {
         Ok(())
     }
 
-    /// initialize のやり取りをして、LSP サーバーが使えるようになるまで待つ。
+    /// initialize のやり取りをして、LSPサーバーが使えるようになるまで待つ。
     pub async fn initialize(&self) -> Result<(), TasukiError> {
         let root_uri = self.root_uri.lock().clone();
 
@@ -355,7 +355,7 @@ impl LspState {
         Ok(parse_outgoing_calls(&calls))
     }
 
-    /// LSP サーバーを止める。
+    /// LSPサーバーを止める。
     pub fn stop(&self) {
         *self.writer.lock() = None;
 
@@ -425,7 +425,7 @@ impl LspState {
     }
 
     /// 変わった行を含む const のうち、アロー関数が入ったものの名前の位置を集める。
-    /// 記号の一覧だけでは値が関数かどうか分からないので、呼び出しの階層を持つかを LSP サーバーに聞く。
+    /// 記号の一覧だけでは値が関数かどうか分からないので、呼び出しの階層を持つかをLSPサーバーに聞く。
     async fn find_arrow_functions(
         &self,
         file_path: &str,
@@ -574,7 +574,7 @@ impl LspState {
         // 返事が来ないまま止まらないように、30 秒で打ち切る
         match tokio::time::timeout(std::time::Duration::from_secs(30), rx).await {
             Ok(Ok(val)) => {
-                // LSP サーバーがエラーを返していないかを確かめる
+                // LSPサーバーがエラーを返していないかを確かめる
                 if let Some(error) = val.get("error") {
                     let code = error.get("code").and_then(Value::as_i64).unwrap_or_default();
                     let message = error
@@ -648,7 +648,7 @@ impl LspState {
     }
 
     /// 前に渡したファイルの、今の中身を渡し直す。
-    /// LSP サーバーは、一度渡されたファイルを、ディスクから読み直さない。
+    /// LSPサーバーは、一度渡されたファイルを、ディスクから読み直さない。
     fn resend_opened_documents(&self) {
         let uris: Vec<String> = self.opened_files.lock().keys().cloned().collect();
         for uri in uris {
@@ -656,7 +656,7 @@ impl LspState {
         }
     }
 
-    /// ファイルの今の中身を、LSP サーバーに渡す。消えたファイルは空として渡す。
+    /// ファイルの今の中身を、LSPサーバーに渡す。消えたファイルは空として渡す。
     fn send_document(&self, uri: &str) {
         let path = uri.strip_prefix("file://").unwrap_or(uri);
         let text = std::fs::read_to_string(path).unwrap_or_default();
@@ -744,7 +744,7 @@ fn path_to_uri(file_path: &str, root_uri: &str) -> String {
     }
 }
 
-/// LSP サーバーからのメッセージ (JSON-RPC) を 1 つ読む。
+/// LSPサーバーからのメッセージ (JSON-RPC) を 1 つ読む。
 fn read_lsp_message(reader: &mut BufReader<impl std::io::Read>) -> Result<Option<Value>, TasukiError> {
     let mut content_length: usize = 0;
 
@@ -998,7 +998,7 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     })
 }
 
-/// URI をパスに戻す。LSP サーバーは `[id].tsx` を `%5Bid%5D.tsx` のように書いて返す。
+/// URI をパスに戻す。LSPサーバーは `[id].tsx` を `%5Bid%5D.tsx` のように書いて返す。
 fn uri_to_path(uri: &str) -> String {
     let encoded = uri.strip_prefix("file://").unwrap_or(uri);
     let mut bytes = Vec::with_capacity(encoded.len());
@@ -1093,7 +1093,7 @@ mod tests {
             .collect()
     }
 
-    /// LSP サーバーの代わりに `cat` を動かす。送った内容がそのまま返ってくる
+    /// LSPサーバーの代わりに `cat` を動かす。送った内容がそのまま返ってくる
     fn echo_server() -> (LspState, BufReader<std::process::ChildStdout>) {
         let mut child = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         let reader = BufReader::new(child.stdout.take().unwrap());

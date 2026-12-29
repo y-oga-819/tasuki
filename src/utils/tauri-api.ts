@@ -98,7 +98,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       console.log("[mock] exitApp");
       return undefined as T;
 
-    // LSP サーバーと Inspector
+    // LSPサーバーと Inspector
     case "lsp_start":
     case "lsp_stop":
       return undefined as T;
@@ -327,7 +327,7 @@ export async function copyToClipboard(text: string): Promise<void> {
   }
 }
 
-// ---- LSP サーバーと Inspector ----
+// ---- LSPサーバーと Inspector ----
 
 export async function lspStart(languageId: string): Promise<void> {
   return invoke<void>("lsp_start", { languageId });
