@@ -150,7 +150,7 @@ test.describe("UX7: Code Inspector", () => {
     await expect(highlightedLine).toBeVisible();
   });
 
-  test("呼び出し元を1段ずつたどれ、呼んでいる行が光る", async ({ page }) => {
+  test("呼び出し元を1段ずつたどれ、呼んでいる行が highlight される", async ({ page }) => {
     await openInspectorWithCards(page);
     // formatLineRange のカードの呼び出し元から始める
     await inspectorPanel(page)

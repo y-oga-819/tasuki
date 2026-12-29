@@ -114,7 +114,7 @@
   user-select: none;
 }
 
-/* 光らせる行 */
+/* highlight する行 */
 .codeBlock :global(.line[data-highlight="true"]) {
   background: rgba(210, 153, 34, 0.15);
   border-left: 3px solid #d29922;

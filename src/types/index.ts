@@ -201,9 +201,9 @@ export type DiffSource =
   | { type: "commit"; ref: string }
   | { type: "range"; from: string; to: string };
 
-// ---- 言語サーバーと Inspector ----
+// ---- LSP サーバーと Inspector ----
 
-/** 言語サーバーが返した位置 */
+/** LSP サーバーが返した位置 */
 export interface LspLocation {
   file_path: string;
   line: number;
@@ -212,7 +212,7 @@ export interface LspLocation {
   end_character: number;
 }
 
-/** 言語サーバーが返した、関数や型など */
+/** LSP サーバーが返した、関数や型など */
 export interface DocumentSymbolInfo {
   name: string;
   kind: string;
