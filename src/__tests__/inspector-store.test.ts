@@ -281,6 +281,22 @@ describe("差分が新しくなったとき", () => {
     expect(methods.map((m) => m.collapsed)).toEqual(methods.map((_, i) => i === 1));
   });
 
+  it("調べる間に差分が変わったら、前の差分の結果も失敗も使わない", async () => {
+    // 言語が変わると、前の言語のサーバーを止めるので、前の差分の解析は途中で失敗する
+    let failFirst: (e: Error) => void = () => {};
+    vi.mocked(lspAnalyzeDiff).mockReturnValueOnce(new Promise((_, reject) => { failFirst = reject; }));
+    const first = useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+    const { methods } = useInspectorStore.getState();
+    failFirst(new Error("rust-analyzer stopped"));
+    await first;
+
+    expect(useInspectorStore.getState().error).toBeNull();
+    expect(useInspectorStore.getState().methods).toBe(methods);
+    expect(methods.length).toBeGreaterThan(0);
+  });
+
   it("失敗したら前の結果を消し、同じ差分を続けて調べない", async () => {
     await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
     vi.mocked(lspAnalyzeDiff).mockRejectedValueOnce(new Error("no server"));

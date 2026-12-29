@@ -1206,6 +1206,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn 同じサーバーを使う言語なら_動いているサーバーを使い続ける() {
+        let state = fake_server("exec sleep 60");
+        *state.command.lock() = "typescript-language-server";
+        let pid = state.child.lock().as_ref().map(Child::id);
+
+        soon(state.ensure_started("typescriptreact", "/repo")).await.unwrap();
+
+        assert_eq!(state.child.lock().as_ref().map(Child::id), pid);
+        state.stop();
+    }
+
+    #[tokio::test]
+    async fn 別の言語になったら_前の言語のサーバーを止める() {
+        let state = fake_server("exec sleep 60");
+        *state.command.lock() = "typescript-language-server";
+        let pid = state.child.lock().as_ref().map(Child::id);
+
+        // テストを動かす環境に intelephense が入っていなければ失敗するが、どちらでも前のサーバーは残らない
+        let _ = soon(state.ensure_started("php", "/repo")).await;
+
+        assert_ne!(state.child.lock().as_ref().map(Child::id), pid);
+        state.stop();
+    }
+
+    #[tokio::test]
     async fn 最初のやり取りに失敗したサーバーは_止める() {
         let state = fake_server(
             r#"read line
@@ -1358,6 +1383,14 @@ mod tests {
             "README.md".to_string(),
         ];
         assert_eq!(detect_primary_language(&files), Some("typescript".to_string()));
+    }
+
+    #[test]
+    fn 同じ数の言語が並んだら_いつも同じ言語を選ぶ() {
+        let files = ["a.rs", "b.ts", "c.py", "d.go"].map(String::from);
+        for _ in 0..20 {
+            assert_eq!(detect_primary_language(&files), Some("typescript".to_string()));
+        }
     }
 
     fn method(file_path: &str, start_line: u32, end_line: u32) -> ChangedMethod {
