@@ -24,5 +24,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  /* ファイルを読むテストは、tsconfig.node.json で調べる */
+  "exclude": ["src/__tests__/css-variables.test.ts"]
 }
