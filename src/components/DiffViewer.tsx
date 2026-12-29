@@ -17,8 +17,9 @@ import s from "./DiffViewer.module.css";
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, LineRange, ReviewThread } from "../types";
-import { formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
+import { canOpenFullFile, formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
 import { DIFF_METRICS } from "../utils/diff-virtualizer";
+import { PIERRE_LOOK } from "../utils/pierre-options";
 import { withdrawApproval } from "../utils/review-file";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
@@ -62,9 +63,11 @@ type AnnotationMeta =
 
 interface DiffViewerProps {
   fileDiff: FileDiff;
+  /** このファイルの全文を、ダイアログで開く */
+  onOpenFullFile: (filePath: string) => void;
 }
 
-export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ fileDiff }) {
+export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ fileDiff, onOpenFullFile }) {
   const filePath = fileDiff.file.path;
 
   // ほかのファイルの変化で描き直さないように、このファイルの分だけを購読する
@@ -207,6 +210,19 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
         {fileDiff.file.is_generated && (
           <span className={s.generated}>Generated</span>
         )}
+        {canOpenFullFile(fileDiff) && (
+          <button
+            type="button"
+            className={s.openFull}
+            title="Read the full file (o)"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenFullFile(filePath);
+            }}
+          >
+            Full file
+          </button>
+        )}
       </div>
     </div>
   );
@@ -290,17 +306,13 @@ function usePierreOptions(
   const expandUnchanged = useUiStore((s) => s.expandUnchanged) && hasFullContents;
 
   return useMemo(() => ({
+    ...PIERRE_LOOK,
     diffStyle,
-    theme: { dark: "github-dark", light: "github-light" },
-    themeType: "dark",
-    disableFileHeader: true,
     enableLineSelection: true,
     onLineSelected,
     enableGutterUtility,
     onGutterUtilityClick,
     expandUnchanged,
-    diffIndicators: "bars",
-    lineDiffType: "word-alt",
     overflow,
     // 省いた行の帯に矢印を出し、押すとその場で開く。全文がないファイルでは、矢印が出ない
     hunkSeparators: "line-info",

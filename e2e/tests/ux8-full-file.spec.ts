@@ -1,0 +1,71 @@
+import { test, expect, waitForAppReady, showEditedFile, shownLineNumbers } from "../fixtures/setup";
+import type { Page } from "@playwright/test";
+
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Full file" });
+/** n 行目の、変更後の行。モックのファイルは、n 行目が `value{n}` になっている */
+const lineIn = (page: Page, container: string, n: number) =>
+  page.locator(`${container} code[data-additions] [data-line="${n}"]`);
+const LIST = '[class*="scrollContainer"]';
+const DIALOG = '[role="dialog"]';
+const listScrollTop = (page: Page) => page.locator(LIST).evaluate((el) => el.scrollTop);
+
+test.describe("UX8: 1 つのファイルを通して読む", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+    await waitForAppReady(page);
+  });
+
+  test("「Full file」で全文が開き、一覧で省かれている行も読める", async ({ page }) => {
+    await showEditedFile(page, [30, 80]);
+    await expect.poll(() => shownLineNumbers(page)).not.toContain(10);
+    await page.getByRole("button", { name: "Full file" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(lineIn(page, DIALOG, 1)).toBeInViewport();
+    await expect(lineIn(page, DIALOG, 10)).toBeInViewport();
+    await expect(lineIn(page, DIALOG, 30)).toHaveAttribute("data-line-type", "change-addition");
+
+    // 開いてすぐ、キーで下まで読める
+    await page.keyboard.press("End");
+    await expect(lineIn(page, DIALOG, 100)).toBeInViewport();
+  });
+
+  test("o で開き、閉じると一覧は元の位置のまま", async ({ page }) => {
+    await showEditedFile(page, [10, 20, 30, 40, 50, 60, 70, 80, 90]);
+    await lineIn(page, LIST, 57).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await expect(lineIn(page, LIST, 60)).toBeInViewport();
+    const scrollTop = await listScrollTop(page);
+    expect(scrollTop).toBeGreaterThan(0);
+
+    await page.keyboard.press("o");
+    await expect(lineIn(page, DIALOG, 1)).toBeInViewport();
+
+    // 開いている間は、一覧の検索が開かない
+    await page.keyboard.press("Control+f");
+    await expect(page.getByPlaceholder("Search in diff...")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await listScrollTop(page)).toBe(scrollTop);
+  });
+
+  test("全文を読み込んでいないファイルには、開くボタンがない", async ({ page }) => {
+    await showEditedFile(page, [30, 80], { hasContents: false });
+    await expect(page.getByText("43 unmodified lines").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Full file" })).toHaveCount(0);
+    await page.keyboard.press("o");
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test("更新でファイルが差分からなくなると、ダイアログも閉じる", async ({ page }) => {
+    await showEditedFile(page, [30, 80]);
+    await page.getByRole("button", { name: "Full file" }).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore
+        .getState()
+        .setDiffResult({ files: [], stats: { files_changed: 0, additions: 0, deletions: 0 } });
+    });
+    await expect(dialog(page)).toHaveCount(0);
+  });
+});
