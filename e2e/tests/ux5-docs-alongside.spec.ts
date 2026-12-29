@@ -48,7 +48,7 @@ test.describe("UX5: ドキュメントの並列表示", () => {
     await expect(markdownViewer).toContainText("Architecture");
   });
 
-  test("文書の中の HTML は、文章を見せる要素だけが表示される", async ({ page }) => {
+  test("文書の中の HTML は、文章を見せる要素だけが表示され、ほかはあったことが分かる", async ({ page }) => {
     await selectDocumentFromSidebar(page, "architecture");
     const markdownViewer = page.getByRole("article", { name: "Document" });
     await expect(markdownViewer).toContainText("Architecture");
@@ -60,6 +60,8 @@ test.describe("UX5: ドキュメントの並列表示", () => {
           "<details open><summary>くわしく</summary>折りたたみの中身</details>",
           "",
           '<iframe title="埋め込み" srcdoc="<p>別のページ</p>"></iframe>',
+          "",
+          "git switch <branch> で切り替える",
           "",
           "- [x] 終わった作業",
           "",
@@ -76,7 +78,10 @@ test.describe("UX5: ドキュメントの並列表示", () => {
     await expect(markdownViewer.locator("details")).toContainText("折りたたみの中身");
     await expect(markdownViewer.getByRole("checkbox")).toBeChecked();
     await expect(markdownViewer.getByRole("table")).toContainText("表の中身");
+    // 表示しない要素は、あったことが分かる
     await expect(markdownViewer.locator("iframe")).toHaveCount(0);
+    await expect(markdownViewer).toContainText("Hidden HTML: <iframe>");
+    await expect(markdownViewer).toContainText("git switch <branch> で切り替える");
   });
 
   test("Mermaid の図が、SVG として描かれる", async ({ page }) => {
