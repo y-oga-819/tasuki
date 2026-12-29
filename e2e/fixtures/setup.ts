@@ -9,9 +9,46 @@ export const test = base.extend({
     await use(context);
     await context.close();
   },
-  page: async ({ context }, use) => {
+  page: async ({ context }, use, info) => {
     const page = await context.newPage();
+    const pending = new Map<unknown, number>();
+    const logs: string[] = [];
+    page.on("request", (r) => pending.set(r, Date.now()));
+    page.on("requestfinished", (r) => pending.delete(r));
+    page.on("requestfailed", (r) => { pending.delete(r); logs.push(`FAILED ${r.url()} ${r.failure()?.errorText}`); });
+    page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") logs.push(m.text().slice(0, 300)); });
+    page.on("pageerror", (e) => logs.push(`PAGEERROR ${e.message}`));
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) logs.push(`NAV ${f.url()}`); });
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const w = window as any;
+      w.__ev = [];
+      const name = (t: EventTarget | null) => t instanceof Element ? `${t.tagName}.${t.className}|${(t.textContent ?? "").slice(0, 30)}` : String(t);
+      for (const type of ["mousedown", "mouseup", "click"]) {
+        window.addEventListener(type, (e) => {
+          const li = [...document.querySelectorAll("li.file-item")].map((l) => `${(l.textContent ?? "").slice(-24)}@${Math.round(l.getBoundingClientRect().top)}`).slice(0, 9);
+          const boxes = [...document.querySelectorAll('[class*="collapseInner"]')].map((c) => `${Math.round(c.getBoundingClientRect().height)}/${c.scrollHeight}s${Math.round(c.scrollTop)}`);
+          w.__ev.push([Math.round(performance.now()), type, (e as MouseEvent).clientX, (e as MouseEvent).clientY, name(e.target), boxes.join(" "), li.join(" ")]);
+        }, true);
+      }
+    });
     await use(page);
+    if (info.status !== info.expectedStatus) {
+      const state = await page.evaluate(() => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const w = window as any;
+        const st = w.__zustandStore?.getState();
+        return {
+          now: Math.round(performance.now()), mode: st?.rightPaneMode, doc: st?.selectedDoc, src: st?.docSource, len: st?.docContent?.length,
+          article: document.querySelector('[aria-label="Document"]')?.textContent?.slice(0, 80),
+          pane: document.querySelector('[role=tabpanel]')?.innerHTML.slice(0, 200),
+          slow: performance.getEntriesByType("resource").filter((r) => r.duration > 500).map((r) => `${r.name.slice(-50)} ${Math.round(r.startTime)}+${Math.round(r.duration)}`).slice(0, 20),
+          ev: w.__ev,
+        };
+      }).catch((e) => String(e));
+      console.log("INV", info.titlePath.slice(1).join(" > "), JSON.stringify({ state, logs, pending: [...pending].map(([r, t]) => [(r as { url(): string }).url(), Date.now() - t]) }, null, 1));
+    }
   },
 });
 
