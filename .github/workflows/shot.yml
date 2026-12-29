@@ -31,3 +31,12 @@ jobs:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/attach-screenshots.yml
+
+  attach-other:
+    needs: shoot
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/attach-screenshots.yml
+    with:
+      pr: 289

@@ -5,5 +5,8 @@ test("撮影", async ({ page }) => {
   await page.goto("/");
   await waitForAppReady(page);
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: "shots/1枚目の写真.png" });
+  await page.screenshot({ path: "shots/1_差分の画面.png" });
+  await page.getByRole("button", { name: "Unified", exact: true }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "shots/2_1列にまとめた画面.png" });
 });
