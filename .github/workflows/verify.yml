@@ -3,53 +3,43 @@ on: pull_request
 permissions:
   contents: read
 jobs:
-  shot:
+  linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false, fetch-depth: 0 }
-      - uses: actions/setup-node@v7
-        with: { node-version-file: .node-version, cache: npm }
-      - run: npm ci && npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk
-      - run: SHOT=after npx playwright test --config e2e/playwright.config.ts shot.spec
-      - run: |
-          git checkout -q origin/main -- src/components
-          SHOT=before npx playwright test --config e2e/playwright.config.ts shot.spec
-      - if: always()
-        run: cd /tmp/shots; for f in */*.png; do echo "IMG-BEGIN $f"; base64 -w 4000 $f; echo "IMG-END"; done
-  flake:
-    strategy:
-      fail-fast: false
-      matrix: { spec: [old2-line-comment, ux2-line-comment] }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version-file: .node-version, cache: npm }
-      - run: npm ci && npx playwright install --with-deps chromium
-      - name: 100回ずつ
-        run: |
-          npx playwright test --config e2e/playwright.config.ts ${{ matrix.spec }} -g "「\+」ボタン|消した行" --repeat-each=100 --workers=6 --reporter=line > /tmp/log.txt 2>&1 || true
-          tail -n 15 /tmp/log.txt; echo "=== 理由"; grep -aE "Error: |detached from the DOM" /tmp/log.txt | sort | uniq -c | sort -rn | head -20
-  lock:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false, fetch-depth: 0 }
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri -> target }
-      - working-directory: src-tauri
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev xvfb imagemagick fonts-noto-cjk
+      - run: npm ci
+      - run: cp uiStore.mac.txt src/store/uiStore.ts && npx tauri build --debug --no-bundle
+      - name: 動かす
         run: |
-          count() { cargo test --lib --no-run 2>/dev/null; BIN=$(cargo test --lib --no-run --message-format=json 2>/dev/null | grep -a '"executable":"' | tail -1 | sed 's/.*"executable":"\([^"]*\)".*/\1/'); cp "$BIN" "/tmp/$1"; bad=0; for i in $(seq 300); do "/tmp/$1" > /tmp/o.txt 2>&1 || { bad=$((bad+1)); grep -a "FAILED" /tmp/o.txt | grep -a "^test "; }; done; echo "RESULT $1: 300回中 $bad 回失敗"; }
-          count after
-          git checkout -q origin/main -- src/instance.rs
-          count before
+          Xvfb :9 -screen 0 1500x900x24 & export DISPLAY=:9 SHELL=/bin/bash; sleep 2
+          BIN="$PWD/src-tauri/target/debug/tasuki"; OUT=/tmp/out; mkdir -p "$OUT"; cp replies.sh "$OUT"
+          R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
+          echo a > a.txt; git add -A; git commit -qm init
+          printf '<!doctype html><meta charset="utf-8"><h1>背景を書いていない文書</h1><p>文字の色も背景の色も、書いていません。</p>' > docs/page.html
+          "$BIN" & P=$!; sleep 12; import -window root "$OUT/plain.png"; sleep 55; kill $P; sleep 2
+          mkdir -p "$OUT/result"; cp "$OUT"/*.txt "$OUT/result" || true
+          printf '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}</style><h1>暗い配色とだけ書いた文書</h1><p>背景の色は書いていません。</p>' > docs/page.html
+          "$BIN" & P=$!; sleep 12; import -window root "$OUT/scheme-dark.png"; kill $P; sleep 2
+          printf '<!doctype html><meta charset="utf-8"><style>body{background:#0a0a0a;color:#eee}</style><h1>暗い背景を書いた文書</h1>' > docs/page.html
+          "$BIN" & P=$!; sleep 12; import -window root "$OUT/dark.png"; kill $P || true
+      - name: 結果
+        if: always()
+        run: |
+          cd /tmp/out/result
+          for m in direct queued; do
+            echo "RESULT typed-$m: $(tr ' ' '\n' < typed-$m.txt | grep -c .) 個、前より小さい番号が来た所 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0<p)n++;p=$1+0}END{print n+0}')、正しい位置にない数 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}')"
+            echo "RESULT replies-$m:"; sort replies-$m.txt | uniq -c
+          done || true
+          cd /tmp/out
+          for f in *.png; do echo "IMG-BEGIN $f"; base64 -w 4000 "$f"; echo "IMG-END $f"; done
   mac:
     runs-on: macos-15
     timeout-minutes: 45
