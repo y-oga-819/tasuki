@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { InteractionManager } from "@pierre/diffs";
 import App from "./App";
+import { useBlockedStore } from "./store/blockedStore";
 import "./store"; // 開発中だけ、E2E テスト用に __zustandStore を公開する
 import "./styles/fonts.css";
 import "./styles/tokens.css";
@@ -9,6 +10,8 @@ import "./styles/reset.css";
 import "./styles/global.css";
 import "./styles/pierre.css";
 import "./styles/responsive.css";
+
+document.addEventListener("securitypolicyviolation", useBlockedStore.getState().record);
 
 // InteractionManager.setSelection がエラーを投げないようにする。
 // コメントを付けて差分が作り直されると、選択した行が DOM に見つからないことがある。

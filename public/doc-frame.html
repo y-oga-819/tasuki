@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="UTF-8" />
+<script>
+  // 親の画面から .html の文書を受け取り、このフレームの中身を置き換える(HtmlDocument.tsx)。
+  // srcdoc で渡すと、親の CSP がそのまま効いて、文書の中のスクリプトが動かない。
+  addEventListener("message", (event) => {
+    if (event.source !== parent) return;
+    document.open();
+    document.write(event.data);
+    document.close();
+  });
+</script>
