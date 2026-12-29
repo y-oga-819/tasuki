@@ -70,10 +70,6 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
     await expect(count(page)).toHaveText("6 / 9");
     await expect(lineIn(page, DIALOG, 60)).toBeInViewport();
 
-    // 開いている間は、一覧の検索が開かない
-    await page.keyboard.press("Control+f");
-    await expect(page.getByPlaceholder("Search in diff...")).toHaveCount(0);
-
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
     expect(await listScrollTop(page)).toBe(scrollTop);
@@ -110,6 +106,25 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.locator(LIST).getByText("この値は使っている？")).toBeVisible();
+  });
+
+  test("Cmd/Ctrl+F で、変わっていない行も含めて、このファイルの中を探せる", async ({ page }) => {
+    await showEditedFile(page, [10]);
+    await page.getByRole("button", { name: "Full file" }).click();
+    await page.keyboard.press("Control+f");
+    const input = page.getByPlaceholder("Search in this file...");
+    await input.fill("value70 ");
+    await expect(dialog(page).getByText("1/1", { exact: true })).toBeVisible();
+    await expect(lineIn(page, DIALOG, 70)).toBeInViewport();
+    // 折りたたみは関係ないので、一覧にあるボタンは出さない
+    await expect(page.getByRole("button", { name: "Skip collapsed" })).toHaveCount(0);
+
+    // Escape は、検索、ダイアログの順に閉じる
+    await page.keyboard.press("Escape");
+    await expect(input).toHaveCount(0);
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
   });
 
   test("変更から離れた行のコメントは、一覧では件数だけを出す", async ({ page }) => {

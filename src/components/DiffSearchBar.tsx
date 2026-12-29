@@ -30,32 +30,33 @@ function scrollToRange(container: Element, range: Range) {
 interface DiffSearchBarProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   virtualizer: DiffVirtualizer;
-  diffResult: DiffResult | null;
+  diff: Pick<DiffResult, "files"> | null;
+  /** 1 つのファイルの全文から探す。変わっていない行も探し、折りたたみは見ない */
+  inFullFile?: boolean;
   /** 見つけた所のファイルを、描いて開いてもらう */
-  onReveal: (filePath: string) => void;
+  onReveal?: (filePath: string) => void;
   onClose: () => void;
 }
 
 export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
   scrollContainerRef,
   virtualizer,
-  diffResult,
+  diff,
+  inFullFile = false,
   onReveal,
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
-  const expandUnchanged = useUiStore((s) => s.expandUnchanged);
-
   const skipsCollapsed = useUiStore((s) => s.searchSkipsCollapsed);
   const setSkipsCollapsed = useUiStore((s) => s.setSearchSkipsCollapsed);
   // 除かないときは、折りたたみが変わっても探し直さない
-  const skippedFiles = useDiffStore((s) => (skipsCollapsed ? s.collapsedFiles : undefined));
+  const skippedFiles = useDiffStore((s) => (skipsCollapsed && !inFullFile ? s.collapsedFiles : undefined));
 
   const matches = useMemo(
-    () => searchDiff(diffResult, query, expandUnchanged, skippedFiles),
-    [diffResult, query, expandUnchanged, skippedFiles],
+    () => searchDiff(diff, query, inFullFile, skippedFiles),
+    [diff, query, inFullFile, skippedFiles],
   );
   const currentIndex = Math.min(index, matches.length - 1);
   const current: SearchMatch | undefined = matches[currentIndex];
@@ -96,7 +97,7 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
     }
 
     paint();
-    const revealTimer = setTimeout(() => onReveal(current.filePath), REVEAL_DELAY_MS);
+    const revealTimer = setTimeout(() => onReveal?.(current.filePath), REVEAL_DELAY_MS);
     const jumpTimer = setTimeout(() => {
       jumping = false;
       if (found) return;
@@ -131,7 +132,7 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
         ref={inputRef}
         type="text"
         className={s.input}
-        placeholder="Search in diff..."
+        placeholder={inFullFile ? "Search in this file..." : "Search in diff..."}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -169,17 +170,19 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
       >
         &#x25BC;
       </button>
-      <button
-        className={`layout-btn ${skipsCollapsed ? "active" : ""}`}
-        title="Search only in files that are not collapsed"
-        aria-pressed={skipsCollapsed}
-        onClick={() => {
-          setSkipsCollapsed(!skipsCollapsed);
-          setIndex(0);
-        }}
-      >
-        Skip collapsed
-      </button>
+      {!inFullFile && (
+        <button
+          className={`layout-btn ${skipsCollapsed ? "active" : ""}`}
+          title="Search only in files that are not collapsed"
+          aria-pressed={skipsCollapsed}
+          onClick={() => {
+            setSkipsCollapsed(!skipsCollapsed);
+            setIndex(0);
+          }}
+        >
+          Skip collapsed
+        </button>
+      )}
       <button
         className={s.closeBtn}
         title="Close (Escape)"
