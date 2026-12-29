@@ -59,12 +59,24 @@ export interface CommitInfo {
   time: number;
 }
 
+/** どちらのコードの行か。deletions は変更前、additions は変更後 */
+export type LineSide = "deletions" | "additions";
+
+/**
+ * 差分の中の行の範囲。変更前と変更後では行番号が違うので、どちらの行かも持つ。
+ * 消した行から足した行まで選ぶと、最初と最後で side が違う。
+ */
+export interface LineRange {
+  line_start: number;
+  start_side: LineSide;
+  line_end: number;
+  end_side: LineSide;
+}
+
 /** Review comment on a diff line */
-export interface ReviewComment {
+export interface ReviewComment extends LineRange {
   id: string;
   file_path: string;
-  line_start: number;
-  line_end: number;
   code_snippet: string;
   body: string;
   type: "comment" | "suggestion" | "question" | "approval";
@@ -113,7 +125,10 @@ export interface GateThread {
   id: string;
   file: string;
   line_start: number;
+  /** 前の版で書いたファイルにはない。ないときは変更後の行 */
+  start_side?: LineSide;
   line_end: number;
+  end_side?: LineSide;
   code_snippet: string;
   resolved: boolean;
   resolved_at: number | null;

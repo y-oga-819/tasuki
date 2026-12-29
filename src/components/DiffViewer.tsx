@@ -16,8 +16,8 @@ import s from "./DiffViewer.module.css";
 
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
-import type { FileDiff, ReviewThread } from "../types";
-import { getCodeSnippet, toPierreDiff } from "../utils/diff-utils";
+import type { FileDiff, LineRange, ReviewThread } from "../types";
+import { formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
 import { DIFF_METRICS } from "../utils/diff-virtualizer";
 import { withdrawApproval } from "../utils/review-file";
 
@@ -105,17 +105,9 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
   // --- 行番号の横に出る、Pierre の「+」ボタン ---
   const handleGutterUtilityClick = useCallback(
     (range: SelectedLineRange) => {
-      const start = Math.min(range.start, range.end);
-      const end = Math.max(range.start, range.end);
-      setCommentFormTarget({
-        filePath,
-        lineNumber: end,
-        side: range.side ?? "additions",
-        selectionStart: start,
-        selectionEnd: end,
-      });
+      setCommentFormTarget({ filePath, range: toLineRange(fileDiff, range) });
     },
-    [filePath, setCommentFormTarget],
+    [fileDiff, filePath, setCommentFormTarget],
   );
 
   // --- 行に付けたものを描く ---
@@ -126,21 +118,16 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
       }
 
       if (annotation.metadata.kind === "form") {
+        const { range } = annotation.metadata.target;
         return (
           <CommentFormInline
-            fileDiff={fileDiff}
-            target={annotation.metadata.target}
+            range={range}
             onSubmit={(body) => {
-              const t = annotation.metadata as { kind: "form"; target: CommentFormTarget };
-              const start = Math.min(t.target.selectionStart, t.target.selectionEnd);
-              const end = Math.max(t.target.selectionStart, t.target.selectionEnd);
-              const snippet = getCodeSnippet(fileDiff, start, end);
               addThread(filePath, {
+                ...range,
                 id: crypto.randomUUID(),
                 file_path: filePath,
-                line_start: start,
-                line_end: end,
-                code_snippet: snippet,
+                code_snippet: getCodeSnippet(fileDiff, range),
                 body,
                 type: "comment",
                 created_at: Date.now(),
@@ -170,9 +157,10 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
   const selectedLines = useMemo(() => {
     if (commentFormTarget) {
       return {
-        start: commentFormTarget.selectionStart,
-        end: commentFormTarget.selectionEnd,
-        side: commentFormTarget.side,
+        start: commentFormTarget.range.line_start,
+        side: commentFormTarget.range.start_side,
+        end: commentFormTarget.range.line_end,
+        endSide: commentFormTarget.range.end_side,
       } satisfies SelectedLineRange;
     }
     if (lineSelection?.file === filePath) {
@@ -263,7 +251,7 @@ function buildAnnotations(
 
   for (const thread of fileThreads) {
     annotations.push({
-      side: "additions",
+      side: thread.root.end_side,
       lineNumber: thread.root.line_end,
       metadata: { kind: "comment", thread },
     });
@@ -271,8 +259,8 @@ function buildAnnotations(
 
   if (commentFormTarget && commentFormTarget.filePath === filePath) {
     annotations.push({
-      side: commentFormTarget.side,
-      lineNumber: commentFormTarget.lineNumber,
+      side: commentFormTarget.range.end_side,
+      lineNumber: commentFormTarget.range.line_end,
       metadata: { kind: "form", target: commentFormTarget },
     });
   }
@@ -319,8 +307,7 @@ const ThreadDisplay: React.FC<{ thread: ReviewThread }> = ({ thread }) => {
     <div className={`${s.comment} ${thread.resolved ? s.resolved : ""}`}>
       <div className={s.commentHeader}>
         <span className={s.commentLocation}>
-          L{comment.line_start}
-          {comment.line_start !== comment.line_end && `-L${comment.line_end}`}
+          {formatLineRef(comment)}
         </span>
         <span className={s.commentType}>{comment.type}</span>
         <button
@@ -347,11 +334,10 @@ const ThreadDisplay: React.FC<{ thread: ReviewThread }> = ({ thread }) => {
 };
 
 const CommentFormInline: React.FC<{
-  fileDiff: FileDiff;
-  target: CommentFormTarget;
+  range: LineRange;
   onSubmit: (body: string) => void;
   onCancel: () => void;
-}> = ({ target, onSubmit, onCancel }) => {
+}> = ({ range, onSubmit, onCancel }) => {
   // 折りたたみや表示の切り替えで入力欄が破棄されても残るように、文字はストアに置く
   const text = useEditorStore((s) => s.commentDraft);
   const setText = useEditorStore((s) => s.setCommentDraft);
@@ -359,9 +345,7 @@ const CommentFormInline: React.FC<{
   return (
     <div className={s.commentForm}>
       <div className={s.formHeader}>
-        L{Math.min(target.selectionStart, target.selectionEnd)}
-        {target.selectionStart !== target.selectionEnd &&
-          `-L${Math.max(target.selectionStart, target.selectionEnd)}`}
+        {formatLineRef(range)}
       </div>
       <textarea
         className={s.formTextarea}

@@ -6,6 +6,7 @@ import { DiffViewer } from "./DiffViewer";
 import { DiffSearchBar } from "./DiffSearchBar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
+import { toLineRange } from "../utils/diff-utils";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
 import s from "./DiffPane.module.css";
 
@@ -236,14 +237,12 @@ export const DiffPane: React.FC = () => {
         case "c": {
           // 選択中の行に、コメントの入力欄を開く
           if (commentFormTarget) break; // もう開いている
-          if (lineSelection) {
+          const fileDiff = files.find((f) => f.file.path === lineSelection?.file);
+          if (lineSelection && fileDiff) {
             e.preventDefault();
             setCommentFormTarget({
               filePath: lineSelection.file,
-              lineNumber: lineSelection.range.end,
-              side: lineSelection.range.side ?? "additions",
-              selectionStart: lineSelection.range.start,
-              selectionEnd: lineSelection.range.end,
+              range: toLineRange(fileDiff, lineSelection.range),
             });
           }
           break;

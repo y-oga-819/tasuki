@@ -117,10 +117,8 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
         replies: [
           ...thread.replies,
           {
+            ...thread.root,
             id: crypto.randomUUID(),
-            file_path: thread.root.file_path,
-            line_start: thread.root.line_start,
-            line_end: thread.root.line_end,
             code_snippet: "",
             body,
             type: "comment" as const,

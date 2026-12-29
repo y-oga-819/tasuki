@@ -59,6 +59,9 @@ describe("gateToThreads", () => {
     expect(thread.root.file_path).toBe("src/App.tsx");
     expect(thread.root.line_start).toBe(10);
     expect(thread.root.line_end).toBe(10);
+    // 前の版で書いたファイルには side がない。変更後の行として読む
+    expect(thread.root.start_side).toBe("additions");
+    expect(thread.root.end_side).toBe("additions");
     expect(thread.root.code_snippet).toBe("const x = 1;");
     expect(thread.root.body).toBe("Fix this.");
     expect(thread.root.author).toBe("human");
@@ -123,7 +126,9 @@ describe("threadsToGate", () => {
         id: "c1",
         file_path: "src/App.tsx",
         line_start: 10,
+        start_side: "additions",
         line_end: 10,
+        end_side: "additions",
         code_snippet: "const x = 1;",
         body: "Fix this.",
         type: "comment",
@@ -147,12 +152,12 @@ describe("threadsToGate", () => {
   it("返信のあるスレッドを、gate のコメントの配列に変換する", () => {
     const thread: ReviewThread = {
       root: {
-        id: "c1", file_path: "src/App.tsx", line_start: 10, line_end: 10,
+        id: "c1", file_path: "src/App.tsx", line_start: 10, start_side: "additions", line_end: 10, end_side: "additions",
         code_snippet: "", body: "Question?", type: "question", created_at: 1700000000, author: "human",
       },
       replies: [
         {
-          id: "c2", file_path: "src/App.tsx", line_start: 10, line_end: 10,
+          id: "c2", file_path: "src/App.tsx", line_start: 10, start_side: "additions", line_end: 10, end_side: "additions",
           code_snippet: "", body: "Answer.", type: "comment", created_at: 1700001000, author: "claude",
         },
       ],
@@ -165,6 +170,13 @@ describe("threadsToGate", () => {
     expect(result[0].comments[1].body).toBe("Answer.");
     expect(result[0].resolved).toBe(true);
     expect(result[0].resolved_at).toBe(1700002000);
+  });
+
+  it("変更前の行への指摘は、ファイルに書いて読み直しても、変更前の行のまま", () => {
+    const range = { line_start: 12, start_side: "deletions", line_end: 14, end_side: "additions" } as const;
+    const [thread] = gateToThreads([makeGateThread(range)]);
+    expect(thread.root).toMatchObject(range);
+    expect(threadsToGate([thread])[0]).toMatchObject(range);
   });
 
   it("空の配列には、空の配列を返す", () => {

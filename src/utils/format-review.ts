@@ -32,7 +32,7 @@ export function formatReviewPrompt(
     parts.push(`### ${filePath}`);
     for (const thread of fileThreads) {
       const c = thread.root;
-      parts.push(`- ${formatLineRef(c.line_start, c.line_end)}`);
+      parts.push(`- ${formatLineRef(c)}`);
       if (c.code_snippet) {
         const snippetLines = c.code_snippet
           .split("\n")
@@ -88,7 +88,7 @@ export function formatReviewPrompt(
 
 /** スレッドの最初のコメント 1 件を、コピー用の文章にする */
 export function formatSingleComment(comment: ReviewComment): string {
-  const parts = [`${comment.file_path}:${formatLineRef(comment.line_start, comment.line_end)}`];
+  const parts = [`${comment.file_path}:${formatLineRef(comment)}`];
 
   if (comment.code_snippet) {
     const snippetLines = comment.code_snippet
