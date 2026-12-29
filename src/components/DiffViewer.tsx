@@ -19,6 +19,7 @@ const isMac =
 import type { FileDiff, LineRange, ReviewThread } from "../types";
 import { formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
 import { DIFF_METRICS } from "../utils/diff-virtualizer";
+import { PIERRE_LOOK } from "../utils/pierre-options";
 import { withdrawApproval } from "../utils/review-file";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
@@ -290,17 +291,13 @@ function usePierreOptions(
   const expandUnchanged = useUiStore((s) => s.expandUnchanged) && hasFullContents;
 
   return useMemo(() => ({
+    ...PIERRE_LOOK,
     diffStyle,
-    theme: { dark: "github-dark", light: "github-light" },
-    themeType: "dark",
-    disableFileHeader: true,
     enableLineSelection: true,
     onLineSelected,
     enableGutterUtility,
     onGutterUtilityClick,
     expandUnchanged,
-    diffIndicators: "bars",
-    lineDiffType: "word-alt",
     overflow,
     // 省いた行の帯に矢印を出し、押すとその場で開く。全文がないファイルでは、矢印が出ない
     hunkSeparators: "line-info",
