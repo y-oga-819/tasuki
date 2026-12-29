@@ -68,11 +68,11 @@ test.describe("UX9: 画面で動かせるスクリプト", () => {
     await notice.click();
     await expect(viewer.getByRole("listitem")).toHaveText([/Script inline\s*script-src/, /Font https:\/\/fonts\.example\.com\/a\.woff2\s*font-src/]);
 
-    // Docs を閉じている間は、上のバーに出る
-    const toolbarNotice = page.getByRole("banner").getByText("2 blocked");
-    await expect(toolbarNotice).toBeHidden();
+    // Docs を見ていない間は出さず、.html の文書でも、Docs に戻れば見える
     await page.getByRole("tab", { name: "Review" }).click();
-    await expect(toolbarNotice).toBeVisible();
+    await expect(page.getByText("2 blocked")).toBeHidden();
+    await openHtmlDocument(page, "<p>文書</p>");
+    await expect(notice).toBeVisible();
   });
 
   test(".html の文書の中では、文書のスクリプトと、よそから読むスクリプトが動く", async ({ page }) => {
