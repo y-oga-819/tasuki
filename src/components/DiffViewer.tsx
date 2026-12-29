@@ -174,6 +174,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     handleLineSelected,
     handleGutterUtilityClick,
     commentFormTarget === null,
+    !pierreDiff.isPartial,
   );
 
   // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
@@ -273,10 +274,12 @@ function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
   onGutterUtilityClick: (range: SelectedLineRange) => void,
   enableGutterUtility: boolean,
+  hasFullContents: boolean,
 ): FileDiffOptions<AnnotationMeta, undefined> {
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
-  const expandUnchanged = useUiStore((s) => s.expandUnchanged);
+  // 全文がないと開く行がなく、Pierre はエラーになる。差分の行だけを出したままにする
+  const expandUnchanged = useUiStore((s) => s.expandUnchanged) && hasFullContents;
 
   return useMemo(() => ({
     diffStyle,
