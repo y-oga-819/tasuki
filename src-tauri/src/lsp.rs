@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use tokio::sync::oneshot;
@@ -106,7 +107,8 @@ pub struct LspState {
     writer: Mutex<Option<ChildStdin>>,
     child: Mutex<Option<Child>>,
     reader_handle: Mutex<Option<JoinHandle<()>>>,
-    alive: Mutex<bool>,
+    /// 言語サーバーと、やり取りできるか。返事を読めなくなるか、書き込みに失敗すると false になる
+    alive: Arc<AtomicBool>,
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
@@ -120,7 +122,7 @@ impl LspState {
             writer: Mutex::new(None),
             child: Mutex::new(None),
             reader_handle: Mutex::new(None),
-            alive: Mutex::new(false),
+            alive: Arc::new(AtomicBool::new(false)),
             pending: Arc::new(Mutex::new(HashMap::new())),
             next_id: Mutex::new(1),
             root_uri: Mutex::new(String::new()),
@@ -129,24 +131,22 @@ impl LspState {
     }
 
     pub fn is_alive(&self) -> bool {
-        *self.alive.lock()
+        self.alive.load(Ordering::SeqCst)
     }
 
-    /// Start an LSP server for the given language.
-    /// Safe to call concurrently — if already alive, returns Ok immediately.
+    /// 言語サーバーを起動する。動いていれば何もしない。
     pub fn start(&self, language_id: &str, root_path: &str) -> Result<(), TasukiError> {
-        // Re-check inside the lock to prevent TOCTOU race
-        if *self.alive.lock() {
+        if self.is_alive() {
             return Ok(());
         }
 
-        // Kill existing session (in case of partially initialized state)
+        // 前のサーバーの後始末をする。途中で落ちたときも、プロセスや渡したファイルの記録が残っている
         self.stop();
 
         let (cmd, args) = detect_lsp_command(language_id)
             .ok_or_else(|| TasukiError::Lsp(format!("No LSP server for language: {language_id}")))?;
 
-        let mut child = Command::new(cmd)
+        let child = Command::new(cmd)
             .args(&args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -154,6 +154,11 @@ impl LspState {
             .spawn()
             .map_err(|e| TasukiError::Lsp(format!("Failed to start {cmd}: {e}")))?;
 
+        self.connect(child, root_path)
+    }
+
+    /// 起動したプロセスにつなぎ、返事を読むスレッドを動かす。
+    fn connect(&self, mut child: Child, root_path: &str) -> Result<(), TasukiError> {
         let stdin = child
             .stdin
             .take()
@@ -165,13 +170,14 @@ impl LspState {
 
         *self.writer.lock() = Some(stdin);
         *self.child.lock() = Some(child);
-        *self.alive.lock() = true;
+        self.alive.store(true, Ordering::SeqCst);
 
         let root_uri = format!("file://{root_path}");
         *self.root_uri.lock() = root_uri;
 
         // Background reader thread
         let pending = Arc::clone(&self.pending);
+        let alive = Arc::clone(&self.alive);
         let handle = std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             loop {
@@ -189,6 +195,9 @@ impl LspState {
                     Err(_) => break,
                 }
             }
+            // もう返事は来ない。待っている問い合わせを、時間切れまで待たせずに失敗させる
+            alive.store(false, Ordering::SeqCst);
+            pending.lock().clear();
         });
 
         *self.reader_handle.lock() = Some(handle);
@@ -371,7 +380,7 @@ impl LspState {
 
         self.pending.lock().clear();
         self.opened_files.lock().clear();
-        *self.alive.lock() = false;
+        self.alive.store(false, Ordering::SeqCst);
     }
 
     // ---- Diff analysis ----
@@ -572,6 +581,11 @@ impl LspState {
             return Err(e);
         }
 
+        // 返事を読むスレッドが終わったあとに登録した問い合わせは、だれも片付けない
+        if !self.is_alive() {
+            self.pending.lock().remove(&id);
+        }
+
         // Timeout after 30 seconds to avoid indefinite hangs
         match tokio::time::timeout(std::time::Duration::from_secs(30), rx).await {
             Ok(Ok(val)) => {
@@ -607,14 +621,13 @@ impl LspState {
 
             writer
                 .write_all(header.as_bytes())
-                .map_err(|e| TasukiError::Lsp(format!("LSP write failed: {e}")))?;
-            writer
-                .write_all(body.as_bytes())
-                .map_err(|e| TasukiError::Lsp(format!("LSP write failed: {e}")))?;
-            writer
-                .flush()
-                .map_err(|e| TasukiError::Lsp(format!("LSP flush failed: {e}")))?;
-            Ok(())
+                .and_then(|()| writer.write_all(body.as_bytes()))
+                .and_then(|()| writer.flush())
+                .map_err(|e| {
+                    // 書き込めないなら、サーバーはもう落ちている
+                    self.alive.store(false, Ordering::SeqCst);
+                    TasukiError::Lsp(format!("LSP write failed: {e}"))
+                })
         } else {
             Err(TasukiError::Lsp("No active LSP session".to_string()))
         }
@@ -1102,6 +1115,35 @@ mod tests {
         *state.writer.lock() = child.stdin.take();
         *state.child.lock() = Some(child);
         (state, reader)
+    }
+
+    /// 言語サーバーの代わりに、シェルのスクリプトを動かす
+    fn fake_server(script: &str) -> LspState {
+        let child = Command::new("sh")
+            .args(["-c", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let state = LspState::new();
+        state.connect(child, "/repo").unwrap();
+        state
+    }
+
+    /// 時間切れ (30秒) を待たずに終わることを確かめる
+    async fn soon<T>(work: impl std::future::Future<Output = T>) -> T {
+        tokio::time::timeout(std::time::Duration::from_secs(10), work).await.expect("待たされた")
+    }
+
+    #[tokio::test]
+    async fn サーバーが落ちたら_待っている問い合わせはすぐに失敗し_動いていない扱いになる() {
+        let state = fake_server("read line; exit 1");
+        assert!(state.is_alive());
+
+        assert!(soon(state.send_request("textDocument/hover", json!({}))).await.is_err());
+
+        assert!(!state.is_alive());
+        assert!(state.pending.lock().is_empty());
     }
 
     #[test]
