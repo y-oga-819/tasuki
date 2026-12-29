@@ -10,8 +10,10 @@ import {
   getStatusColor,
   getStatusLabel,
   generateGitPatch,
+  hasChangedLines,
   isNearDiff,
   toPierreDiff,
+  withReadableHunk,
 } from "../utils/diff-utils";
 import type { DiffHunk, FileDiff, LineRange } from "../types";
 
@@ -588,10 +590,44 @@ describe("toPierreDiff", () => {
   });
 });
 
+// --- withReadableHunk -------------------------------------------------------
+
+describe("withReadableHunk", () => {
+  it("名前だけを変えたファイルを、すべての行を開ける形にする", () => {
+    const contents = "a\nb\nc\n";
+    const renamed = makeFileDiff({ old_content: contents, new_content: contents });
+    renamed.file = { ...renamed.file, old_path: "src/old.ts", status: "renamed" };
+    expect(toPierreDiff(renamed).unifiedLineCount).toBe(0);
+
+    const readable = withReadableHunk(renamed);
+    expect(hasChangedLines(readable)).toBe(false);
+    const pierreDiff = toPierreDiff(readable);
+    expect(pierreDiff.unifiedLineCount).toBe(3);
+    expect(pierreDiff.hunks.map((hunk) => hunk.hunkContent.map(({ type }) => type))).toEqual([["context"]]);
+  });
+
+  it("変わった行があるファイルは、そのまま返す", () => {
+    const hunk: DiffHunk = {
+      header: "@@ -1,1 +1,1 @@",
+      old_start: 1,
+      old_lines: 1,
+      new_start: 1,
+      new_lines: 1,
+      lines: [
+        { origin: "-", old_lineno: 1, new_lineno: null, content: "a" },
+        { origin: "+", old_lineno: null, new_lineno: 1, content: "b" },
+      ],
+    };
+    const fileDiff = makeFileDiff({ hunks: [hunk], old_content: "a", new_content: "b" });
+    expect(withReadableHunk(fileDiff)).toBe(fileDiff);
+    expect(hasChangedLines(fileDiff)).toBe(true);
+  });
+});
+
 // --- canOpenFullFile --------------------------------------------------------
 
 describe("canOpenFullFile", () => {
-  it("差分と全文があるファイルだけを開ける", () => {
+  it("全文があるか、あとから読めるファイルを開ける", () => {
     const hunk: DiffHunk = {
       header: "@@ -1 +1 @@",
       old_start: 1,
@@ -604,7 +640,11 @@ describe("canOpenFullFile", () => {
     expect(canOpenFullFile(loaded)).toBe(true);
     expect(canOpenFullFile({ ...loaded, old_content: null })).toBe(true);
     expect(canOpenFullFile({ ...loaded, old_content: null, new_content: null })).toBe(false);
-    expect(canOpenFullFile({ ...loaded, hunks: [] })).toBe(false);
+    const file = { ...loaded.file, content_hash: "111" };
+    expect(canOpenFullFile({ ...loaded, file, old_content: null, new_content: null })).toBe(true);
+    // 名前だけを変えたファイルは開ける。中身が空のファイルは、読むものがない
+    expect(canOpenFullFile({ ...loaded, hunks: [] })).toBe(true);
+    expect(canOpenFullFile({ ...loaded, hunks: [], old_content: "", new_content: "" })).toBe(false);
     expect(canOpenFullFile({ ...loaded, file: { ...loaded.file, is_binary: true } })).toBe(false);
   });
 });
@@ -621,10 +661,15 @@ describe("isNearDiff", () => {
       new_lines: 3,
       lines: [],
     };
-    const fileDiff = makeFileDiff({ hunks: [hunk] });
-    const near = (side: "additions" | "deletions") =>
-      [54, 55, 100, 146, 147, 154, 155, 247, 248].filter((line) => isNearDiff(fileDiff, line, side));
+    const fileDiff = makeFileDiff({ hunks: [hunk], old_content: "a", new_content: "b" });
+    const near = (side: "additions" | "deletions", diff = fileDiff) =>
+      [54, 55, 100, 146, 147, 154, 155, 202, 247, 248].filter((line) => isNearDiff(diff, line, side));
     expect(near("deletions")).toEqual([55, 100, 146]);
-    expect(near("additions")).toEqual([155, 247]);
+    expect(near("additions")).toEqual([155, 202, 247]);
+
+    // 全文がなければ、差分に出ている行だけ
+    const partial = { ...fileDiff, old_content: null, new_content: null };
+    expect(near("deletions", partial)).toEqual([100]);
+    expect(near("additions", partial)).toEqual([202]);
   });
 });

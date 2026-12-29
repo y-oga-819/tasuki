@@ -4,7 +4,7 @@ import {
   type FileDiffMetadata,
   type SelectedLineRange,
 } from "@pierre/diffs";
-import type { DiffLine, FileDiff, LineRange, LineSide } from "../types";
+import type { DiffHunk, DiffLine, FileDiff, LineRange, LineSide } from "../types";
 
 /** ファイル全体の行を、上から順に並べる。全文がないときは、差分に出ている行だけになる */
 function allLines(fileDiff: FileDiff): DiffLine[] {
@@ -159,7 +159,7 @@ export function toPierreDiff(fileDiff: FileDiff): FileDiffMetadata {
   const oldCount = countLines(oldContents);
   const newCount = countLines(newContents);
   const hasContents =
-    (fileDiff.old_content !== null || fileDiff.new_content !== null) &&
+    hasFullContents(fileDiff) &&
     fileDiff.hunks.every(
       (hunk) =>
         hunk.old_start + hunk.old_lines - 1 <= oldCount &&
@@ -189,18 +189,47 @@ export function toPierreDiff(fileDiff: FileDiff): FileDiffMetadata {
 /** コメントの付いた行を一覧で開くのは、変更からこの行数まで(帯の矢印を 3 回押した分) */
 const NEAR_DIFF_LINES = 45;
 
-/** 差分に出ている行か、そのすぐ近くの行か */
-export function isNearDiff({ hunks }: FileDiff, line: number, side: LineSide): boolean {
-  return hunks.some((hunk) => {
+/** 差分に出ている行か、そのすぐ近くの行か。全文がなければ省いた行を開けないので、出ている行だけにする */
+export function isNearDiff(fileDiff: FileDiff, line: number, side: LineSide): boolean {
+  const margin = hasFullContents(fileDiff) ? NEAR_DIFF_LINES : 0;
+  return fileDiff.hunks.some((hunk) => {
     const [start, count] =
       side === "deletions" ? [hunk.old_start, hunk.old_lines] : [hunk.new_start, hunk.new_lines];
-    return line >= start - NEAR_DIFF_LINES && line < start + count + NEAR_DIFF_LINES;
+    return line >= start - margin && line < start + count + margin;
   });
 }
 
-/** 全文を通して読めるファイルか。自動生成のファイルと 1MB を超えるファイルは、全文を読み込んでいない */
-export function canOpenFullFile({ file, hunks, old_content, new_content }: FileDiff): boolean {
-  return !file.is_binary && hunks.length > 0 && (old_content !== null || new_content !== null);
+/** 差分に、変更前か変更後の全文が入っているか。自動生成のファイルと 1MB を超えるファイルには入っていない */
+export const hasFullContents = ({ old_content, new_content }: FileDiff): boolean =>
+  old_content !== null || new_content !== null;
+
+/** 全文を通して読めるファイルか。全文が入っていなくても、中身のハッシュがあれば、開いたときに読める */
+export function canOpenFullFile(fileDiff: FileDiff): boolean {
+  if (fileDiff.file.is_binary) return false;
+  if (!hasFullContents(fileDiff)) return Boolean(fileDiff.file.content_hash);
+  return Boolean(fileDiff.old_content || fileDiff.new_content);
+}
+
+/** 変わった行があるか。名前だけを変えたファイルには、ない */
+export const hasChangedLines = ({ hunks }: FileDiff): boolean =>
+  hunks.some((hunk) => hunk.lines.some((line) => line.origin !== " "));
+
+/**
+ * 全文を出せる形にする。Pierre は、hunk が 1 つもないと何も描かない。
+ * 名前だけを変えたファイルも読めるように、変わっていない 1 行目だけの hunk を足す。
+ */
+export function withReadableHunk(fileDiff: FileDiff): FileDiff {
+  if (fileDiff.hunks.length > 0 || !fileDiff.new_content) return fileDiff;
+  const content = fileDiff.new_content.split("\n", 1)[0];
+  const hunk: DiffHunk = {
+    header: "@@ -1,1 +1,1 @@",
+    old_start: 1,
+    old_lines: 1,
+    new_start: 1,
+    new_lines: 1,
+    lines: [{ origin: " ", old_lineno: 1, new_lineno: 1, content }],
+  };
+  return { ...fileDiff, hunks: [hunk] };
 }
 
 /** 差分のデータから、git 形式の patch を作る */
