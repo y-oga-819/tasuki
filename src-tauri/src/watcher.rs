@@ -9,6 +9,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::error::TasukiError;
+use crate::git::PENDING_COMMIT;
 
 /// 動いているファイル監視のハンドル。drop すると、監視のスレッドが止まる。
 pub struct WatcherHandle {
@@ -93,9 +94,6 @@ impl PathFilter {
 fn is_watched_git_path(in_git_dir: &Path) -> bool {
     in_git_dir == Path::new("HEAD") || in_git_dir.starts_with("refs")
 }
-
-/// 止めたコミットの記録。git のディレクトリの中に、git の hook が書く
-const PENDING_COMMIT: &str = "tasuki/pending-commit.json";
 
 /// コミットが止まったときに、後ろに隠れたウィンドウを前に出す
 fn show_window(app_handle: &AppHandle) {

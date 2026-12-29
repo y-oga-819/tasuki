@@ -1,4 +1,4 @@
-import type { DiffStats, FileDiff, DiffResult } from "../types";
+import type { DiffStats, FileDiff, DiffResult, PendingCommit } from "../types";
 
 // ─── 1. 変更: React の部品(hunk が複数) ─────────────────────────
 
@@ -729,6 +729,20 @@ const changedAfterApproval: FileDiff = {
 export const mockUnapprovedDiffResult: DiffResult = {
   files: [changedAfterApproval],
   stats: computeStats([changedAfterApproval]),
+};
+
+// 止めたコミットに入るはずだった変更。設定とドキュメントは add していない
+const leftOutFiles = [hookFile, docsFile, lockFile];
+const pendingFiles = allFiles.filter((f) => !leftOutFiles.includes(f));
+
+export const mockPendingCommit: PendingCommit = {
+  tree: "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+  left_out: leftOutFiles.length,
+};
+
+export const mockPendingDiffResult: DiffResult = {
+  files: pendingFiles,
+  stats: computeStats(pendingFiles),
 };
 
 export const emptyDiffResult: DiffResult = {

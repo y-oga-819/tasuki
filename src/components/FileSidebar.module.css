@@ -96,14 +96,20 @@
   min-height: 0;
 }
 
-/* 差分の種類の切り替え(All / Unapproved) */
+/* 差分の種類の切り替え(Staged / All)と、重ねて使う絞り込み(Unapproved) */
+.diffSourceRow {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-1) var(--space-2) 0;
+}
+
 .diffSourceToggle {
   display: flex;
+  flex: 1;
   gap: 1px;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1);
   background: var(--color-border-secondary);
   border-radius: var(--radius-sm);
-  margin: var(--space-1) var(--space-2) 0;
 }
 
 .diffSourceBtn {
@@ -127,13 +133,50 @@
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
-.diffSourceBtn:hover {
+.diffSourceBtn:hover:enabled,
+.unapprovedBtn:hover,
+.leftOut:hover {
   color: var(--color-text-primary);
+}
+
+.diffSourceBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .diffSourceActive {
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
+}
+
+.unapprovedBtn {
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+  background: none;
+  border: 1px solid var(--color-border-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.unapprovedActive {
+  color: var(--color-text-primary);
+  border-color: var(--color-accent);
+}
+
+/* コミットに入らないファイルの数。add し忘れに気づけるように出す */
+.leftOut {
+  margin: var(--space-1) var(--space-2) 0;
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-family: var(--font-sans);
+  color: var(--color-text-secondary);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .filter {

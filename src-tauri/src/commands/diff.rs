@@ -3,7 +3,7 @@ use tauri::State;
 
 use crate::cli::CliArgs;
 use crate::error::TasukiError;
-use crate::git::{self, CommitInfo, DiffResult, RepoInfo};
+use crate::git::{self, CommitInfo, DiffResult, PendingCommit, RepoInfo};
 use crate::state::AppState;
 use crate::watcher;
 
@@ -28,6 +28,29 @@ pub async fn get_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiEr
 pub async fn get_unapproved_diff(state: State<'_, AppState>) -> Result<DiffResult, TasukiError> {
     let repo_path = state.repo_path.clone();
     tokio::task::spawn_blocking(move || git::get_unapproved_diff(&repo_path))
+        .await
+        .map_err(|e| TasukiError::Io(e.to_string()))?
+}
+
+/// 止めたコミットがあるかを調べる
+#[tauri::command]
+pub async fn get_pending_commit(
+    state: State<'_, AppState>,
+) -> Result<Option<PendingCommit>, TasukiError> {
+    let repo_path = state.repo_path.clone();
+    tokio::task::spawn_blocking(move || git::get_pending_commit(&repo_path))
+        .await
+        .map_err(|e| TasukiError::Io(e.to_string()))?
+}
+
+/// 止めたコミットに入るはずだった変更を取得する
+#[tauri::command]
+pub async fn get_pending_diff(
+    state: State<'_, AppState>,
+    unapproved: bool,
+) -> Result<DiffResult, TasukiError> {
+    let repo_path = state.repo_path.clone();
+    tokio::task::spawn_blocking(move || git::get_pending_diff(&repo_path, unapproved))
         .await
         .map_err(|e| TasukiError::Io(e.to_string()))?
 }

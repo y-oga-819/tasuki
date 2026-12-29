@@ -35,11 +35,11 @@ export function useDiff() {
       try {
         let result;
         switch (source.type) {
-          case "uncommitted":
-            result = await api.getDiff();
+          case "pending":
+            result = await api.getPendingDiff(source.unapproved ?? false);
             break;
-          case "unapproved":
-            result = await api.getUnapprovedDiff();
+          case "uncommitted":
+            result = await (source.unapproved ? api.getUnapprovedDiff() : api.getDiff());
             break;
           case "commit":
             result = await api.getCommitDiff(source.ref);

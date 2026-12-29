@@ -6,6 +6,7 @@ beforeEach(() => {
   useDiffStore.setState({
     diffResult: null,
     diffSource: { type: "uncommitted" },
+    pendingCommit: null,
     selectedFile: null,
     collapsedFiles: new Set<string>(),
     isLoading: false,
@@ -38,8 +39,8 @@ describe("useDiffStore", () => {
   });
 
   it("setDiffSource で差分の種類を変える", () => {
-    useDiffStore.getState().setDiffSource({ type: "unapproved" });
-    expect(useDiffStore.getState().diffSource).toEqual({ type: "unapproved" });
+    useDiffStore.getState().setDiffSource({ type: "uncommitted", unapproved: true });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "uncommitted", unapproved: true });
   });
 
   it("setSelectedFile で選択中のファイルを変える", () => {
@@ -115,7 +116,8 @@ describe("useDiffStore", () => {
   it("setDiffSource は、どの種類の差分も受け付ける", () => {
     const sources = [
       { type: "uncommitted" as const },
-      { type: "unapproved" as const },
+      { type: "uncommitted" as const, unapproved: true as const },
+      { type: "pending" as const },
       { type: "commit" as const, ref: "abc123" },
       { type: "range" as const, from: "abc", to: "def" },
     ];
@@ -123,5 +125,23 @@ describe("useDiffStore", () => {
       useDiffStore.getState().setDiffSource(source);
       expect(useDiffStore.getState().diffSource).toEqual(source);
     }
+  });
+
+  it("コミットが止まると入るはずだった中身に切り替え、コミットできると元に戻す", () => {
+    const { setPendingCommit } = useDiffStore.getState();
+    setPendingCommit({ tree: "1", left_out: 0 });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "pending" });
+    setPendingCommit(null);
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "uncommitted" });
+  });
+
+  it("別のコミットが止まるまでは、自分で選んだ表示を変えない", () => {
+    const { setPendingCommit, setDiffSource } = useDiffStore.getState();
+    setPendingCommit({ tree: "1", left_out: 0 });
+    setDiffSource({ type: "uncommitted" });
+    setPendingCommit({ tree: "1", left_out: 2 });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "uncommitted" });
+    setPendingCommit({ tree: "2", left_out: 0 });
+    expect(useDiffStore.getState().diffSource).toEqual({ type: "pending" });
   });
 });

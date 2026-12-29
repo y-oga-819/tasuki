@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { DiffResult, DiffSource, RepoInfo } from "../types";
+import type { DiffResult, DiffSource, PendingCommit, RepoInfo } from "../types";
 import { useEditorStore } from "./editorStore";
 
 // ほかのファイルから使えるように、型を公開する
@@ -11,6 +11,8 @@ interface DiffState {
   setDiffResult: (result: DiffResult | null) => void;
   diffSource: DiffSource;
   setDiffSource: (source: DiffSource) => void;
+  pendingCommit: PendingCommit | null;
+  setPendingCommit: (pending: PendingCommit | null) => void;
 
   // ファイル
   selectedFile: string | null;
@@ -46,6 +48,17 @@ export const useDiffStore = create<DiffState>((set, get) => ({
       .getState()
       .switchCommentForm(JSON.stringify(get().diffSource), JSON.stringify(source));
     set({ diffSource: source });
+  },
+  // コミットが止まったら、入るはずだった中身に切り替える。コミットできたら元に戻す
+  pendingCommit: null,
+  setPendingCommit: (pending) => {
+    const { pendingCommit: previous, diffSource, setDiffSource } = get();
+    set({ pendingCommit: pending });
+    if (pending && pending.tree !== previous?.tree) {
+      setDiffSource({ type: "pending" });
+    } else if (!pending && diffSource.type === "pending") {
+      setDiffSource({ type: "uncommitted" });
+    }
   },
 
   // ファイル
