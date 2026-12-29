@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, waitForAppReady } from "../fixtures/setup";
+import { test, expect, waitForAppReady, selectDocumentFromSidebar } from "../fixtures/setup";
 
 /** .html の設計書の中身を `html` にして開く */
 async function openHtmlDocument(page: Page, html: string) {
@@ -46,6 +46,13 @@ test.describe("UX9: 画面で動かせるスクリプト", () => {
     const notice = page.getByText("2 blocked");
     // コードの色付けや図も動かしたあとで、何も止めていないことを確かめる
     await expect(page.locator("diffs-container").first()).toBeVisible();
+    await selectDocumentFromSidebar(page, "architecture");
+    await expect(page.getByRole("article", { name: "Document" })).toContainText("Architecture");
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setDocContent("```mermaid\ngraph LR\n  A --> B\n```");
+    });
+    await expect(page.getByTitle("Zoom diagram")).toBeVisible();
     await expect(page.getByText(/\d+ blocked/)).toBeHidden();
 
     await page.evaluate(() => {
