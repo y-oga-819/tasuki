@@ -192,7 +192,7 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 次の変更は知らせない:
 
 - `.gitignore` などで無視していて、git で管理していないファイル
-- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/`、止めたコミットの記録は知らせる）
+- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/` は知らせる。止めたコミットの記録は、別のイベント `pending-commit-changed` で知らせる）
 - `.worktrees/` の中と、リポジトリの外
 
 ### エラーハンドリング (`error.rs`)

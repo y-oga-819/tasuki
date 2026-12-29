@@ -31,6 +31,9 @@ const FILE_CHANGED_EVENT: &str = "files-changed";
 /// ゲートファイルが変わったときに送るイベント
 const GATE_FILE_CHANGED_EVENT: &str = "gate-file-changed";
 
+/// 止めたコミットの記録が書かれたか、消えたときに送るイベント
+const PENDING_COMMIT_CHANGED_EVENT: &str = "pending-commit-changed";
+
 /// 届いた変更のうち、差分の更新につながるものを見分ける
 struct PathFilter {
     /// 監視しているリポジトリの場所。シンボリックリンクの先のパスで届くこともあるので両方持つ
@@ -86,15 +89,13 @@ impl PathFilter {
     }
 }
 
+/// コミットやブランチの切り替えで変わるファイルか
+fn is_watched_git_path(in_git_dir: &Path) -> bool {
+    in_git_dir == Path::new("HEAD") || in_git_dir.starts_with("refs")
+}
+
 /// 止めたコミットの記録。git のディレクトリの中に、git の hook が書く
 const PENDING_COMMIT: &str = "tasuki/pending-commit.json";
-
-/// コミットやブランチの切り替えで変わるファイルか、止めたコミットの記録か
-fn is_watched_git_path(in_git_dir: &Path) -> bool {
-    in_git_dir == Path::new("HEAD")
-        || in_git_dir.starts_with("refs")
-        || in_git_dir == Path::new(PENDING_COMMIT)
-}
 
 /// コミットが止まったときに、後ろに隠れたウィンドウを前に出す
 fn show_window(app_handle: &AppHandle) {
@@ -221,9 +222,13 @@ pub fn start_watching(
                                 continue;
                             }
                         }
-                        // コミットできて記録が消えたときは、前に出さない
-                        if pending_commit.as_ref() == Some(&event.path) && event.path.exists() {
-                            show_window(&app_handle);
+                        // コミットできると記録は消える。そのときは前に出さない
+                        if pending_commit.as_ref() == Some(&event.path) {
+                            if event.path.exists() {
+                                show_window(&app_handle);
+                            }
+                            let _ = app_handle.emit(PENDING_COMMIT_CHANGED_EVENT, ());
+                            continue;
                         }
                         if !filter.should_ignore(&event.path) {
                             file_changed.push(event.path.to_string_lossy().to_string());
@@ -364,13 +369,9 @@ mod tests {
     }
 
     #[test]
-    fn git_の中はコミットとブランチの変更と_止めたコミットの記録だけに気づく() {
+    fn git_の中はコミットとブランチの変更だけに気づく() {
         let (dir, filter) = setup_repo();
-        for path in [
-            ".git/HEAD",
-            ".git/refs/heads/main",
-            ".git/tasuki/pending-commit.json",
-        ] {
+        for path in [".git/HEAD", ".git/refs/heads/main"] {
             assert!(is_noticed(&dir, &filter, path), "{path}");
         }
         // 末尾が .git のパスでは、以前は監視のスレッドが止まっていた
