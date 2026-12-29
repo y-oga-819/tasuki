@@ -8,8 +8,9 @@ import {
   getStatusColor,
   getStatusLabel,
   generateGitPatch,
+  toPierreDiff,
 } from "../utils/diff-utils";
-import type { FileDiff } from "../types";
+import type { DiffHunk, FileDiff } from "../types";
 
 // --- getCodeSnippet ---------------------------------------------------------
 
@@ -467,5 +468,54 @@ describe("getContentCacheKey", () => {
       getContentCacheKey("new", "src/b.ts", "x"),
     ];
     expect(new Set(keys).size).toBe(3);
+  });
+});
+
+// --- toPierreDiff -----------------------------------------------------------
+
+describe("toPierreDiff", () => {
+  /** 5 行目を消して、最後に空の行を足した差分 */
+  const hunk: DiffHunk = {
+    header: "@@ -5,2 +5,2 @@",
+    old_start: 5,
+    old_lines: 2,
+    new_start: 5,
+    new_lines: 2,
+    lines: [
+      { origin: "-", old_lineno: 5, new_lineno: null, content: "5\n" },
+      { origin: " ", old_lineno: 6, new_lineno: 5, content: "6\n" },
+      { origin: "+", old_lineno: null, new_lineno: 6, content: "\n" },
+    ],
+  };
+  const oldContent = "1\n2\n3\n4\n5\n6\n";
+  const newContent = "1\n2\n3\n4\n6\n\n";
+
+  it("git の差分の行だけを差分にし、ほかの行は全文から開けるようにする", () => {
+    const diff = toPierreDiff(
+      makeFileDiff({ hunks: [hunk], old_content: oldContent, new_content: newContent }),
+    );
+    expect(diff.isPartial).toBe(false);
+    expect(diff.hunks).toHaveLength(1);
+    expect(diff.hunks[0]).toMatchObject({ additionStart: 5, additionCount: 2, collapsedBefore: 4 });
+    expect(diff.additionLines).toEqual(["1\n", "2\n", "3\n", "4\n", "6\n", "\n"]);
+  });
+
+  it("全文がないときと、差分の行が全文にないときは、差分の行だけにする", () => {
+    for (const new_content of [null, "1\n2\n"]) {
+      const old_content = new_content && oldContent;
+      const diff = toPierreDiff(makeFileDiff({ hunks: [hunk], old_content, new_content }));
+      expect(diff.isPartial).toBe(true);
+      expect(diff.additionLines).toEqual(["6\n", "\n"]);
+    }
+  });
+
+  it("中身か差分が変わったら、描いた結果を使い回さないようにキーも変える", () => {
+    const key = (overrides: Partial<FileDiff>) =>
+      toPierreDiff(
+        makeFileDiff({ old_content: oldContent, new_content: newContent, ...overrides }),
+      ).cacheKey;
+    expect(key({})).toBe(key({}));
+    expect(key({})).not.toBe(key({ new_content: "b\n" }));
+    expect(key({})).not.toBe(key({ hunks: [hunk] }));
   });
 });

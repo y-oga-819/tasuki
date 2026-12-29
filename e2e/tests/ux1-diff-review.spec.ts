@@ -4,6 +4,51 @@ import {
   waitForAppReady,
   refreshWithEditedFile,
 } from "../fixtures/setup";
+import type { Page } from "@playwright/test";
+
+/** 検索で今いる所として、色が付いている文字 */
+const currentMatchText = (page: Page) =>
+  page.evaluate(() => [...(CSS.highlights.get("diff-search-current") ?? [])].join(""));
+
+/** 60 行を足したファイルを、いくつも並べた差分に替える。どのファイルにも sharedWord が 1 つある */
+const showGeneratedDiff = (page: Page, fileCount: number) =>
+  page.evaluate((fileCount) => {
+    const text = (i: number) => (i === 30 ? "const sharedWord = 1;" : `const value${i} = ${i};`);
+    const lines = Array.from({ length: 60 }, (_, i) => text(i + 1));
+    const files = Array.from({ length: fileCount }, (_, f) => ({
+      file: {
+        path: `src/file${f}.ts`,
+        old_path: null,
+        status: "added",
+        additions: lines.length,
+        deletions: 0,
+        is_binary: false,
+        is_generated: false,
+      },
+      hunks: [
+        {
+          header: `@@ -0,0 +1,${lines.length} @@`,
+          old_start: 0,
+          old_lines: 0,
+          new_start: 1,
+          new_lines: lines.length,
+          lines: lines.map((content, i) => ({
+            origin: "+",
+            old_lineno: null,
+            new_lineno: i + 1,
+            content,
+          })),
+        },
+      ],
+      old_content: null,
+      new_content: `${lines.join("\n")}\n`,
+    }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).__zustandStore.getState().setDiffResult({
+      files,
+      stats: { files_changed: fileCount, additions: fileCount * lines.length, deletions: 0 },
+    });
+  }, fileCount);
 
 test.describe("UX1: 差分レビュー", () => {
   test.beforeEach(async ({ page }) => {
@@ -46,6 +91,56 @@ test.describe("UX1: 差分レビュー", () => {
     const splitBtn = page.locator('button.layout-btn[title="Split view (side-by-side)"]');
     await splitBtn.click();
     await expect(splitBtn).toHaveClass(/active/);
+  });
+
+  test("変更の前後に出る行は、git の差分と同じ", async ({ page }) => {
+    // 20 行のうち 5 行目を変えたファイル。git は前後 3 行ずつの、2〜8 行目を差分に入れる
+    await page.evaluate(() => {
+      const text = (n: number) => `const value${n} = ${n};\n`;
+      const contents = (line5: string) =>
+        Array.from({ length: 20 }, (_, i) => (i === 4 ? line5 : text(i + 1))).join("");
+      const same = (n: number) => ({ origin: " ", old_lineno: n, new_lineno: n, content: text(n) });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setDiffResult({
+        files: [
+          {
+            file: {
+              path: "src/values.ts",
+              old_path: null,
+              status: "modified",
+              additions: 1,
+              deletions: 1,
+              is_binary: false,
+              is_generated: false,
+            },
+            hunks: [
+              {
+                header: "@@ -2,7 +2,7 @@",
+                old_start: 2,
+                old_lines: 7,
+                new_start: 2,
+                new_lines: 7,
+                lines: [
+                  ...[2, 3, 4].map(same),
+                  { origin: "-", old_lineno: 5, new_lineno: null, content: "before\n" },
+                  { origin: "+", old_lineno: null, new_lineno: 5, content: "after\n" },
+                  ...[6, 7, 8].map(same),
+                ],
+              },
+            ],
+            old_content: contents("before\n"),
+            new_content: contents("after\n"),
+          },
+        ],
+        stats: { files_changed: 1, additions: 1, deletions: 1 },
+      });
+    });
+
+    const newSide = page.locator("code[data-additions] [data-line]");
+    await expect(newSide.filter({ hasText: "after" })).toBeVisible();
+    expect(await newSide.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-line")))).toEqual(
+      ["2", "3", "4", "5", "6", "7", "8"],
+    );
   });
 
   test("Unapproved を押すと、承認のあとに変わった所だけが表示される", async ({ page }) => {
@@ -95,5 +190,52 @@ test.describe("UX1: 差分レビュー", () => {
       diff.locator('[style*="--diffs-token"]', { hasText: "handleLinePick" }).first(),
     ).toBeVisible();
     await expect(diff.getByText("handleLineSelect")).toHaveCount(0);
+  });
+
+  test("検索は、まだ描いていないファイルと、色分けをまたぐ文字も見つける", async ({ page }) => {
+    // 下のほうのファイルは、近くまでスクロールするまで描かれない。折りたたみもしておく
+    const docs = page.locator('[data-file-path="docs/USAGE_EXAMPLES.md"]').first();
+    await expect(docs.locator("[data-line]")).toHaveCount(0);
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().toggleFileCollapse("docs/USAGE_EXAMPLES.md");
+    });
+
+    await page.keyboard.press("Control+f");
+    const input = page.getByPlaceholder("Search in diff...");
+    await input.fill("cd your-project");
+    await expect(page.getByText("1/1", { exact: true })).toBeVisible();
+    await expect(docs.getByText("cd your-project")).toBeInViewport();
+    // 色分けで行が作り直されたあとも、見つけた文字に色が付いている
+    await expect(docs.locator('[style*="--diffs-token"]').first()).toBeVisible();
+    await expect.poll(() => currentMatchText(page)).toBe("cd your-project");
+
+    // "import" と "React" は、別々の色で描かれる
+    await input.fill("import React");
+    await expect(page.getByText(/^1\/\d+$/)).toBeVisible();
+    await expect.poll(() => currentMatchText(page)).toBe("import React");
+
+    await input.fill("no such text");
+    await expect(page.getByText("No results")).toBeVisible();
+  });
+
+  test("たくさんのファイルで見つかっても、検索で描くのは移動した先だけ", async ({ page }) => {
+    const fileCount = 60;
+    await showGeneratedDiff(page, fileCount);
+    const drawn = page.locator("diffs-container");
+    await expect(drawn.first()).toBeVisible();
+
+    await page.keyboard.press("Control+f");
+    const input = page.getByPlaceholder("Search in diff...");
+    await input.fill("sharedWord");
+    await expect(page.getByText(`1/${fileCount}`, { exact: true })).toBeVisible();
+
+    // 前へ戻ると、いちばん下のファイルへ移動する
+    await input.press("Shift+Enter");
+    await expect(page.getByText(`${fileCount}/${fileCount}`, { exact: true })).toBeVisible();
+    const last = page.locator(`[data-file-path="src/file${fileCount - 1}.ts"]`).first();
+    await expect(last.getByText("sharedWord")).toBeInViewport();
+    await expect.poll(() => currentMatchText(page)).toBe("sharedWord");
+    expect(await drawn.count()).toBeLessThan(fileCount / 2);
   });
 });

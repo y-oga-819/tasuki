@@ -5,12 +5,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Claude Code の設定の env と同じもの */
 const GATE = {
@@ -18,6 +20,12 @@ const GATE = {
   GIT_CONFIG_KEY_0: "core.hooksPath",
   GIT_CONFIG_VALUE_0: resolve("hooks/tasuki-git-hooks"),
 };
+
+/** コミットを止めても本物の Tasuki が開かないように、PATH から外す */
+const PATH = (process.env.PATH ?? "")
+  .split(":")
+  .filter((dir) => !existsSync(join(dir, "tasuki")))
+  .join(":");
 
 let repo: string;
 
@@ -29,7 +37,8 @@ const git = (...args: string[]) => execFileSync("git", [...user, ...args], optio
 
 /** Claude Code が動かす git。止められたら、その理由を返す */
 function claudeGit(...args: string[]) {
-  const env = { ...process.env, ...GATE };
+  // bin は、偽物の tasuki を置くためのフォルダ
+  const env = { ...process.env, ...GATE, PATH: `${join(repo, ".git/bin")}:${PATH}` };
   const { status, stderr } = spawnSync("git", [...user, ...args], { ...options(), env });
   return status === 0 ? "通った" : stderr;
 }
@@ -145,6 +154,44 @@ describe("承認していない中身を止める", () => {
   });
 });
 
+describe("止めたコミットを Tasuki で見る", () => {
+  const record = () => join(repo, ".git/tasuki/pending-commit.json");
+
+  it.each([
+    ["git add してからのコミット", ["commit", "-qm", "x"], "a.txt\nnew.txt"],
+    ["-a を付けたコミット", ["commit", "-qam", "x"], "a.txt\nb.txt\nnew.txt"],
+    ["ファイル名を付けたコミット", ["commit", "-qm", "x", "b.txt"], "b.txt"],
+  ])("%s に入るはずだった中身を残す", (_, args, files) => {
+    write("new.txt", "1\n");
+    git("add", "a.txt", "new.txt");
+    expect(claudeGit(...args)).toContain("Ask the user to review");
+
+    const { head, tree } = JSON.parse(readFileSync(record(), "utf8"));
+    expect(head).toBe(git("rev-parse", "HEAD"));
+    expect(git("diff", "--name-only", head, tree)).toBe(files);
+  });
+
+  it("コミットできたら、残した中身を消す", () => {
+    claudeGit("commit", "-qam", "x");
+    expect(existsSync(record())).toBe(true);
+    approve(["a.txt", "b.txt"]);
+    expect(claudeGit("commit", "-qam", "x")).toBe("通った");
+    expect(existsSync(record())).toBe(false);
+  });
+
+  it("コミットを止めたリポジトリで tasuki を開く", async () => {
+    const opened = join(repo, ".git/opened");
+    write(".git/bin/tasuki", `#!/bin/sh\necho "$PWD index=$GIT_INDEX_FILE" > .git/opened\n`);
+    chmodSync(join(repo, ".git/bin/tasuki"), 0o755);
+    expect(claudeGit("commit", "-qam", "x")).toContain("Tasuki is open");
+
+    // このコミットだけの index を、開いた Tasuki に使わせない
+    await vi.waitFor(() =>
+      expect(readFileSync(opened, "utf8")).toBe(`${realpathSync(repo)} index=\n`),
+    );
+  });
+});
+
 describe("コメントの記録", () => {
   const reviewDir = () => join("/tmp/tasuki", basename(repo));
   const review = () => join(reviewDir(), "main/review.json");
@@ -175,7 +222,7 @@ describe("リポジトリにもともとある hook", () => {
   it.each([
     [".git/hooks", null],
     [".husky", ".husky"],
-  ])("%s の hook も続けて動く", (dir, hooksPath) => {
+  ])("%s の hook も動く", (dir, hooksPath) => {
     if (hooksPath) git("config", "core.hooksPath", hooksPath);
     for (const name of ["pre-commit", "commit-msg", "post-commit"]) addHook(`${dir}/${name}`);
     approve(["a.txt", "b.txt"]);
@@ -190,5 +237,16 @@ describe("リポジトリにもともとある hook", () => {
     chmodSync(join(repo, ".git/hooks/pre-commit"), 0o755);
     approve(["a.txt", "b.txt"]);
     expect(claudeGit("commit", "-qam", "x")).toContain("lint error");
+  });
+
+  it("もとの hook が整形したら、整形したあとの中身を調べる", () => {
+    write(".git/hooks/pre-commit", "#!/bin/sh\necho 整形した > a.txt\ngit add a.txt\n");
+    chmodSync(join(repo, ".git/hooks/pre-commit"), 0o755);
+    approve(["a.txt", "b.txt"]);
+    expect(claudeGit("commit", "-qam", "x")).toContain("  a.txt\n");
+
+    approve(["a.txt", "b.txt"]);
+    expect(claudeGit("commit", "-qam", "x")).toBe("通った");
+    expect(git("show", "HEAD:a.txt")).toBe("整形した");
   });
 });

@@ -1,4 +1,4 @@
-import { cleanLastNewline } from "@pierre/diffs";
+import { cleanLastNewline, processFile, type FileDiffMetadata } from "@pierre/diffs";
 import type { FileDiff } from "../types";
 
 /** ファイルの差分から、指定した行のコードを取り出す */
@@ -36,7 +36,7 @@ export function getCodeSnippet(
  * ハッシュは cyrb53 (53 ビット。改ざんを防ぐ用途には使えない)。
  */
 export function getContentCacheKey(
-  side: "old" | "new",
+  side: "old" | "new" | "patch",
   name: string,
   contents: string,
 ): string {
@@ -91,10 +91,54 @@ export function getStatusLabel(status: string): string {
   return STATUS_MAP[status]?.label ?? "?";
 }
 
+/** 行の数。最後の改行のあとは、行に数えない */
+function countLines(contents: string): number {
+  return contents.split("\n").length - (contents === "" || contents.endsWith("\n") ? 1 : 0);
+}
+
 /**
- * PatchDiff に渡す、git 形式の patch を作る。
- * old_content と new_content がないときだけ使う。
+ * git の差分を、Pierre が描ける形にする。
+ *
+ * Pierre に全文だけを渡すと差分が計算し直され、前後に出る行が git と変わる。
+ * 検索やコメントは git の差分を見ているので、画面にも同じ差分を出す。
  */
+export function toPierreDiff(fileDiff: FileDiff): FileDiffMetadata {
+  const { path, old_path } = fileDiff.file;
+  const oldContents = fileDiff.old_content ?? "";
+  const newContents = fileDiff.new_content ?? "";
+  // 差分を取ってから全文を読むまでにファイルが短くなると、差分の行が全文にない。
+  // そのときと、全文がないときは、差分の行だけを出す
+  const oldCount = countLines(oldContents);
+  const newCount = countLines(newContents);
+  const hasContents =
+    (fileDiff.old_content !== null || fileDiff.new_content !== null) &&
+    fileDiff.hunks.every(
+      (hunk) =>
+        hunk.old_start + hunk.old_lines - 1 <= oldCount &&
+        hunk.new_start + hunk.new_lines - 1 <= newCount,
+    );
+
+  const oldName = old_path || path;
+  const patch = generateGitPatch(fileDiff);
+  const pierreDiff = processFile(
+    patch,
+    hasContents
+      ? {
+          oldFile: { name: oldName, contents: oldContents },
+          newFile: { name: path, contents: newContents },
+          cacheKey: [
+            getContentCacheKey("old", oldName, oldContents),
+            getContentCacheKey("new", path, newContents),
+            getContentCacheKey("patch", path, patch),
+          ].join("|"),
+        }
+      : {},
+  );
+  if (!pierreDiff) throw new Error(`Failed to parse the diff: ${path}`);
+  return pierreDiff;
+}
+
+/** 差分のデータから、git 形式の patch を作る */
 export function generateGitPatch(fileDiff: FileDiff): string {
   const lines: string[] = [];
   const oldPath = fileDiff.file.old_path || fileDiff.file.path;
