@@ -46,15 +46,16 @@ export class TerminalManager {
     const log = (m: string) => invoke("probe_log", { m }).catch(() => {});
     let frames = 0; const tick = () => { frames++; requestAnimationFrame(tick); }; tick();
     setInterval(() => { log(`mode=${this.probeMode} inFlight=${this.inFlight} sending=${this.sendingInput} pending=${JSON.stringify(this.pendingInput)} frames=${frames} out=${this.writeBuffer.length}`); frames = 0; }, 2000);
-    await wait(4000);
-    for (const mode of ["direct", "sync", "queued"]) {
-      await api.writeTerminal(`stty raw -echo; head -c 6000 > /tmp/out/typed-${mode}.txt; stty sane\r`);
+    await wait(3000);
+    const mode = await invoke<string>("probe_mode");
+    {
+      await api.writeTerminal(`stty raw -echo; head -c 6000 > /tmp/out/typed-$PROBE_NAME.txt; stty sane\r`);
       await wait(1500);
       this.probeMode = mode;
       for (let i = 0; i < 1000; i++) term.input(String(i).padStart(5, "0") + " ");
       await wait(3000);
-      await api.writeTerminal(`bash /tmp/out/replies.sh ${mode}\r`);
-      await wait(20000);
+      await api.writeTerminal(`bash /tmp/out/replies.sh $PROBE_NAME\r`);
+      this.probeMode = mode;
     }
   }
   private rafId: number | null = null;

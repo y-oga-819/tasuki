@@ -72,3 +72,8 @@ pub fn write_terminal_sync(pty_state: State<'_, PtyState>, data: String) {
     });
     let _ = queue.send(data);
 }
+
+#[tauri::command]
+pub fn probe_mode() -> String {
+    std::env::var("PROBE_MODE").unwrap_or_default()
+}

@@ -19,26 +19,25 @@ jobs:
       - run: cp uiStore.mac.txt src/store/uiStore.ts && npx tauri build --debug --no-bundle
       - name: 動かす
         run: |
-          Xvfb :9 -screen 0 1500x900x24 & export DISPLAY=:9 WEBKIT_DISABLE_DMABUF_RENDERER=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 SHELL=/bin/bash; sleep 2
+          Xvfb :9 -screen 0 1500x900x24 & export DISPLAY=:9 SHELL=/bin/bash; sleep 2
           BIN="$PWD/src-tauri/target/debug/tasuki"; OUT=/tmp/out; mkdir -p "$OUT"; cp replies.sh "$OUT"
           R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
           echo a > a.txt; git add -A; git commit -qm init
           printf '<!doctype html><meta charset="utf-8"><h1>背景を書いていない文書</h1><p>文字の色も背景の色も、書いていません。</p>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; import -window root "$OUT/plain.png"; sleep 85; kill $P; sleep 2
-          mkdir -p "$OUT/result"; cp "$OUT"/*.txt "$OUT/result" || true
+          for n in 1 2 3 4 5 6; do for m in direct sync queued; do
+            [ "$m" = direct ] && [ $n -gt 2 ] && continue
+            export PROBE_MODE=$m PROBE_NAME=$m-$n; "$BIN" 2> "$OUT/log-$m-$n.log" & P=$!; sleep 24; kill $P; wait $P 2>/dev/null || true; sleep 1
+          done; done
+          "$BIN" 2>/dev/null & P=$!; sleep 8; import -window root "$OUT/plain.png"; kill $P; sleep 1
           printf '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}</style><h1>暗い配色とだけ書いた文書</h1><p>背景の色は書いていません。</p>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; import -window root "$OUT/scheme-dark.png"; kill $P; sleep 2
-          printf '<!doctype html><meta charset="utf-8"><style>body{background:#0a0a0a;color:#eee}</style><h1>暗い背景を書いた文書</h1>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; import -window root "$OUT/dark.png"; kill $P || true
+          "$BIN" 2>/dev/null & P=$!; sleep 8; import -window root "$OUT/scheme-dark.png"; kill $P; sleep 1
       - name: 結果
         if: always()
         run: |
-          cd /tmp/out/result
-          for m in direct sync queued; do
-            echo "RESULT typed-$m: $(tr ' ' '\n' < typed-$m.txt | grep -c .) 個、前より小さい番号が来た所 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0<p)n++;p=$1+0}END{print n+0}')、正しい位置にない数 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}')"
-            echo "RESULT replies-$m:"; sort replies-$m.txt | uniq -c
-          done || true
           cd /tmp/out
+          for f in typed-*.txt; do n=${f#typed-}; n=${n%.txt}
+            echo "RESULT $n: 打った数 $(tr ' ' '\n' < $f | grep -c .)、ずれた数 $(tr ' ' '\n' < $f | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}') / 返事 $(sort replies-$n.txt | uniq -c | awk '{printf "%s=%s ", ($2==""?"なし":$2), $1}') / 最後の記録 $(tail -1 log-$n.log | cut -c1-160)"
+          done || true
           for f in *.png; do echo "IMG-BEGIN $f"; base64 -w 4000 "$f"; echo "IMG-END $f"; done
   mac:
     runs-on: macos-15
@@ -59,19 +58,18 @@ jobs:
           R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
           echo a > a.txt; git add -A; git commit -qm init
           printf '<!doctype html><meta charset="utf-8"><h1>背景を書いていない文書</h1><p>文字の色も背景の色も、書いていません。</p>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; screencapture -x "$OUT/plain.png"; sleep 85; kill $P; sleep 2
-          mkdir -p "$OUT/result"; cp "$OUT"/*.txt "$OUT/result" || true
+          for n in 1 2 3 4 5 6; do for m in direct sync queued; do
+            [ "$m" = direct ] && [ $n -gt 2 ] && continue
+            export PROBE_MODE=$m PROBE_NAME=$m-$n; "$BIN" 2> "$OUT/log-$m-$n.log" & P=$!; sleep 24; kill $P; wait $P 2>/dev/null || true; sleep 1
+          done; done
+          "$BIN" 2>/dev/null & P=$!; sleep 8; screencapture -x "$OUT/plain.png"; kill $P; sleep 1
           printf '<!doctype html><meta charset="utf-8"><meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}</style><h1>暗い配色とだけ書いた文書</h1><p>背景の色は書いていません。</p>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; screencapture -x "$OUT/scheme-dark.png"; kill $P; sleep 2
-          printf '<!doctype html><meta charset="utf-8"><style>body{background:#0a0a0a;color:#eee}</style><h1>暗い背景を書いた文書</h1>' > docs/page.html
-          "$BIN" & P=$!; sleep 12; screencapture -x "$OUT/dark.png"; kill $P || true
+          "$BIN" 2>/dev/null & P=$!; sleep 8; screencapture -x "$OUT/scheme-dark.png"; kill $P; sleep 1
       - name: 結果
         if: always()
         run: |
-          cd /tmp/out/result
-          for m in direct sync queued; do
-            echo "RESULT typed-$m: $(tr ' ' '\n' < typed-$m.txt | grep -c .) 個、前より小さい番号が来た所 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0<p)n++;p=$1+0}END{print n+0}')、正しい位置にない数 $(tr ' ' '\n' < typed-$m.txt | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}')"
-            echo "RESULT replies-$m:"; sort replies-$m.txt | uniq -c
-          done || true
           cd /tmp/out
+          for f in typed-*.txt; do n=${f#typed-}; n=${n%.txt}
+            echo "RESULT $n: 打った数 $(tr ' ' '\n' < $f | grep -c .)、ずれた数 $(tr ' ' '\n' < $f | awk 'NF{if($1+0!=NR-1)n++}END{print n+0}') / 返事 $(sort replies-$n.txt | uniq -c | awk '{printf "%s=%s ", ($2==""?"なし":$2), $1}') / 最後の記録 $(tail -1 log-$n.log | cut -c1-160)"
+          done || true
           for f in *.png; do sips -Z 1600 "$f" >/dev/null; echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done

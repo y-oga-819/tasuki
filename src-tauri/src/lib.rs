@@ -80,6 +80,7 @@ pub fn run() {
             commands::write_terminal,
             commands::write_terminal_sync,
             commands::probe_log,
+            commands::probe_mode,
             commands::resize_terminal,
             commands::kill_terminal,
             commands::is_terminal_alive,
