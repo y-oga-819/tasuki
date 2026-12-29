@@ -1,8 +1,7 @@
-use git2::{Delta, DiffFindOptions, DiffFormat, DiffOptions, Repository};
+use git2::{Delta, DiffFindOptions, DiffFormat, DiffOptions, Oid, Repository};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::path::Path;
 
 use crate::error::TasukiError;
 use super::approvals::{hash_working_file, DELETED};
@@ -113,7 +112,7 @@ pub fn get_working_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     opts.update_index(false);
 
     let mut diff = repo.diff_index_to_workdir(None, Some(&mut opts))?;
-    parse_diff(&repo, &mut diff)
+    parse_diff(&repo, &mut diff, NewSide::WorkingTree)
 }
 
 /// ステージした変更の差分(index と HEAD)を取得する
@@ -121,7 +120,7 @@ pub fn get_staged_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
     let repo = open_repo(repo_path)?;
     let head = repo.head().and_then(|h| h.peel_to_tree())?;
     let mut diff = repo.diff_tree_to_index(Some(&head), None, None)?;
-    parse_diff(&repo, &mut diff)
+    parse_diff(&repo, &mut diff, NewSide::Git)
 }
 
 /// コミットしていない変更をすべて取得する(ステージ済み、未ステージ、未追跡)
@@ -140,7 +139,7 @@ pub fn get_uncommitted_diff(repo_path: &str) -> Result<DiffResult, TasukiError> 
     // merge(staged, working) と違い、未追跡のファイルが残る。
     let mut diff = repo.diff_tree_to_workdir_with_index(head_tree.as_ref(), Some(&mut opts))?;
 
-    parse_diff(&repo, &mut diff)
+    parse_diff(&repo, &mut diff, NewSide::WorkingTree)
 }
 
 /// 2つの ref(コミット、ブランチ、タグ)の差分を取得する
@@ -161,7 +160,7 @@ pub fn get_ref_diff(
     let from_tree = from_obj.peel_to_tree()?;
     let to_tree = to_obj.peel_to_tree()?;
     let mut diff = repo.diff_tree_to_tree(Some(&from_tree), Some(&to_tree), None)?;
-    parse_diff(&repo, &mut diff)
+    parse_diff(&repo, &mut diff, NewSide::Git)
 }
 
 /// 指定したコミットと、その親との差分を取得する
@@ -181,7 +180,7 @@ pub fn get_commit_diff(repo_path: &str, commit_ref: &str) -> Result<DiffResult, 
     };
 
     let mut diff = repo.diff_tree_to_tree(parent_tree.as_ref(), Some(&commit_tree), None)?;
-    parse_diff(&repo, &mut diff)
+    parse_diff(&repo, &mut diff, NewSide::Git)
 }
 
 /// 変更を検知するために、DiffResult の SHA-256 ハッシュを求める
@@ -323,8 +322,21 @@ impl DiffParser {
     }
 }
 
+/// 差分の変更後の中身がある場所
+#[derive(Clone, Copy)]
+enum NewSide {
+    /// 作業ツリーのファイル
+    WorkingTree,
+    /// git に保存した中身(index かコミット)
+    Git,
+}
+
 /// git2::Diff を DiffResult に変換する
-fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, TasukiError> {
+fn parse_diff(
+    repo: &Repository,
+    diff: &mut git2::Diff,
+    new_side: NewSide,
+) -> Result<DiffResult, TasukiError> {
     // 名前の変更とコピーを検出する(未追跡のファイルも、変更後の候補に入れる)
     let mut find_opts = DiffFindOptions::new();
     find_opts.renames(true);
@@ -333,6 +345,8 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
     diff.find_similar(Some(&mut find_opts))?;
 
     let mut files: Vec<FileDiff> = Vec::new();
+    // files と同じ順の、変更前と変更後の中身の番号
+    let mut blob_ids: Vec<(Oid, Oid)> = Vec::new();
     let stats = diff.stats()?;
 
     let num_deltas = diff.deltas().len();
@@ -377,6 +391,7 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
             old_content: None,
             new_content: None,
         });
+        blob_ids.push((delta.old_file().id(), delta.new_file().id()));
     }
 
     // DiffParser で、hunk と行を読み取る
@@ -388,18 +403,9 @@ fn parse_diff(repo: &Repository, diff: &mut git2::Diff) -> Result<DiffResult, Ta
 
     let mut result = parser.finish(stats);
 
-    // 変更前後の中身は、全文を表示できるファイルだけ読み込む。
-    // 大きいファイルと自動生成のファイルは、全文なしで hunk だけを表示する。
-    for file_diff in result.files.iter_mut() {
-        if should_load_inline_contents(repo, &file_diff.file) {
-            if file_diff.file.status != "added" {
-                file_diff.old_content =
-                    get_file_content_at_ref(repo, "HEAD", &file_diff.file.path).ok();
-            }
-            if file_diff.file.status != "deleted" {
-                file_diff.new_content = read_working_file(repo, &file_diff.file.path).ok();
-            }
-        }
+    for (file_diff, (old_id, new_id)) in result.files.iter_mut().zip(blob_ids) {
+        (file_diff.old_content, file_diff.new_content) =
+            load_contents(repo, &file_diff.file, old_id, new_id, new_side);
     }
 
     Ok(result)
@@ -419,45 +425,58 @@ fn content_hash(repo: &Repository, delta: &git2::DiffDelta<'_>, path: &str) -> O
     hash_working_file(repo.workdir()?, path)
 }
 
-fn should_load_inline_contents(repo: &Repository, file: &DiffFile) -> bool {
+/// 変更前後の全文を、差分が比べた中身そのものから読む。
+///
+/// 自動生成のファイルと、片方でも読めない(大きすぎるなど)ファイルは、全文なしで
+/// hunk だけを表示する。片方だけを渡すと、すべての行が変わったように見えるため。
+fn load_contents(
+    repo: &Repository,
+    file: &DiffFile,
+    old_id: Oid,
+    new_id: Oid,
+    new_side: NewSide,
+) -> (Option<String>, Option<String>) {
     if file.is_binary || file.is_generated {
-        return false;
+        return (None, None);
     }
-    let Some(workdir) = repo.workdir() else {
-        return false;
-    };
-    let full_path = workdir.join(&file.path);
-    match std::fs::metadata(full_path) {
-        Ok(meta) => meta.len() <= MAX_INLINE_FILE_BYTES,
-        // 消したファイルは、作業ツリーにない。変更前の中身の大きさは、
-        // 読み込むときに get_file_content_at_ref が調べる。
-        Err(_) => true,
+    let old = (file.status != "added").then(|| read_blob(repo, old_id));
+    let new = (file.status != "deleted").then(|| match new_side {
+        NewSide::WorkingTree => read_small_working_file(repo, &file.path),
+        NewSide::Git => read_blob(repo, new_id),
+    });
+    match (old.transpose(), new.transpose()) {
+        (Ok(old), Ok(new)) => (old, new),
+        _ => (None, None),
     }
 }
 
-/// 指定した ref の時点の、ファイルの中身を取得する
-fn get_file_content_at_ref(
-    repo: &Repository,
-    ref_name: &str,
-    file_path: &str,
-) -> Result<String, TasukiError> {
-    let obj = repo.revparse_single(ref_name)?;
-    let tree = obj.peel_to_tree()?;
-    let entry = tree.get_path(Path::new(file_path))?;
-    let blob = repo.find_blob(entry.id())?;
+fn read_small_working_file(repo: &Repository, path: &str) -> Result<String, TasukiError> {
+    if let Some(workdir) = repo.workdir() {
+        if let Ok(meta) = std::fs::metadata(workdir.join(path)) {
+            check_size(meta.len())?;
+        }
+    }
+    read_working_file(repo, path)
+}
 
+/// git に保存した中身を、番号で読む
+fn read_blob(repo: &Repository, id: Oid) -> Result<String, TasukiError> {
+    let blob = repo.find_blob(id)?;
     if blob.is_binary() {
         return Err(TasukiError::Git("Binary file".to_string()));
     }
-    if blob.size() as u64 > MAX_INLINE_FILE_BYTES {
+    check_size(blob.size() as u64)?;
+    Ok(String::from_utf8_lossy(blob.content()).to_string())
+}
+
+fn check_size(bytes: u64) -> Result<(), TasukiError> {
+    if bytes > MAX_INLINE_FILE_BYTES {
         return Err(TasukiError::Git(format!(
             "File too large: {} bytes (limit: {} bytes)",
-            blob.size(),
-            MAX_INLINE_FILE_BYTES
+            bytes, MAX_INLINE_FILE_BYTES
         )));
     }
-
-    Ok(String::from_utf8_lossy(blob.content()).to_string())
+    Ok(())
 }
 
 #[cfg(test)]
@@ -466,6 +485,7 @@ mod tests {
     use crate::git::has_changes;
     use git2::Repository as Git2Repo;
     use std::fs;
+    use std::path::Path;
     use tempfile::TempDir;
 
     fn setup_repo() -> (TempDir, String) {
