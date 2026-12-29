@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::error::TasukiError;
 
-/// Handle to a running file watcher. Stops the watcher thread on drop.
+/// 動いているファイル監視のハンドル。drop すると、監視のスレッドが止まる。
 pub struct WatcherHandle {
     stop_flag: Arc<AtomicBool>,
     join_handle: Option<JoinHandle<()>>,
@@ -25,10 +25,10 @@ impl Drop for WatcherHandle {
     }
 }
 
-/// Event emitted when files change
+/// ファイルが変わったときに送るイベント
 const FILE_CHANGED_EVENT: &str = "files-changed";
 
-/// Event emitted when the gate file changes
+/// ゲートファイルが変わったときに送るイベント
 const GATE_FILE_CHANGED_EVENT: &str = "gate-file-changed";
 
 /// 届いた変更のうち、差分の更新につながるものを見分ける
@@ -102,8 +102,8 @@ fn is_ignored_by_git(repo: &Repository, relative: &Path) -> bool {
     repo.is_path_ignored(relative).unwrap_or(false) && !is_tracked().unwrap_or(false)
 }
 
-/// Resolve extra git directories to watch for worktree environments.
-/// Returns the worktree gitdir and the commondir (main repo's .git/).
+/// worktree のときに追加で監視する、git のディレクトリを求める。
+/// 返すのは、worktree の gitdir と commondir(本体のリポジトリの .git/)。
 fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
     let dot_git = repo_path.join(".git");
     if !dot_git.is_file() {
@@ -112,7 +112,7 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
 
     let mut dirs = vec![];
 
-    // Parse gitdir from .git file
+    // .git ファイルから gitdir を読み取る
     let content = match std::fs::read_to_string(&dot_git) {
         Ok(c) => c,
         Err(_) => return dirs,
@@ -127,7 +127,7 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
         repo_path.join(gitdir_path)
     };
 
-    // Resolve commondir (main repo's .git/) from the gitdir
+    // gitdir から commondir(本体のリポジトリの .git/)を求める
     let commondir_file = gitdir.join("commondir");
     if let Ok(rel) = std::fs::read_to_string(&commondir_file) {
         let commondir = gitdir.join(rel.trim());
@@ -140,8 +140,8 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-/// Start watching a directory for changes and emit events to the frontend.
-/// Returns a `WatcherHandle` that stops the watcher thread when dropped.
+/// ディレクトリの監視を始め、変更をフロントエンドにイベントで知らせる。
+/// 返す `WatcherHandle` を drop すると、監視のスレッドが止まる。
 pub fn start_watching(
     app_handle: AppHandle,
     watch_path: String,
@@ -165,20 +165,20 @@ pub fn start_watching(
         .watcher()
         .watch(&path, RecursiveMode::Recursive)?;
 
-    // Also watch worktree git dirs (gitdir + commondir) for HEAD/refs changes
+    // worktree では、HEAD と refs の変更に気づくために、gitdir と commondir も監視する
     for gd in &filter.git_dirs {
         if gd.exists() {
             let _ = debouncer.watcher().watch(gd, RecursiveMode::Recursive);
         }
     }
 
-    // Watch gate file's parent directory for external changes (e.g. Claude Code writes)
+    // Claude Code など、外からの書き込みに気づくために、ゲートファイルの親ディレクトリを監視する
     if let Some(ref gfp) = gate_file_path {
         if let Some(parent) = gfp.parent() {
             if parent.exists() {
                 let _ = debouncer.watcher().watch(parent, RecursiveMode::NonRecursive);
             } else {
-                // Create the directory so we can watch it
+                // ないディレクトリは監視できないので、作っておく
                 let _ = std::fs::create_dir_all(parent);
                 let _ = debouncer.watcher().watch(parent, RecursiveMode::NonRecursive);
             }
@@ -189,7 +189,7 @@ pub fn start_watching(
     let flag_clone = Arc::clone(&stop_flag);
 
     let join_handle = std::thread::spawn(move || {
-        let _debouncer = debouncer; // ensure debouncer lives until thread exits
+        let _debouncer = debouncer; // スレッドが終わるまで、debouncer を残しておく
         loop {
             if flag_clone.load(Ordering::Relaxed) {
                 break;
@@ -200,7 +200,7 @@ pub fn start_watching(
                     let mut gate_changed = false;
 
                     for event in events.iter().filter(|e| e.kind == DebouncedEventKind::Any) {
-                        // Check if this event is for the gate file
+                        // ゲートファイルの変更かを調べる
                         if let Some(ref gfp) = gate_file_path {
                             if event.path == *gfp {
                                 gate_changed = true;
@@ -220,14 +220,14 @@ pub fn start_watching(
                     }
                 }
                 Ok(Ok(DebouncedEventBatch::Rescan)) => {
-                    // The backend may have missed events. Paths are unknown, so ask the
-                    // frontend to refresh everything (it does not use the path list).
+                    // 監視の仕組みが変更を取りこぼしたかもしれない。どのファイルかは分からないので、
+                    // フロントエンドに全体を更新してもらう(フロントエンドはパスの一覧を使わない)。
                     let _ = app_handle.emit(FILE_CHANGED_EVENT, Vec::<String>::new());
                     if gate_file_path.is_some() {
                         let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
                     }
                 }
-                // DebouncedEventBatch is #[non_exhaustive]
+                // DebouncedEventBatch は #[non_exhaustive] なので、残りの場合も書く必要がある
                 Ok(Ok(_)) => {}
                 Ok(Err(error)) => {
                     eprintln!("Watch error: {:?}", error);
@@ -266,10 +266,10 @@ mod tests {
             join_handle: Some(join_handle),
         };
 
-        // Drop should set stop_flag and join the thread
+        // drop すると、stop_flag が立ち、スレッドの終わりを待つ
         drop(handle);
 
-        // If we reach here, the thread was successfully joined (stopped)
+        // ここまで来れば、スレッドは止まっている
     }
 
     #[test]
@@ -277,7 +277,7 @@ mod tests {
         let stop_flag = Arc::new(AtomicBool::new(false));
 
         let join_handle = std::thread::spawn(|| {
-            // Thread exits immediately
+            // スレッドはすぐに終わる
         });
 
         let handle = WatcherHandle {
@@ -285,7 +285,7 @@ mod tests {
             join_handle: Some(join_handle),
         };
 
-        // Should not panic even if thread already finished before drop
+        // drop の前にスレッドが終わっていても、panic しない
         drop(handle);
     }
 
