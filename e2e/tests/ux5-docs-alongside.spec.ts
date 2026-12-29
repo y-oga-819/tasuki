@@ -101,3 +101,46 @@ test.describe("UX5: ドキュメントの並列表示", () => {
     // Mermaid の図が出ないときも、ドキュメントが表示されることは確かめている
   });
 });
+
+test.describe("UX5: 読み込みの遅い文書", () => {
+  test("文書を続けて切り替えると、遅れて届いた前の文書は表示されない", async ({ page }) => {
+    // 1 つ目の文書だけ、読み込みを遅らせる。書き換えたモジュールが使われるように、
+    // ページを開く前に設定する。
+    let delayed = false;
+    await page.route("**/src/utils/tauri-api.ts*", async (route) => {
+      const response = await route.fetch();
+      const original = await response.text();
+      const body = original.replace(
+        "return mockInvoke(cmd, args);",
+        `if (args?.filePath === "docs/architecture.md") {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          window.__slowDocLoaded = true;
+        }
+        return mockInvoke(cmd, args);`,
+      );
+      delayed = body !== original;
+      await route.fulfill({ response, body });
+    });
+    await page.goto("/");
+    await waitForAppReady(page);
+    expect(delayed).toBe(true);
+
+    // 文書の画面は初めて使うときに読み込まれるので、先に別の文書を開いておく
+    const heading = page
+      .getByRole("article", { name: "Document" })
+      .getByRole("heading", { level: 1 });
+    await selectDocumentFromSidebar(page, "review-workflow");
+    await expect(heading).toHaveText("Review Workflow");
+
+    await selectDocumentFromSidebar(page, "architecture");
+    await selectDocumentFromSidebar(page, "getting-started");
+    await expect(heading).toHaveText("Getting Started");
+
+    // 遅い文書が届いて、画面が描き直されるまで待つ
+    await page.waitForFunction(() => "__slowDocLoaded" in window);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    await expect(heading).toHaveText("Getting Started");
+  });
+});
