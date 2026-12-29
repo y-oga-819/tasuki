@@ -1,3 +1,6 @@
+import type { Terminal } from "@xterm/xterm";
+import type { WebglAddon } from "@xterm/addon-webgl";
+
 const FAMILY = '"Terminal JetBrains Mono"';
 
 /** 日本語など、JetBrains Mono にない字は OS の字になる */
@@ -46,4 +49,31 @@ export async function loadTerminalFont(): Promise<void> {
   await Promise.allSettled(
     ["400", "700", "italic"].map((style) => document.fonts.load(`${style} 13px ${FAMILY}`)),
   );
+}
+
+/**
+ * 字の太さをそろえる。
+ *
+ * WebGL の描画は、よく使う字を先に描いてためておく。そのときの canvas は
+ * 画面につながっておらず、reset.css の `-webkit-font-smoothing` が効かないので、
+ * 先に描いた字だけが太くなる。描き始める前に、canvas を画面につなぐ。
+ *
+ * xterm.js に決まった方法がないので、中の変数を使う。名前が変わったときは
+ * 何もせず、太さがそろわないだけになる。
+ */
+export function evenGlyphWeight(term: Terminal, webgl: WebglAddon): void {
+  const attach = () => {
+    const canvas = (webgl as unknown as WebglInternals)._renderer?._charAtlas?._tmpCanvas;
+    if (!canvas || canvas.isConnected) return;
+    canvas.style.display = "none";
+    term.element?.append(canvas);
+  };
+  attach();
+  // 字の大きさなどが変わると、canvas も作り直される。
+  // 知らせは入れ替わる直前に来るので、入れ替わったあとにつなぐ。
+  webgl.onChangeTextureAtlas(() => queueMicrotask(attach));
+}
+
+interface WebglInternals {
+  _renderer?: { _charAtlas?: { _tmpCanvas?: HTMLCanvasElement } };
 }

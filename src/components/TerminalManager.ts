@@ -8,6 +8,7 @@ import * as api from "../utils/tauri-api";
 import {
   DEFAULT_CELL_WIDTH,
   TERMINAL_FONT_FAMILY,
+  evenGlyphWeight,
   findSymbolRuns,
   fontSizeForCellWidth,
   loadTerminalFont,
@@ -133,6 +134,7 @@ export class TerminalManager {
       const webglAddon = new WebglAddon();
       webglAddon.onContextLoss(() => webglAddon.dispose());
       term.loadAddon(webglAddon);
+      evenGlyphWeight(term, webglAddon);
     } catch { /* WebGL not available */ }
 
     // === や => のように、つながる字があるものはつなげて描く
