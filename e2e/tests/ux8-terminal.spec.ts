@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/setup";
-import { callsTo, emitFromRust, fakeTauri } from "../fixtures/fake-tauri";
+import { callsTo, emitFromRust, fakeTauri, holdTerminalWrites } from "../fixtures/fake-tauri";
 
 /** シェルに送った文字を、順に返す */
 const sent = async (page: Page) =>
@@ -39,6 +39,22 @@ test.describe("UX8: ターミナル", () => {
     await page.keyboard.press("Meta+v");
 
     await expect.poll(() => sent(page)).toContain("echo 1\recho 2");
+  });
+
+  test("速く続けて打っても、前の入力を書き終えてから次を送る", async ({ page }) => {
+    await fakeTauri(page);
+    await openTerminal(page);
+    await output(page, "$ ");
+    const before = (await sent(page)).length;
+    const typed = async () => (await sent(page)).slice(before);
+
+    // Rust は呼び出しを並べて動かすので、書き終わる前に次を送ると、順番が入れ替わる
+    const finishWriting = await holdTerminalWrites(page);
+    await page.keyboard.type("abc");
+    await expect.poll(typed).toEqual(["a"]);
+
+    await finishWriting();
+    await expect.poll(typed).toEqual(["a", "bc"]);
   });
 
   test("シェルが終わっても、Enter で新しいシェルを始められる", async ({ page }) => {
