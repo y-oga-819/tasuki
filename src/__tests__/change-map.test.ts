@@ -69,4 +69,11 @@ describe("layoutChangeMap", () => {
     expect(unlinkedTop).toBeGreaterThanOrEqual(boxes[2].y + BOX_HEIGHT);
     expect(boxes[0].y).toBeGreaterThan(unlinkedTop!);
   });
+
+  it("図が幅より小さいときは、真ん中に置く", () => {
+    const { boxes, width } = layoutChangeMap(nodes(["a", "b", "c"], ["a > b", "a > c"]), 500);
+    const left = Math.min(...boxes.map((b) => b.x));
+    const right = Math.max(...boxes.map((b) => b.x + b.width));
+    expect(Math.round(left)).toBe(Math.round(width - right));
+  });
 });

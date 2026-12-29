@@ -176,6 +176,12 @@ function arrange(rows: Slot[][], width: number) {
       pack(row, width);
     }
   }
+
+  // 詰めるたびに右へ寄るので、最後に全体を真ん中へ戻す
+  const slots = rows.flat();
+  const left = Math.min(...slots.map((slot) => slot.center - slot.width / 2));
+  const right = Math.max(...slots.map((slot) => slot.center + slot.width / 2));
+  for (const slot of slots) slot.center += (width - left - right) / 2;
 }
 
 /** 並び順を保ったまま、重ならず、はみ出さない位置に直す */

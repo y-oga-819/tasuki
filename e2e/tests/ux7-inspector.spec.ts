@@ -257,4 +257,23 @@ test.describe("UX7: Code Inspector", () => {
       "handleLineSelect",
     );
   });
+
+  test("図に出ない変更の一覧から、差分のファイルへ動ける", async ({ page }) => {
+    await openInspectorWithCards(page);
+    const panel = inspectorPanel(page);
+    const list = panel.locator("details");
+    const row = list.getByRole("button").filter({ hasText: "src/styles/tokens.css" });
+    await expect(row).toBeHidden();
+
+    // 閉じていても、件数は見える
+    await list.getByText("Other changes (10 files)").click();
+    await expect(row).toContainText("+11-3");
+    // 関数の外で変わった import の2行だけを数える
+    await expect(
+      list.getByRole("button").filter({ hasText: "src/components/DiffViewer.tsx" }),
+    ).toHaveText("Msrc/components/DiffViewer.tsx+2");
+
+    await row.click();
+    await expect(page.getByRole("treeitem", { name: /tokens\.css/ })).toHaveAttribute("aria-selected", "true");
+  });
 });
