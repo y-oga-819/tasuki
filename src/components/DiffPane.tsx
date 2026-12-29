@@ -7,6 +7,7 @@ import { DiffSearchBar } from "./DiffSearchBar";
 import { FullFileDialog } from "./FullFileDialog";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
+import { changeInView, listChanges } from "../utils/change-navigation";
 import { canOpenFullFile, toLineRange } from "../utils/diff-utils";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
 import s from "./DiffPane.module.css";
@@ -186,13 +187,23 @@ export const DiffPane: React.FC = () => {
     if (collapsedFiles.has(path)) toggleFileCollapse(path);
     setRevealedFile(path);
   }, []);
-  // 全文をダイアログで開いているファイル
-  const [openedFile, setOpenedFile] = useState<string | null>(null);
-  const closeFullFile = useCallback(() => setOpenedFile(null), []);
-  const openedDiff = diffResult?.files.find((f) => f.file.path === openedFile);
+  // 全文をダイアログで開いているファイルと、最初に見せる変更
+  const [opened, setOpened] = useState<{ filePath: string; change: number } | null>(null);
+  const openFullFile = useCallback(
+    (filePath: string) => {
+      const files = useDiffStore.getState().diffResult?.files;
+      const fileDiff = files?.find((f) => f.file.path === filePath);
+      if (!fileDiff || !canOpenFullFile(fileDiff)) return;
+      const places = listChanges(fileDiff).map((change) => virtualizer.getPlace(change));
+      setOpened({ filePath, change: changeInView(places) });
+    },
+    [virtualizer],
+  );
+  const closeFullFile = useCallback(() => setOpened(null), []);
+  const openedDiff = diffResult?.files.find((f) => f.file.path === opened?.filePath);
   const isDialogOpen = openedDiff !== undefined && canOpenFullFile(openedDiff);
   // 更新でファイルが差分からなくなったら、閉じる。差分に戻ってきても、勝手に開かないようにする
-  if (openedFile && !isDialogOpen) setOpenedFile(null);
+  if (opened && !isDialogOpen) setOpened(null);
 
   // 1 文字打つたびに描き直さないように、使う値だけを購読する
   const lineSelection = useEditorStore((s) => s.lineSelection);
@@ -266,7 +277,7 @@ export const DiffPane: React.FC = () => {
           const filePath = scrollRef.current && findFileInView(scrollRef.current, selectedFile);
           if (!filePath) break;
           e.preventDefault();
-          setOpenedFile(filePath);
+          openFullFile(filePath);
           break;
         }
         case "c": {
@@ -286,7 +297,7 @@ export const DiffPane: React.FC = () => {
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [diffResult, selectedFile, setSelectedFile, lineSelection, commentFormTarget, setCommentFormTarget, isDialogOpen]);
+  }, [diffResult, selectedFile, setSelectedFile, lineSelection, commentFormTarget, setCommentFormTarget, isDialogOpen, openFullFile]);
 
   return (
     <div className={s.wrapper}>
@@ -302,11 +313,13 @@ export const DiffPane: React.FC = () => {
       <div className={s.scrollContainer} ref={setScrollElement}>
         <div className={s.content}>
           <VirtualizerContext.Provider value={virtualizer}>
-            <AllFileDiffs revealedFile={revealedFile} onOpenFullFile={setOpenedFile} />
+            <AllFileDiffs revealedFile={revealedFile} onOpenFullFile={openFullFile} />
           </VirtualizerContext.Provider>
         </div>
       </div>
-      {isDialogOpen && <FullFileDialog fileDiff={openedDiff} onClose={closeFullFile} />}
+      {opened && isDialogOpen && (
+        <FullFileDialog fileDiff={openedDiff} initialChange={opened.change} onClose={closeFullFile} />
+      )}
     </div>
   );
 };
