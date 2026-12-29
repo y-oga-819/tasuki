@@ -51,7 +51,7 @@ test("確認: ほかの操作と組み合わせる", async ({ page }) => {
   await page.waitForTimeout(700);
   console.log("CHECK opened", await summary(page), JSON.stringify(await sizes(page)));
   for (const name of ["Unified", "Wrap", "Expand", "Expand", "Scroll", "Split"]) {
-    await page.locator(".layout-btn, button").filter({ hasText: new RegExp(name === "Expand" ? "^(Expand|Collapse)$" : `^${name}$`) }).first().click();
+    await page.locator(name === "Split" ? `button[title="Split view (side-by-side)"]` : "button").filter({ hasText: new RegExp(name === "Expand" ? "^(Expand|Collapse)$" : `^${name}$`) }).first().click();
     await page.waitForTimeout(700);
     console.log(`CHECK ${name}`, await summary(page), JSON.stringify(await sizes(page)));
   }

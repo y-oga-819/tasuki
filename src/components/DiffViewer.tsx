@@ -175,6 +175,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     handleGutterUtilityClick,
     commentFormTarget === null,
     !pierreDiff.isPartial,
+    lineAnnotations,
   );
 
   // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
@@ -227,6 +228,9 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
       {fileHeader}
       {!isCollapsed && (
         <PierreFileDiff<AnnotationMeta>
+          // Pierre は、開いた帯を「上から何番目か」で覚えている。更新で変更の場所が動くと
+          // 別の帯が開いてしまうので、場所が変わったら作り直して、すべて閉じた形に戻す
+          key={fileDiff.hunks.map((hunk) => hunk.header).join()}
           fileDiff={pierreDiff}
           options={options}
           metrics={DIFF_METRICS}
@@ -278,6 +282,7 @@ function usePierreOptions(
   onGutterUtilityClick: (range: SelectedLineRange) => void,
   enableGutterUtility: boolean,
   hasFullContents: boolean,
+  lineAnnotations: DiffLineAnnotation<AnnotationMeta>[],
 ): FileDiffOptions<AnnotationMeta, undefined> {
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
@@ -300,9 +305,15 @@ function usePierreOptions(
     // 省いた行の帯に矢印を出し、押すとその場で開く。全文がないファイルでは、矢印が出ない
     hunkSeparators: "line-info",
     expansionLineCount: EXPANSION_LINE_COUNT,
+    // 開いた行は、ファイルを折りたたんだり更新したりすると閉じる。そのときも、
+    // コメントと書きかけの入力欄が隠れないように、付いている行までは開く
+    onPostRender: (_node, diff, phase) => {
+      if (phase === "unmount") return;
+      for (const { lineNumber, side } of lineAnnotations) diff.revealLine(lineNumber, side);
+    },
     // 差分に入っていない行は、1 行だけでも出さない(Pierre は、1 行なら開いて出す)
     collapsedContextThreshold: 0,
-  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);
+  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility, lineAnnotations]);
 }
 
 // --- 小さい部品 ---
