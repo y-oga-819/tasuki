@@ -248,6 +248,8 @@ describe("往復の変換", () => {
     const original: GateThread[] = [
       makeGateThread({
         id: "c1",
+        start_side: "additions",
+        end_side: "additions",
         resolved: true,
         resolved_at: 1700099000,
         comments: [
