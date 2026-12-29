@@ -1,0 +1,48 @@
+name: Spike resize 15 (マージ禁止)
+
+on:
+  push:
+    branches: [spike/libghostty-embed]
+    paths: [spike/mac15/**]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-resize15
+  cancel-in-progress: true
+
+jobs:
+  # 本物の tasuki を Mac でビルドし、幅を変えたときに PTY へ届く順番を記録する
+  resize:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [now, fixed]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: python3 spike/resize/patch.py ${{ matrix.variant }}
+      - run: npm ci --no-audit --no-fund && npm i -g @anthropic-ai/claude-code@2.1.358
+      - run: npx vite build && npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
+      - name: 動かす
+        run: |
+          . spike/resize/claude-env.sh
+          export SPIKE_LOG="$RUNNER_TEMP/spike.log"
+          BIN="$PWD/src-tauri/target/release/tasuki"; HERE="$PWD"; cd "$SPIKE_REPO"
+          "$BIN" & PID=$!
+          for i in $(seq 240); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          kill $PID 2>/dev/null || true
+          python3 "$HERE/spike/resize/count.py" "$SPIKE_LOG"; tail -3 "$SPIKE_LOG"

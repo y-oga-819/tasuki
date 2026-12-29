@@ -1,0 +1,50 @@
+name: Spike fonts 15 (マージ禁止)
+on:
+  push:
+    branches: [spike/libghostty-embed]
+    paths: [spike/mac15/**]
+permissions:
+  contents: read
+jobs:
+  fonts:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spike/fonts
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/cache/restore@v6
+        with:
+          path: spike/libghostty/GhosttyKit.xcframework
+          key: ghosttykit-v1.4.0-native-${{ runner.os }}-1
+      - name: 用意
+        run: |
+          defaults write -g AppleLanguages '("ja-JP","en-JP")'; defaults write -g AppleLocale ja_JP
+          mkdir -p out && npm init -y >/dev/null
+          npm i --no-audit --no-fund --ignore-scripts @xterm/xterm@6.0.0 @xterm/addon-webgl@0.19.0 @xterm/addon-unicode11@0.9.0 @xterm/addon-ligatures@0.10.0
+          npm i --no-audit --no-fund esbuild
+          cp ../libghostty/lig-entry.mjs . && npx esbuild lig-entry.mjs --bundle --platform=browser --format=iife --outfile=lig.js --external:fs --external:path --external:os
+          for f in Regular; do curl -fsSL -o jb.ttf https://raw.githubusercontent.com/ghostty-org/ghostty/v1.4.0/src/font/res/JetBrainsMonoNoNF-Regular.ttf; done
+          curl -fsSL -o jbb.ttf https://raw.githubusercontent.com/ghostty-org/ghostty/v1.4.0/src/font/res/JetBrainsMonoNerdFont-Bold.ttf
+          node ../libghostty/gen-sample.mjs
+      - name: 撮る
+        run: |
+          F="-framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO"
+          clang -fobjc-arc -O1 fonts.m -o fonts-web $F
+          ./fonts-web "$PWD/out" "$PWD"
+          K=../libghostty/GhosttyKit.xcframework; LIB=$(find $K -name '*.a'); INC=$(dirname "$(find $K -name ghostty.h | head -1)")
+          clang -fobjc-arc -O1 -DWITH_GHOSTTY -I"$INC" fonts.m "$LIB" -o fonts-ghostty -lc++ $F \
+            -framework Carbon -framework Metal -framework MetalKit -framework QuartzCore -framework CoreText -framework CoreVideo -framework GameController -framework UserNotifications
+          for c in jb menlo; do ./fonts-ghostty "$PWD/out" "$PWD" $c; done
+          for c in U+65E5 U+3042 U+3D; do ./fonts-ghostty +show-face --cp=$c & P=$!; sleep 4; kill $P 2>/dev/null || true; done
+      - name: 写真をログに出す
+        if: always()
+        run: |
+          cd out
+          for f in *.png; do echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done
