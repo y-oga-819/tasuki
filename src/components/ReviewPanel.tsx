@@ -292,9 +292,11 @@ export const ReviewPanel: React.FC = () => {
     async (gateStatus: "approved" | "rejected"): Promise<string> => {
       try {
         // 承認は、今のファイルではなく、押したときに画面に出ていた中身に付ける
-        const shown = shownContents(useDiffStore.getState().diffResult);
-        await api.updateApprovals(shown, gateStatus === "approved");
-        if (gateStatus === "approved") resolveFiles(Object.keys(shown));
+        const { diffResult } = useDiffStore.getState();
+        await api.updateApprovals(shownContents(diffResult), gateStatus === "approved");
+        if (gateStatus === "approved") {
+          resolveFiles(diffResult?.files.map((f) => f.file.path) ?? []);
+        }
         const gatePath = await writeReview(gateStatus);
         setGateStatus(gateStatus);
         return gatePath;
