@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/nicedoc/spec/master/schema/tauri-conf.schema.json",
+  "$schema": "https://schema.tauri.app/config/2",
   "productName": "Tasuki",
   "version": "1.0.0",
   "identifier": "dev.tasuki.app",
