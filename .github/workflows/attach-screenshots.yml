@@ -1,0 +1,54 @@
+name: Attach screenshots
+
+# 撮った写真(artifact)を、PR の説明の「スクリーンショット」の下に貼る。ほかの workflow から呼んで使う。
+#
+#   attach:
+#     needs: shoot                 # PR のコードを動かして撮る job。書き込む権限は渡さない
+#     permissions:
+#       contents: write            # 写真を上げるのに要る
+#       pull-requests: write       # 説明を書き換えるのに要る
+#     uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
+#     with:
+#       pr: 123                    # 省くと、動かした PR に貼る
+on:
+  workflow_call:
+    inputs:
+      pr:
+        description: 貼る先の PR の番号
+        type: number
+        default: 0
+      artifact:
+        description: 写真の入った artifact の名前(中身は PNG だけ)
+        type: string
+        default: screenshots
+
+jobs:
+  attach:
+    name: Attach screenshots
+    # フォークの PR では動かさない
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    # 同じ PR に同時に貼ると、説明を上書きし合う
+    concurrency:
+      group: attach-screenshots-${{ inputs.pr || github.event.pull_request.number }}
+    steps:
+      # 貼るスクリプトだけを、この workflow と同じ版で取り出す。撮った側のコードは動かさない
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/shots
+      - run: node .github/scripts/attach-screenshots.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr || github.event.pull_request.number }}
+          SHOTS_DIR: ${{ runner.temp }}/shots

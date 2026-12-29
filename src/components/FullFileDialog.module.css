@@ -78,3 +78,9 @@
   overflow-y: auto;
   outline: none;
 }
+
+/* 読み込んでいる間と、読めなかったときの文 */
+.message {
+  padding: var(--space-4);
+  color: var(--color-text-secondary);
+}

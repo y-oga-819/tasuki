@@ -1,4 +1,4 @@
-import type { DiffStats, FileDiff, DiffResult, PendingCommit } from "../types";
+import type { DiffStats, FileDiff, DiffResult, FullContents, PendingCommit } from "../types";
 
 // ─── 1. 変更: React の部品(hunk が複数) ─────────────────────────
 
@@ -642,6 +642,8 @@ const lockFile: FileDiff = {
     deletions: 1,
     is_binary: false,
     is_generated: true,
+    content_hash: "mock-lock-new",
+    old_hash: "mock-lock-old",
   },
   hunks: [
     {
@@ -672,6 +674,19 @@ const lockFile: FileDiff = {
   old_content: null,
   new_content: null,
 };
+
+/** package-lock.json の全文。自動生成のファイルなので、ダイアログで開いたときに読む */
+export const mockLockFileContents: FullContents = (() => {
+  const [hunk] = lockFile.hunks;
+  const before = Array.from({ length: hunk.new_start - 1 }, (_, i) =>
+    i === 0 ? "{" : `    "package-${i}": { "version": "1.${i}.0" },`,
+  );
+  const side = (removed: string) => {
+    const shown = hunk.lines.filter((line) => line.origin !== removed);
+    return [...before, ...shown.map((line) => line.content), ""].join("\n");
+  };
+  return { old_content: side("+"), new_content: side("-") };
+})();
 
 // ─── 組み立て ────────────────────────────────────────────────────────────
 
