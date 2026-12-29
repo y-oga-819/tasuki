@@ -160,7 +160,7 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 | `load_review` | `head_sha`, `source_type` | `string?` | 保存済みレビューセッションを読み込み |
 | `list_design_docs` | - | `string[]` | `~/.claude/designs/{repo}/` 内の設計書一覧を取得 |
 | `read_design_doc` | `filename` | `string` | 設計書の内容を読み取り（パストラバーサル検証付き） |
-| `write_commit_gate` | `status`, `diff_hash`, `resolved_comments`, `resolved_doc_comments` | `void` | コミットゲートファイルを書き込み |
+| `write_commit_gate` | `status`, `threads`, `doc_threads` | `string` | コミットゲートファイルを書き込み |
 | `read_commit_gate` | - | `string?` | コミットゲートファイルを読み込み |
 | `clear_commit_gate` | - | `void` | コミットゲートファイルを削除 |
 | `update_approvals` | `shown`, `approved` | `void` | 画面に出ていた中身を承認する、または承認を外す（`.git/tasuki/approvals.json`） |
@@ -415,17 +415,14 @@ ReviewSession
 
 ```
 CommitGateData
-├── version: number                  # スキーマバージョン（現在: 2）
+├── version: number                  # スキーマバージョン（現在: 3）
 ├── status: "approved" | "rejected"
 ├── timestamp: string                # RFC 3339
-├── repository: string
-├── branch: string
-├── diff_hash: string                # diff ハッシュ（変更検知用）
-├── resolved_comments: [...]         # 解決済みコードコメント
-└── resolved_doc_comments: [...]     # 解決済みドキュメントコメント
+├── threads: [...]                   # コードへの指摘と返信
+└── doc_threads: [...]               # ドキュメントへの指摘
 ```
 
-ゲートファイルの保存先: `/tmp/tasuki/{repo}/{branch}/review.json`
+ゲートファイルの保存先: `.git/tasuki/review.json`（worktree では、その worktree の git ディレクトリの中）
 
 ### 止めたコミット
 

@@ -82,4 +82,4 @@ Review Panelの **Copy All** をクリック。Markdown形式で出力：
 
 - コメントの状態に関係なくいつでも可能
 - コミットをブロックし、画面に出ているファイルの承認を取り消す
-- コメントを`/tmp/tasuki/{repo}/{branch}/review.json`に書き出す
+- コメントを`.git/tasuki/review.json`に書き出す
