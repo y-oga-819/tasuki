@@ -48,6 +48,56 @@ test.describe("UX1: 差分レビュー", () => {
     await expect(splitBtn).toHaveClass(/active/);
   });
 
+  test("変更の前後に出る行は、git の差分と同じ", async ({ page }) => {
+    // 20 行のうち 10 行目を変えたファイル。git は前後 3 行ずつの、7〜13 行目を差分に入れる
+    await page.evaluate(() => {
+      const text = (n: number) => `const value${n} = ${n};\n`;
+      const contents = (line10: string) =>
+        Array.from({ length: 20 }, (_, i) => (i === 9 ? line10 : text(i + 1))).join("");
+      const same = (n: number) => ({ origin: " ", old_lineno: n, new_lineno: n, content: text(n) });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setDiffResult({
+        files: [
+          {
+            file: {
+              path: "src/values.ts",
+              old_path: null,
+              status: "modified",
+              additions: 1,
+              deletions: 1,
+              is_binary: false,
+              is_generated: false,
+            },
+            hunks: [
+              {
+                header: "@@ -7,7 +7,7 @@",
+                old_start: 7,
+                old_lines: 7,
+                new_start: 7,
+                new_lines: 7,
+                lines: [
+                  ...[7, 8, 9].map(same),
+                  { origin: "-", old_lineno: 10, new_lineno: null, content: "before\n" },
+                  { origin: "+", old_lineno: null, new_lineno: 10, content: "after\n" },
+                  ...[11, 12, 13].map(same),
+                ],
+              },
+            ],
+            old_content: contents("before\n"),
+            new_content: contents("after\n"),
+          },
+        ],
+        stats: { files_changed: 1, additions: 1, deletions: 1 },
+      });
+    });
+
+    const newSide = page.locator("code[data-additions] [data-line]");
+    await expect(newSide.filter({ hasText: "after" })).toBeVisible();
+    expect(await newSide.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-line")))).toEqual(
+      ["7", "8", "9", "10", "11", "12", "13"],
+    );
+  });
+
   test("ファイルが変わったあとに更新すると、新しい中身が表示される", async ({ page }) => {
     const filePath = "src/components/DiffViewer.tsx";
     const diff = page.locator(`[data-file-path="${filePath}"]`);
