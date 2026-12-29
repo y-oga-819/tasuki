@@ -180,19 +180,25 @@ test.describe("UX2: 行コメント", () => {
     ).toBeVisible();
   });
 
-  test("承認すると、画面に出ているファイルへのコメントがまとめて解決になる", async ({ page }) => {
-    await addCommentViaStore(page, {
-      filePath: "src/components/DiffViewer.tsx",
-      lineStart: 12,
-      lineEnd: 12,
-      body: "直してください",
-    });
+  test("直ったコメントは 1 件ずつ解決でき、承認すると残りもまとめて解決になる", async ({ page }) => {
+    for (const body of ["直してください", "ここも直してください"]) {
+      await addCommentViaStore(page, {
+        filePath: "src/components/DiffViewer.tsx",
+        lineStart: 12,
+        lineEnd: 12,
+        body,
+      });
+    }
     await page.getByRole("tab", { name: "Review" }).click();
     const panel = page.getByLabel("Side panel");
+    await expect(panel.getByText("Unresolved: 2 (2 without a reply)")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Resolve", exact: true }).first().click();
     await expect(panel.getByText("Unresolved: 1 (1 without a reply)")).toBeVisible();
+    await expect(panel.getByText("Resolved (1)")).toBeVisible();
 
     await panel.getByRole("button", { name: "Approve" }).click();
-    await expect(panel.getByText("Resolved (1)")).toBeVisible();
+    await expect(panel.getByText("Resolved (2)")).toBeVisible();
     await expect(panel.getByText("All threads resolved")).toBeVisible();
   });
 });

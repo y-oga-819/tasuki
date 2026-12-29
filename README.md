@@ -17,8 +17,8 @@ Claude Code が変更する → Tasuki で差分と設計書を見る → Approv
 ## 主な機能
 
 - **差分**: Split / Unified、折り返し、差分の中の検索（Cmd/Ctrl+F）。すべての変更、ステージ済み、未ステージを切り替えられる
-- **コメント**: 行や範囲に付け、返信できる。Copy All でレビュー全体を `ファイル:L行番号` の形でコピーできる
-- **Approve / Reject**: Approve すると、そのファイルへのコメントがまとめて解決になる。[cmux](https://github.com/manaflow-ai/cmux) の中で起動すると、結果が Claude Code に自動で送られる
+- **コメント**: 行や範囲に付け、返信し、解決できる。Copy All でレビュー全体を `ファイル:L行番号` の形でコピーできる
+- **Approve / Reject**: Approve すると、そのファイルに残っているコメントがまとめて解決になる。[cmux](https://github.com/manaflow-ai/cmux) の中で起動すると、結果が Claude Code に自動で送られる
 - **コミットゲート**: 承認していない変更を、Claude Code がコミットできないようにする
 - **設計書**: リポジトリの Markdown と HTML、`~/.claude/designs/{リポジトリ名}/` の設計書、追加したフォルダの文書を表示する。Mermaid の図と目次も出る
 - **Inspector**: 変わった関数の、呼び出し元と呼び出し先を表示する。TypeScript、Rust、Python、Go、PHP に対応し、それぞれの言語サーバーが必要
