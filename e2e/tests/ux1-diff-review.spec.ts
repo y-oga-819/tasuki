@@ -10,6 +10,46 @@ import type { Page } from "@playwright/test";
 const currentMatchText = (page: Page) =>
   page.evaluate(() => [...(CSS.highlights.get("diff-search-current") ?? [])].join(""));
 
+/** 60 行を足したファイルを、いくつも並べた差分に替える。どのファイルにも sharedWord が 1 つある */
+const showGeneratedDiff = (page: Page, fileCount: number) =>
+  page.evaluate((fileCount) => {
+    const text = (i: number) => (i === 30 ? "const sharedWord = 1;" : `const value${i} = ${i};`);
+    const lines = Array.from({ length: 60 }, (_, i) => text(i + 1));
+    const files = Array.from({ length: fileCount }, (_, f) => ({
+      file: {
+        path: `src/file${f}.ts`,
+        old_path: null,
+        status: "added",
+        additions: lines.length,
+        deletions: 0,
+        is_binary: false,
+        is_generated: false,
+      },
+      hunks: [
+        {
+          header: `@@ -0,0 +1,${lines.length} @@`,
+          old_start: 0,
+          old_lines: 0,
+          new_start: 1,
+          new_lines: lines.length,
+          lines: lines.map((content, i) => ({
+            origin: "+",
+            old_lineno: null,
+            new_lineno: i + 1,
+            content,
+          })),
+        },
+      ],
+      old_content: null,
+      new_content: `${lines.join("\n")}\n`,
+    }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).__zustandStore.getState().setDiffResult({
+      files,
+      stats: { files_changed: fileCount, additions: fileCount * lines.length, deletions: 0 },
+    });
+  }, fileCount);
+
 test.describe("UX1: 差分レビュー", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
@@ -75,9 +115,13 @@ test.describe("UX1: 差分レビュー", () => {
   });
 
   test("検索は、まだ描いていないファイルと、色分けをまたぐ文字も見つける", async ({ page }) => {
-    // 下のほうのファイルは、近くまでスクロールするまで描かれない
+    // 下のほうのファイルは、近くまでスクロールするまで描かれない。折りたたみもしておく
     const docs = page.locator('[data-file-path="docs/USAGE_EXAMPLES.md"]').first();
     await expect(docs.locator("[data-line]")).toHaveCount(0);
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().toggleFileCollapse("docs/USAGE_EXAMPLES.md");
+    });
 
     await page.keyboard.press("Control+f");
     const input = page.getByPlaceholder("Search in diff...");
@@ -95,5 +139,25 @@ test.describe("UX1: 差分レビュー", () => {
 
     await input.fill("no such text");
     await expect(page.getByText("No results")).toBeVisible();
+  });
+
+  test("たくさんのファイルで見つかっても、検索で描くのは移動した先だけ", async ({ page }) => {
+    const fileCount = 60;
+    await showGeneratedDiff(page, fileCount);
+    const drawn = page.locator("diffs-container");
+    await expect(drawn.first()).toBeVisible();
+
+    await page.keyboard.press("Control+f");
+    const input = page.getByPlaceholder("Search in diff...");
+    await input.fill("sharedWord");
+    await expect(page.getByText(`1/${fileCount}`, { exact: true })).toBeVisible();
+
+    // 前へ戻ると、いちばん下のファイルへ移動する
+    await input.press("Shift+Enter");
+    await expect(page.getByText(`${fileCount}/${fileCount}`, { exact: true })).toBeVisible();
+    const last = page.locator(`[data-file-path="src/file${fileCount - 1}.ts"]`).first();
+    await expect(last.getByText("sharedWord")).toBeInViewport();
+    await expect.poll(() => currentMatchText(page)).toBe("sharedWord");
+    expect(await drawn.count()).toBeLessThan(fileCount / 2);
   });
 });

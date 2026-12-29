@@ -1,265 +1,118 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useEditorStore } from "../store/editorStore";
-import { findInPieces } from "../utils/diff-search";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useUiStore } from "../store/uiStore";
+import type { DiffResult } from "../types";
+import { searchDiff, type SearchMatch } from "../utils/diff-search";
+import { clearMatches, diffRoots, paintMatches } from "../utils/diff-search-highlight";
 import s from "./DiffSearchBar.module.css";
 
-const highlightsSupported =
-  typeof CSS !== "undefined" &&
-  "highlights" in CSS &&
-  typeof Highlight !== "undefined";
-
-const HIGHLIGHT_CSS = `
-::highlight(diff-search) { background-color: rgba(255, 200, 0, 0.35); }
-::highlight(diff-search-current) { background-color: rgba(255, 150, 0, 0.6); }
-`;
-
-/** すべての文字のノードを集める。open な Shadow DOM の中もたどる */
-function collectTextNodes(root: Node): Text[] {
-  const nodes: Text[] = [];
-  function walk(node: Node) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      nodes.push(node as Text);
-      return;
-    }
-    if (node instanceof Element && node.shadowRoot) {
-      walk(node.shadowRoot);
-    }
-    let child = node.firstChild;
-    while (child) {
-      walk(child);
-      child = child.nextSibling;
-    }
-  }
-  walk(root);
-  return nodes;
-}
-
-/** コードの行は 1 行分をまとめ、ほかの文字は 1 つずつの組にする */
-function groupByLine(nodes: Text[]): Text[][] {
-  const groups: Text[][] = [];
-  let currentLine: Element | null = null;
-  for (const node of nodes) {
-    const line = node.parentElement?.closest("[data-line]") ?? null;
-    if (line && line === currentLine) groups[groups.length - 1].push(node);
-    else groups.push([node]);
-    currentLine = line;
-  }
-  return groups;
-}
+/** 打っている途中の文字で、ファイルを次々に描かないように待つ時間 */
+const REVEAL_DELAY_MS = 150;
+/** 差分の中身が変わってから、色を付け直すまでの時間。続けて変わる分をまとめる */
+const REPAINT_DELAY_MS = 100;
+/** 描いたファイルの高さが決まるまで、見つけた所を画面の中に保つ時間 */
+const JUMP_MS = 1500;
 
 /** 差分の中身が描き変わったか。行番号の欄は、マウスを動かすだけで変わるので見ない */
 function isContentChange({ target }: MutationRecord): boolean {
   return !(target instanceof Element && target.closest("[data-gutter]"));
 }
 
-/** 中身が変わってから探し直すまでの時間。続けて変わる分をまとめる */
-const RESEARCH_DELAY_MS = 100;
-
-/** Shadow DOM の中にも検索の色が付くように、::highlight() のスタイルを入れる */
-const styledRoots = new WeakSet<ShadowRoot>();
-function ensureShadowHighlightStyles(root: Node) {
-  if (root instanceof Element && root.shadowRoot && !styledRoots.has(root.shadowRoot)) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(HIGHLIGHT_CSS);
-    root.shadowRoot.adoptedStyleSheets = [
-      ...root.shadowRoot.adoptedStyleSheets,
-      sheet,
-    ];
-    styledRoots.add(root.shadowRoot);
-  }
-  let child = root.firstChild;
-  while (child) {
-    if (child instanceof Element) ensureShadowHighlightStyles(child);
-    child = child.nextSibling;
+function scrollToRange(container: Element, range: Range) {
+  const rangeRect = range.getBoundingClientRect();
+  const containerRect = container.getBoundingClientRect();
+  if (rangeRect.top < containerRect.top || rangeRect.bottom > containerRect.bottom) {
+    container.scrollTop += rangeRect.top - containerRect.top - containerRect.height / 3;
   }
 }
 
 interface DiffSearchBarProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  diffResult: DiffResult | null;
+  /** 見つけた所のファイルを、描いて開いてもらう */
+  onReveal: (filePath: string) => void;
   onClose: () => void;
 }
 
 export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
   scrollContainerRef,
+  diffResult,
+  onReveal,
   onClose,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
-  // 検索する文字を含むファイルを AllFileDiffs が描けるように、ストアに置く
-  const query = useEditorStore((s) => s.searchQuery);
-  const setQuery = useEditorStore((s) => s.setSearchQuery);
-  const [matchCount, setMatchCount] = useState(0);
-  const [currentIndex, setCurrentIndex] = useState(-1);
-  const rangesRef = useRef<Range[]>([]);
+  const [query, setQuery] = useState("");
+  const [index, setIndex] = useState(0);
+  const expandUnchanged = useUiStore((s) => s.expandUnchanged);
 
-  const clearHighlights = useCallback(() => {
-    if (!highlightsSupported) return;
-    CSS.highlights!.delete("diff-search");
-    CSS.highlights!.delete("diff-search-current");
-  }, []);
-
-  const applyHighlights = useCallback(
-    (ranges: Range[], index: number) => {
-      if (!highlightsSupported || ranges.length === 0) return;
-      CSS.highlights!.set("diff-search", new Highlight(...ranges));
-      if (index >= 0 && index < ranges.length) {
-        CSS.highlights!.set(
-          "diff-search-current",
-          new Highlight(ranges[index]),
-        );
-      }
-    },
-    [],
+  const matches = useMemo(
+    () => searchDiff(diffResult, query, expandUnchanged),
+    [diffResult, query, expandUnchanged],
   );
+  const currentIndex = Math.min(index, matches.length - 1);
+  const current: SearchMatch | undefined = matches[currentIndex];
 
-  const findMatches = useCallback(
-    (q: string): Range[] => {
-      if (!q || !scrollContainerRef.current) return [];
-      ensureShadowHighlightStyles(scrollContainerRef.current);
-      const ranges: Range[] = [];
-      for (const nodes of groupByLine(collectTextNodes(scrollContainerRef.current))) {
-        for (const { start, end } of findInPieces(nodes.map((n) => n.data), q)) {
-          const range = new Range();
-          range.setStart(nodes[start.piece], start.offset);
-          range.setEnd(nodes[end.piece], end.offset);
-          ranges.push(range);
-        }
-      }
-      return ranges;
-    },
-    [scrollContainerRef],
-  );
-
-  const scrollToRange = useCallback(
-    (range: Range) => {
-      const container = scrollContainerRef.current;
-      if (!container) return;
-      const rangeRect = range.getBoundingClientRect();
-      const containerRect = container.getBoundingClientRect();
-      if (
-        rangeRect.top < containerRect.top ||
-        rangeRect.bottom > containerRect.bottom
-      ) {
-        container.scrollTop +=
-          rangeRect.top - containerRect.top - containerRect.height / 3;
-      }
-    },
-    [scrollContainerRef],
-  );
-
-  const doSearch = useCallback(
-    (q: string) => {
-      clearHighlights();
-      const ranges = findMatches(q);
-      rangesRef.current = ranges;
-      setMatchCount(ranges.length);
-      if (ranges.length > 0) {
-        setCurrentIndex(0);
-        applyHighlights(ranges, 0);
-        scrollToRange(ranges[0]);
-      } else {
-        setCurrentIndex(-1);
-      }
-    },
-    [clearHighlights, findMatches, applyHighlights, scrollToRange],
-  );
-
-  // 検索したあとに描かれたファイルや、色分けで作り直された行も探し直す
+  // 今いる所へ移動し、描いてある分に色を付ける。
+  // 行はあとから描かれ、色分けでも作り直されるので、中身が変わるたびに付け直す
   useEffect(() => {
     const container = scrollContainerRef.current;
-    if (!query || !container) return;
+    if (!container || !current) {
+      clearMatches();
+      return;
+    }
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let jumping = true;
+    let found = false;
+    let repaintTimer: ReturnType<typeof setTimeout> | undefined;
     const watched = new WeakSet<Node>();
     const observer = new MutationObserver((records) => {
-      if (records.some(isContentChange)) scheduleSearch();
+      if (!records.some(isContentChange)) return;
+      repaintTimer ??= setTimeout(() => {
+        repaintTimer = undefined;
+        paint();
+      }, REPAINT_DELAY_MS);
     });
 
-    // 描き直しが続いても待ち続けないように、予約があれば延ばさない
-    function scheduleSearch() {
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        searchAgain();
-      }, RESEARCH_DELAY_MS);
-    }
-
-    /** 新しく描かれたファイルの Shadow DOM も、変化を見る対象に足す */
-    function watch(root: HTMLElement) {
-      const shadowRoots = [...root.querySelectorAll("*")].flatMap((el) => el.shadowRoot ?? []);
-      for (const node of [root, ...shadowRoots]) {
-        if (watched.has(node)) continue;
-        watched.add(node);
-        observer.observe(node, { childList: true, subtree: true });
+    function paint() {
+      if (!container || !current) return;
+      for (const root of [container, ...diffRoots(container)]) {
+        if (watched.has(root)) continue;
+        watched.add(root);
+        observer.observe(root, { childList: true, subtree: true });
       }
+      const range = paintMatches(container, matches, current);
+      if (range) found = true;
+      if (range && jumping) scrollToRange(container, range);
     }
 
-    function searchAgain() {
-      if (!container) return;
-      watch(container);
-      if (rangesRef.current.length === 0) {
-        doSearch(query);
-        return;
-      }
-      // 見ている位置を動かさないように、番号だけを保って色を付け直す
-      const ranges = findMatches(query);
-      rangesRef.current = ranges;
-      setMatchCount(ranges.length);
-      clearHighlights();
-      setCurrentIndex((prev) => {
-        const next = Math.min(prev, ranges.length - 1);
-        applyHighlights(ranges, next);
-        return next;
-      });
-    }
+    paint();
+    const revealTimer = setTimeout(() => onReveal(current.filePath), REVEAL_DELAY_MS);
+    const jumpTimer = setTimeout(() => {
+      jumping = false;
+      if (found) return;
+      // 行が見つからなければ、せめてファイルの先頭まで移動する
+      container
+        .querySelector(`[data-file-path="${CSS.escape(current.filePath)}"]`)
+        ?.scrollIntoView({ block: "start" });
+    }, JUMP_MS);
 
-    watch(container);
-    // 変化を見始める前に描かれた分もあるので、1 度は探し直す
-    scheduleSearch();
     return () => {
-      clearTimeout(timer);
+      clearTimeout(repaintTimer);
+      clearTimeout(revealTimer);
+      clearTimeout(jumpTimer);
       observer.disconnect();
     };
-  }, [query, scrollContainerRef, doSearch, findMatches, clearHighlights, applyHighlights]);
+  }, [matches, current, onReveal, scrollContainerRef]);
 
-  const navigate = useCallback(
-    (direction: "next" | "prev") => {
-      const ranges = rangesRef.current;
-      if (ranges.length === 0) return;
-      setCurrentIndex((prev) => {
-        const next =
-          direction === "next"
-            ? (prev + 1) % ranges.length
-            : (prev - 1 + ranges.length) % ranges.length;
-        if (highlightsSupported) {
-          CSS.highlights!.delete("diff-search-current");
-          CSS.highlights!.set(
-            "diff-search-current",
-            new Highlight(ranges[next]),
-          );
-        }
-        scrollToRange(ranges[next]);
-        return next;
-      });
-    },
-    [scrollToRange],
-  );
-
-  const handleClose = useCallback(() => {
-    clearHighlights();
-    rangesRef.current = [];
-    onClose();
-  }, [clearHighlights, onClose]);
+  const navigate = (step: 1 | -1) => {
+    if (matches.length === 0) return;
+    setIndex((currentIndex + step + matches.length) % matches.length);
+  };
 
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
+    return clearMatches;
   }, []);
-
-  useEffect(() => {
-    return () => {
-      clearHighlights();
-      setQuery("");
-    };
-  }, [clearHighlights, setQuery]);
 
   return (
     <div className={s.bar}>
@@ -271,44 +124,44 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          doSearch(e.target.value);
+          setIndex(0);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
-            navigate(e.shiftKey ? "prev" : "next");
+            navigate(e.shiftKey ? -1 : 1);
           }
           if (e.key === "Escape") {
-            handleClose();
+            onClose();
           }
         }}
       />
       {query && (
         <span className={s.count}>
-          {matchCount > 0
-            ? `${currentIndex + 1}/${matchCount}`
+          {matches.length > 0
+            ? `${currentIndex + 1}/${matches.length}`
             : "No results"}
         </span>
       )}
       <button
         className={s.btn}
         title="Previous (Shift+Enter)"
-        onClick={() => navigate("prev")}
-        disabled={matchCount === 0}
+        onClick={() => navigate(-1)}
+        disabled={matches.length === 0}
       >
         &#x25B2;
       </button>
       <button
         className={s.btn}
         title="Next (Enter)"
-        onClick={() => navigate("next")}
-        disabled={matchCount === 0}
+        onClick={() => navigate(1)}
+        disabled={matches.length === 0}
       >
         &#x25BC;
       </button>
       <button
         className={s.closeBtn}
         title="Close (Escape)"
-        onClick={handleClose}
+        onClick={onClose}
       >
         &#x2715;
       </button>
