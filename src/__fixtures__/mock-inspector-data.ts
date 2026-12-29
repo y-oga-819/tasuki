@@ -270,6 +270,20 @@ export const mockIncomingCalls: Record<string, CallHierarchyCall[]> = {
  */
 export const mockInspectorResults: MethodInspectionResult[] = [
   {
+    name: "DiffViewer",
+    file_path: "src/components/DiffViewer.tsx",
+    start_line: 6,
+    end_line: 45,
+    // 中の関数に入らない、変わった行
+    changed_lines: [23, 28],
+    change_type: "modified",
+    definition_code: mockSourceFiles["src/components/DiffViewer.tsx"].split("\n").slice(6, 46).join("\n"),
+    callers: mockIncomingCalls["src/components/DiffViewer.tsx"],
+    callees: [],
+    hover_info: "function DiffViewer(): JSX.Element",
+    used_by: [],
+  },
+  {
     name: "handleLineSelect",
     file_path: "src/components/DiffViewer.tsx",
     start_line: 13,
@@ -294,7 +308,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     ],
     callees: [],
     hover_info: "const handleLineSelect: (file: string, line: number) => void",
-    used_by: [],
+    // DiffViewer が FileSection に渡している
+    used_by: [{ method_index: 0, lines: [37] }],
   },
   {
     name: "handleCommentSubmit",
@@ -332,7 +347,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
       },
     ],
     hover_info: "const handleCommentSubmit: (body: string) => void",
-    used_by: [],
+    // DiffViewer が CommentForm に渡している
+    used_by: [{ method_index: 0, lines: [41] }],
   },
   {
     name: "handleCopyComment",
@@ -387,7 +403,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     callees: [],
     hover_info: "function formatLineRange(start: number, end: number): string",
     // handleCommentSubmit の中で使っている
-    used_by: [{ method_index: 1, lines: [19] }],
+    used_by: [{ method_index: 2, lines: [19] }],
   },
   {
     name: "formatFilePath",

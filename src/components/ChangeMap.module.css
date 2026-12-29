@@ -1,0 +1,88 @@
+/* ChangeMap — 変わった関数どうしのつながりの図 */
+
+.map {
+  flex-shrink: 0;
+  max-height: 45%;
+  /* 縦のスクロールバーが出たり消えたりすると、幅が変わって図を描き直し続ける */
+  overflow: auto scroll;
+  background: var(--color-bg-primary);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+
+/* 幅が余るときは、図を真ん中に置く */
+.canvas {
+  position: relative;
+  margin: 0 auto;
+}
+
+.edges {
+  position: absolute;
+  inset: 0;
+}
+
+.edge,
+.edgeActive {
+  fill: none;
+  stroke: var(--color-text-tertiary);
+  stroke-width: 1.2;
+}
+
+.edgeActive {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.arrow {
+  fill: var(--color-text-tertiary);
+}
+
+.arrowActive {
+  fill: var(--color-accent);
+}
+
+.box {
+  position: absolute;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.box:hover {
+  background: var(--color-bg-overlay);
+}
+
+.added {
+  border-color: var(--color-added);
+}
+
+.modified {
+  border-color: var(--color-modified);
+}
+
+.deleted {
+  border-color: var(--color-deleted);
+}
+
+.near {
+  background: var(--color-selected-bg);
+}
+
+.box[aria-current="true"] {
+  background: var(--color-accent);
+  color: var(--color-bg-primary);
+}
+
+.unlinked {
+  position: absolute;
+  left: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}

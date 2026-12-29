@@ -3,8 +3,8 @@
 .panel {
   height: 100%;
   background: var(--color-bg-secondary);
-  overflow-y: auto;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .header {
@@ -13,10 +13,7 @@
   justify-content: space-between;
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--color-border-secondary);
-  position: sticky;
-  top: 0;
-  background: var(--color-bg-secondary);
-  z-index: 1;
+  flex-shrink: 0;
 }
 
 .title {
@@ -31,6 +28,7 @@
 }
 
 .progressBar {
+  flex-shrink: 0;
   height: 3px;
   background: var(--color-border-secondary);
   overflow: hidden;
@@ -42,7 +40,11 @@
   transition: width 0.3s ease;
 }
 
+/* 図を上に残したまま、カードだけを動かす */
 .cardList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: var(--space-2);
   display: flex;
   flex-direction: column;
@@ -54,6 +56,13 @@
   border-radius: 6px;
   background: var(--color-bg-primary);
   overflow: hidden;
+  /* 並びが縦に長いとき、カードが縮んで中身が隠れるのを防ぐ */
+  flex-shrink: 0;
+}
+
+.cardSelected {
+  composes: card;
+  border-color: var(--color-accent);
 }
 
 .cardHeader {
