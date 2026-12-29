@@ -4,7 +4,7 @@ import { useReviewStore } from "../store/reviewStore";
 import { formatReviewPrompt, formatSingleComment } from "../utils/format-review";
 import { copyToClipboard, sendToClaudeCode, exitApp } from "../utils/tauri-api";
 import * as api from "../utils/tauri-api";
-import { writeReview } from "../utils/review-file";
+import { withdrawApproval, writeReview } from "../utils/review-file";
 import { shownContents } from "../utils/shown-contents";
 import type { ReviewThread, DocComment } from "../types";
 import s from "./ReviewPanel.module.css";
@@ -15,7 +15,7 @@ const ThreadCard: React.FC<{
   thread: ReviewThread;
   onCopy: (thread: ReviewThread) => void;
 }> = ({ thread, onCopy }) => {
-  const { addReply, resolveThread, removeThread } = useReviewStore();
+  const { addReply, removeThread } = useReviewStore();
   const [replyText, setReplyText] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -37,14 +37,6 @@ const ThreadCard: React.FC<{
   const handleReply = () => {
     if (!replyText.trim()) return;
     addReply(c.id, replyText.trim());
-    setReplyText("");
-  };
-
-  const handleResolve = () => {
-    if (replyText.trim()) {
-      addReply(c.id, replyText.trim());
-    }
-    resolveThread(c.id);
     setReplyText("");
   };
 
@@ -132,12 +124,6 @@ const ThreadCard: React.FC<{
           >
             Reply
           </button>
-          <button
-            className="btn btn-primary btn-xs"
-            onClick={handleResolve}
-          >
-            Resolve
-          </button>
         </div>
       </div>
     </li>
@@ -162,7 +148,12 @@ const ResolvedThreadCard: React.FC<{
         </span>
         <button
           className="btn-icon"
-          onClick={() => unresolveThread(c.id)}
+          onClick={() => {
+            unresolveThread(c.id);
+            withdrawApproval(c.file_path).catch((err) =>
+              console.error("Failed to withdraw approval:", err),
+            );
+          }}
           title="Reopen thread"
         >
           {"\u21A9"}
@@ -252,6 +243,8 @@ export const ReviewPanel: React.FC = () => {
     setGateStatus,
     getAllThreads,
     threads,
+    resolveFiles,
+    reopenLastResolved,
   } = useReviewStore();
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- threads が変わったら計算し直す
@@ -277,7 +270,10 @@ export const ReviewPanel: React.FC = () => {
     return unresolvedThreads.length + unresolvedDoc;
   }, [unresolvedThreads, docComments]);
 
-  const canApprove = unresolvedCount === 0;
+  // 最後に書いたのが人なら、Claude Code の返事を待っている
+  const waitingCount = unresolvedThreads.filter(
+    (t) => (t.replies.at(-1) ?? t.root).author === "human",
+  ).length;
 
   const handleCopyAll = useCallback(async () => {
     const prompt = formatReviewPrompt(allThreads, docComments, status);
@@ -298,6 +294,7 @@ export const ReviewPanel: React.FC = () => {
         // 承認は、今のファイルではなく、押したときに画面に出ていた中身に付ける
         const shown = shownContents(useDiffStore.getState().diffResult);
         await api.updateApprovals(shown, gateStatus === "approved");
+        if (gateStatus === "approved") resolveFiles(Object.keys(shown));
         const gatePath = await writeReview(gateStatus);
         setGateStatus(gateStatus);
         return gatePath;
@@ -306,7 +303,7 @@ export const ReviewPanel: React.FC = () => {
         return "";
       }
     },
-    [setGateStatus],
+    [setGateStatus, resolveFiles],
   );
 
   const notifyClaudeCode = useCallback(
@@ -334,6 +331,7 @@ export const ReviewPanel: React.FC = () => {
       try {
         await api.updateApprovals(shownContents(useDiffStore.getState().diffResult), false);
       } catch { /* 失敗しても、画面の状態は戻す */ }
+      reopenLastResolved();
       setStatus(null);
       setGateStatus("none");
     } else {
@@ -342,7 +340,7 @@ export const ReviewPanel: React.FC = () => {
       setStatus("approved");
       await notifyClaudeCode("approveです。コミットしてください。", setApproveLabel, "Approve");
     }
-  }, [status, setStatus, writeGate, setGateStatus, notifyClaudeCode]);
+  }, [status, setStatus, writeGate, setGateStatus, notifyClaudeCode, reopenLastResolved]);
 
   const handleReject = useCallback(async () => {
     if (status === "rejected") {
@@ -443,7 +441,8 @@ export const ReviewPanel: React.FC = () => {
           {totalCount > 0 && (
             unresolvedCount > 0 ? (
               <span className={s.unresolvedCount}>
-                Unresolved: {unresolvedCount} {unresolvedCount === 1 ? "thread" : "threads"}
+                Unresolved: {unresolvedCount}
+                {waitingCount > 0 && ` (${waitingCount} without a reply)`}
               </span>
             ) : (
               <span className={s.allResolved}>
@@ -456,8 +455,7 @@ export const ReviewPanel: React.FC = () => {
           <button
             className={`btn ${s.verdictBtn} ${status === "approved" ? s.verdictBtnActive : ""}`}
             onClick={handleApprove}
-            disabled={!canApprove}
-            title={!canApprove ? "Resolve all threads before approving" : ""}
+            title="Approve the shown files and resolve their comments"
           >
             {approveLabel}
           </button>

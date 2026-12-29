@@ -179,4 +179,20 @@ test.describe("UX2: 行コメント", () => {
       page.getByRole("complementary", { name: "Review" }),
     ).toBeVisible();
   });
+
+  test("承認すると、画面に出ているファイルへのコメントがまとめて解決になる", async ({ page }) => {
+    await addCommentViaStore(page, {
+      filePath: "src/components/DiffViewer.tsx",
+      lineStart: 12,
+      lineEnd: 12,
+      body: "直してください",
+    });
+    await page.getByRole("tab", { name: "Review" }).click();
+    const panel = page.getByLabel("Side panel");
+    await expect(panel.getByText("Unresolved: 1 (1 without a reply)")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Approve" }).click();
+    await expect(panel.getByText("Resolved (1)")).toBeVisible();
+    await expect(panel.getByText("All threads resolved")).toBeVisible();
+  });
 });

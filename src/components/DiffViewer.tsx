@@ -18,6 +18,7 @@ const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, ReviewThread } from "../types";
 import { getCodeSnippet, toPierreDiff } from "../utils/diff-utils";
+import { withdrawApproval } from "../utils/review-file";
 
 // --- 変更の種類のアイコン(@pierre/diffs のもの) ---
 
@@ -144,6 +145,9 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
                 created_at: Date.now(),
                 author: "human",
               });
+              withdrawApproval(filePath).catch((err) =>
+                console.error("Failed to withdraw approval:", err),
+              );
               setCommentFormTarget(null);
               setLineSelection(null);
             }}
