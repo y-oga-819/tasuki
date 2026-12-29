@@ -236,8 +236,13 @@ export class TerminalManager {
       fitAddon.fit();
       if (!this.spawned) {
         try {
-          await api.spawnTerminal(term.cols, term.rows);
+          const { cols, rows } = term;
+          await api.spawnTerminal(cols, rows);
           this.spawned = true;
+          // 起動を待つ間に大きさが変わっていたら、知らせ直す
+          if (term.cols !== cols || term.rows !== rows) {
+            api.resizeTerminal(term.cols, term.rows).catch(() => {});
+          }
         } catch (err) {
           term.writeln(`\x1b[31mFailed to spawn terminal: ${err}\x1b[0m`);
         }

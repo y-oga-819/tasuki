@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import "@xterm/xterm/css/xterm.css";
 import { useTerminalManager } from "./TerminalManagerContext";
+import { whenSettled } from "../utils/settled";
 import s from "./Terminal.module.css";
+
+/** 幅や高さの変化が止まったとみなすまでの時間(ミリ秒) */
+const RESIZE_SETTLE_MS = 100;
 
 export const TerminalPanel: React.FC<{ visible: boolean }> = ({ visible }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -49,14 +53,18 @@ export const TerminalPanel: React.FC<{ visible: boolean }> = ({ visible }) => {
     }
   }, [visible, manager]);
 
-  // ResizeObserver for container size changes
+  // 枠の大きさが変わったら、動きが止まってから 1 回だけ合わせる。
+  // Claude Code は幅が変わるたびに描き直し、前の画面が履歴に残る。
+  // ドラッグの間ずっと合わせ続けると、折り返した線が履歴にたまる。
   useEffect(() => {
-    if (!containerRef.current) return;
-    const observer = new ResizeObserver(() => {
-      if (visible) manager.fit();
-    });
+    if (!visible || !containerRef.current) return;
+    const fit = whenSettled(() => manager.fit(), RESIZE_SETTLE_MS);
+    const observer = new ResizeObserver(fit.schedule);
     observer.observe(containerRef.current);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      fit.cancel();
+    };
   }, [visible, manager]);
 
   const closeSearch = useCallback(() => {
