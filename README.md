@@ -16,7 +16,7 @@ Claude Code が変更する → Tasuki で差分と設計書を見る → Approv
 
 ## 主な機能
 
-- **差分**: Split / Unified、折り返し、差分の中の検索（Cmd/Ctrl+F）。すべての変更、ステージ済み、未ステージを切り替えられる
+- **差分**: Split / Unified、折り返し、差分の中の検索（Cmd/Ctrl+F）。次のコミットに入る変更だけ、まだ承認していない変更だけにも絞れる
 - **コメント**: 行や範囲に付け、返信し、解決できる。Copy All でレビュー全体を `ファイル:L行番号` の形でコピーできる
 - **Approve / Reject**: Approve すると、そのファイルに残っているコメントがまとめて解決になる。[cmux](https://github.com/manaflow-ai/cmux) の中で起動すると、結果が Claude Code に自動で送られる
 - **コミットゲート**: 承認していない変更を、Claude Code がコミットできないようにする
@@ -34,7 +34,7 @@ cd your-project
 tasuki
 ```
 
-コミットしていない変更がすべて表示されます。`tasuki staged` や `tasuki HEAD~3` のような引数は、まだ画面につながっていません。
+コミットしていない変更がすべて表示されます。
 
 画面の使い方は[ユースケース集](docs/USAGE_EXAMPLES.md)にあります。
 

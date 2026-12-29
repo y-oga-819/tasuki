@@ -118,8 +118,6 @@ describe("useDiffStore", () => {
       { type: "uncommitted" as const },
       { type: "uncommitted" as const, unapproved: true as const },
       { type: "pending" as const },
-      { type: "commit" as const, ref: "abc123" },
-      { type: "range" as const, from: "abc", to: "def" },
     ];
     for (const source of sources) {
       useDiffStore.getState().setDiffSource(source);

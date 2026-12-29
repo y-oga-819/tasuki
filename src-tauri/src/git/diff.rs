@@ -203,47 +203,6 @@ pub(super) fn index_entry(path: &Path, id: Oid, mode: u32) -> IndexEntry {
     }
 }
 
-/// 2つの ref(コミット、ブランチ、タグ)の差分を取得する
-pub fn get_ref_diff(
-    repo_path: &str,
-    from_ref: &str,
-    to_ref: &str,
-) -> Result<DiffResult, TasukiError> {
-    let repo = open_repo(repo_path)?;
-
-    let from_obj = repo
-        .revparse_single(from_ref)
-        .map_err(|e| TasukiError::Git(format!("Cannot resolve '{}': {}", from_ref, e.message())))?;
-    let to_obj = repo
-        .revparse_single(to_ref)
-        .map_err(|e| TasukiError::Git(format!("Cannot resolve '{}': {}", to_ref, e.message())))?;
-
-    let from_tree = from_obj.peel_to_tree()?;
-    let to_tree = to_obj.peel_to_tree()?;
-    let mut diff = repo.diff_tree_to_tree(Some(&from_tree), Some(&to_tree), None)?;
-    parse_diff(&repo, &mut diff, NewSide::Git)
-}
-
-/// 指定したコミットと、その親との差分を取得する
-pub fn get_commit_diff(repo_path: &str, commit_ref: &str) -> Result<DiffResult, TasukiError> {
-    let repo = open_repo(repo_path)?;
-
-    let obj = repo.revparse_single(commit_ref).map_err(|e| {
-        TasukiError::Git(format!("Cannot resolve '{}': {}", commit_ref, e.message()))
-    })?;
-
-    let commit = obj.peel_to_commit()?;
-    let commit_tree = commit.tree()?;
-    let parent_tree = if commit.parent_count() > 0 {
-        Some(commit.parent(0).and_then(|p| p.tree())?)
-    } else {
-        None
-    };
-
-    let mut diff = repo.diff_tree_to_tree(parent_tree.as_ref(), Some(&commit_tree), None)?;
-    parse_diff(&repo, &mut diff, NewSide::Git)
-}
-
 /// 変更を検知するために、DiffResult の SHA-256 ハッシュを求める
 pub fn compute_diff_hash(diff_result: &DiffResult) -> String {
     let json = serde_json::to_string(diff_result).unwrap_or_default();
@@ -388,7 +347,7 @@ impl DiffParser {
 pub(super) enum NewSide {
     /// 作業ツリーのファイル
     WorkingTree,
-    /// git に保存した中身(index かコミット)
+    /// git に保存した中身(次のコミットに入るもの)
     Git,
 }
 

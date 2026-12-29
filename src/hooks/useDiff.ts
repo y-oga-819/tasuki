@@ -41,12 +41,6 @@ export function useDiff() {
           case "uncommitted":
             result = await (source.unapproved ? api.getUnapprovedDiff() : api.getDiff());
             break;
-          case "commit":
-            result = await api.getCommitDiff(source.ref);
-            break;
-          case "range":
-            result = await api.getRefDiff(source.from, source.to);
-            break;
         }
         setDiffResult(result);
         loadedSourceRef.current = source;
