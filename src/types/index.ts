@@ -152,7 +152,8 @@ export type GateStatus = "none" | "approved" | "rejected" | "invalidated";
 /** Commit gate file data (v3) */
 export interface CommitGateData {
   version: number;
-  status: "approved" | "rejected";
+  /** まだ判定していないか、判定のあとに中身が変わったら null */
+  status: "approved" | "rejected" | null;
   timestamp: string;
   threads: GateThread[];
   doc_threads: GateDocThread[];

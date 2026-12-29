@@ -245,7 +245,7 @@ export async function isTerminalAlive(): Promise<boolean> {
 // ---- Commit Gate ----
 
 export async function writeCommitGate(
-  status: "approved" | "rejected",
+  status: "approved" | "rejected" | null,
   threads: GateThread[],
   docThreads: GateDocThread[],
 ): Promise<string> {

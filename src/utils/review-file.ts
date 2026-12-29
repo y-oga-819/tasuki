@@ -1,0 +1,61 @@
+import { docCommentsToGateDoc, gateDocToDocComments, gateToThreads, threadsToGate } from "../store/gate-convert";
+import { useReviewStore, type ReviewStatus } from "../store/reviewStore";
+import type { DocComment, ReviewThread } from "../types";
+import * as api from "./tauri-api";
+
+/** 指摘と判定を、ファイルに書く形にする */
+const toFile = (status: ReviewStatus, threads: ReviewThread[], docComments: DocComment[]) => ({
+  status,
+  threads: threadsToGate(threads),
+  docThreads: docCommentsToGateDoc(docComments),
+});
+
+/**
+ * 最後に読み書きしたときの、ファイルの中身。読み終わるまでは null。
+ * 自分で書いた変更を読み直さないためと、読む前の空の状態で上書きしないために使う。
+ */
+let synced: string | null = null;
+
+/** 指摘と判定をファイルに書き、ファイルのパスを返す */
+export async function writeReview(status: ReviewStatus): Promise<string> {
+  const { getAllThreads, docComments } = useReviewStore.getState();
+  const review = toFile(status, getAllThreads(), docComments);
+  const path = await api.writeCommitGate(review.status, review.threads, review.docThreads);
+  synced = JSON.stringify(review);
+  return path;
+}
+
+/** 指摘か判定が変わっていれば保存する。残すものがなければ、ファイルを消す */
+export async function saveReview() {
+  const { status, getAllThreads, docComments } = useReviewStore.getState();
+  const threads = getAllThreads();
+  const content = JSON.stringify(toFile(status, threads, docComments));
+  if (synced === null || content === synced) return;
+
+  if (status || threads.length > 0 || docComments.length > 0) {
+    await writeReview(status);
+  } else {
+    await api.clearCommitGate();
+    synced = content;
+  }
+}
+
+/** ファイルを読んで画面に出す。ファイルがなければ、指摘も判定もない状態にする */
+export async function loadReview() {
+  const file = await api.readCommitGate();
+  // v2 以前のファイルは使わない
+  const gate = file && file.version >= 3 ? file : null;
+  const status = gate?.status ?? null;
+  const threads = gateToThreads(gate?.threads ?? []);
+  const docComments = gateDocToDocComments(gate?.doc_threads ?? []);
+
+  const content = JSON.stringify(toFile(status, threads, docComments));
+  if (content === synced) return;
+  synced = content;
+
+  const { setThreads, setDocComments, setStatus, setGateStatus } = useReviewStore.getState();
+  setThreads(threads);
+  setDocComments(docComments);
+  setStatus(status);
+  setGateStatus(status ?? "none");
+}
