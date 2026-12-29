@@ -136,7 +136,7 @@
 ## PR に写真を貼る
 
 画面が変わる PR では、変わった所の写真を、PR の説明の「スクリーンショット」の下に貼る。
-貼るのは `.github/workflows/attach-screenshots.yml`。撮影用の PR(題名に「マージ禁止」、撮れたら close)の workflow から呼ぶ。
+貼るのは、共通の仕組みを置く y-oga-819/workflows の `attach-screenshots.yml`。撮影用の PR(題名に「マージ禁止」、撮れたら close)の workflow から呼ぶ。
 
 ```yaml
   attach:
@@ -144,7 +144,7 @@
     permissions:
       contents: write
       pull-requests: write
-    uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
+    uses: y-oga-819/workflows/.github/workflows/attach-screenshots.yml@64cfc4ff5fab91aca5d8c0dc9f53989600591d01
     with:
       pr: 123 # 貼る先の PR
 ```
