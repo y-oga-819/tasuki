@@ -79,6 +79,9 @@ test.describe("UX1: 差分レビュー", () => {
     await input.fill("cd your-project");
     await expect(page.getByText("1/1", { exact: true })).toBeVisible();
     await expect(docs.getByText("cd your-project")).toBeInViewport();
+    await page.waitForTimeout(500);
+    const shot = (await page.screenshot()).toString("base64");
+    for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${shot.slice(i, i + 4000)}`);
 
     // "import" と "React" は、別々の色で描かれる
     await input.fill("import React");
