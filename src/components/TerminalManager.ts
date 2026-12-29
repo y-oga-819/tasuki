@@ -29,6 +29,8 @@ export class TerminalManager {
   private fitAddon: FitAddon | null = null;
   private searchAddon: SearchAddon | null = null;
   private spawned = false;
+  /** シェルが終わって、Enter で始め直すのを待っている */
+  private waitingRestart = false;
   private unlistenData: (() => void) | null = null;
   private unlistenExit: (() => void) | null = null;
   private writeBuffer: string[] = [];
@@ -210,6 +212,10 @@ export class TerminalManager {
 
     // Send user input to PTY
     term.onData((data) => {
+      if (this.waitingRestart) {
+        if (data === "\r") this.spawn(term);
+        return;
+      }
       api.writeTerminal(data).catch(() => {});
     });
 
@@ -221,10 +227,11 @@ export class TerminalManager {
         this.enqueueWrite(event.payload);
       });
 
-      this.unlistenExit = await listen("pty-exit", () => {
-        term.writeln("\r\n\x1b[90m[Process exited]\x1b[0m");
+      this.unlistenExit = await listen("pty-exit", async () => {
         this.spawned = false;
-        api.killTerminal().catch(() => {});
+        // 片付けが終わる前に始め直すと、新しいシェルまで止めてしまう
+        await api.killTerminal().catch(() => {});
+        this.askRestart("Process exited");
       });
     }
 
@@ -238,22 +245,33 @@ export class TerminalManager {
     // Fit and spawn
     await loadTerminalFont();
     term.options.fontFamily = TERMINAL_FONT_FAMILY;
-    requestAnimationFrame(async () => {
+    requestAnimationFrame(() => {
       fitAddon.fit();
-      if (!this.spawned) {
-        try {
-          const { cols, rows } = term;
-          await api.spawnTerminal(cols, rows);
-          this.spawned = true;
-          // 起動を待つ間に大きさが変わっていたら、知らせ直す
-          if (term.cols !== cols || term.rows !== rows) {
-            api.resizeTerminal(term.cols, term.rows).catch(() => {});
-          }
-        } catch (err) {
-          term.writeln(`\x1b[31mFailed to spawn terminal: ${err}\x1b[0m`);
-        }
-      }
+      if (!this.spawned) this.spawn(term);
     });
+  }
+
+  /** シェルを始める */
+  private async spawn(term: XTerm): Promise<void> {
+    this.waitingRestart = false;
+    try {
+      const { cols, rows } = term;
+      await api.spawnTerminal(cols, rows);
+      this.spawned = true;
+      // 起動を待つ間に大きさが変わっていたら、知らせ直す
+      if (term.cols !== cols || term.rows !== rows) {
+        api.resizeTerminal(term.cols, term.rows).catch(() => {});
+      }
+    } catch (err) {
+      this.askRestart(`Failed to spawn terminal: ${err}`);
+    }
+  }
+
+  /** シェルが動いていない理由と、始め直す方法を出す */
+  private askRestart(reason: string): void {
+    this.waitingRestart = true;
+    // シェルの最後の出力より先に出ないように、同じ順番待ちに入れる
+    this.enqueueWrite(`\r\n\x1b[90m[${reason}. Press Enter to start a new shell]\x1b[0m\r\n`);
   }
 
   /** Remove from parent without disposing the terminal */
