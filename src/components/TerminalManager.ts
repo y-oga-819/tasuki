@@ -34,6 +34,9 @@ export class TerminalManager {
   private unlistenData: (() => void) | null = null;
   private unlistenExit: (() => void) | null = null;
   private writeBuffer: string[] = [];
+  /** まだシェルに送っていない入力 */
+  private pendingInput = "";
+  private sendingInput = false;
   private rafId: number | null = null;
   private cellWidth = DEFAULT_CELL_WIDTH;
 
@@ -216,7 +219,7 @@ export class TerminalManager {
         if (data === "\r") this.spawn(term);
         return;
       }
-      api.writeTerminal(data).catch(() => {});
+      this.sendInput(data);
     });
 
     // Listen for PTY output
@@ -229,6 +232,7 @@ export class TerminalManager {
 
       this.unlistenExit = await listen("pty-exit", async () => {
         this.spawned = false;
+        this.pendingInput = ""; // 終わったシェルへの入力を、次のシェルに送らない
         // 片付けが終わる前に始め直すと、新しいシェルまで止めてしまう
         await api.killTerminal().catch(() => {});
         this.askRestart("Process exited");
@@ -265,6 +269,24 @@ export class TerminalManager {
     } catch (err) {
       this.askRestart(`Failed to spawn terminal: ${err}`);
     }
+  }
+
+  /**
+   * 入力をシェルに送る。
+   *
+   * Rust は呼び出しを並べて動かすので、続けて呼ぶと順番が入れ替わることがある。
+   * 前の分を書き終えるまで待ち、その間に来た入力は、次にまとめて送る。
+   */
+  private async sendInput(data: string): Promise<void> {
+    this.pendingInput += data;
+    if (this.sendingInput) return;
+    this.sendingInput = true;
+    while (this.pendingInput) {
+      const input = this.pendingInput;
+      this.pendingInput = "";
+      await api.writeTerminal(input).catch(() => {});
+    }
+    this.sendingInput = false;
   }
 
   /** シェルが動いていない理由と、始め直す方法を出す */
