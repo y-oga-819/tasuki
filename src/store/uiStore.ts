@@ -27,7 +27,7 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   displayMode: "split",
   setDisplayMode: (mode) => set({ displayMode: mode }),
-  rightPaneMode: "review",
+  rightPaneMode: "docs",
   setRightPaneMode: (mode) => set({ rightPaneMode: mode }),
   diffLayout: "split",
   setDiffLayout: (layout) => set({ diffLayout: layout }),

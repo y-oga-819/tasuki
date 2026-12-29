@@ -1,0 +1,51 @@
+name: Mac 撮影 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - name: 撮る
+        run: |
+          BIN="$PWD/src-tauri/target/debug/tasuki"; OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          R="$RUNNER_TEMP/sample"; mkdir -p "$R/docs" "$R/src"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
+          printf 'export function add(a: number, b: number) {\n  return a + b;\n}\n' > src/add.ts
+          git add -A; git commit -qm init
+          printf 'export function add(a: number, b: number): number {\n  // 足し算\n  return a + b;\n}\n' > src/add.ts
+          printf '# Markdown の文書\n\n```mermaid\ngraph LR\n  A[依頼] --> B[実装] --> C[レビュー]\n```\n\n```ts\nconst a = 1;\n```\n' > docs/note.md
+          "$BIN" & P=$!; sleep 20; screencapture -x "$OUT/start.png"; sleep 20; screencapture -x "$OUT/blocked.png"; kill $P || true
+      - name: 写真をログに出す
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out"
+          for f in *.png; do sips -Z 1600 "$f" >/dev/null; echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci && npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk
+      - run: npx playwright test --config e2e/playwright.config.ts shot
+      - if: always()
+        run: for f in /tmp/shots/*.png; do echo "IMG-BEGIN $(basename $f)"; base64 -w 4000 $f; echo "IMG-END"; done
