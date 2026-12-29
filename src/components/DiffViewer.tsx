@@ -12,6 +12,7 @@ import { useDiffStore } from "../store/diffStore";
 import { useEditorStore } from "../store/editorStore";
 import { useReviewStore } from "../store/reviewStore";
 import type { CommentFormTarget } from "../store/editorStore";
+import { CodeSnippet } from "./CodeSnippet";
 import s from "./DiffViewer.module.css";
 
 const isMac =
@@ -350,7 +351,11 @@ const ThreadDisplay: React.FC<{ thread: ReviewThread }> = ({ thread }) => {
         </button>
       </div>
       {comment.code_snippet && !thread.resolved && (
-        <pre className={s.commentSnippet}>{comment.code_snippet}</pre>
+        <CodeSnippet
+          className={s.commentSnippet}
+          code={comment.code_snippet}
+          filePath={comment.file_path}
+        />
       )}
       <div className={s.commentBody}>{comment.body}</div>
       {thread.replies.map((reply) => (

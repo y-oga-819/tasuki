@@ -8,6 +8,7 @@ import * as api from "../utils/tauri-api";
 import { withdrawApproval, writeReview } from "../utils/review-file";
 import { shownContents } from "../utils/shown-contents";
 import type { ReviewThread, DocComment } from "../types";
+import { CodeSnippet } from "./CodeSnippet";
 import s from "./ReviewPanel.module.css";
 
 // --- 未解決のスレッドのカード ---
@@ -91,9 +92,7 @@ const ThreadCard: React.FC<{
         {c.author === "claude" ? "Claude" : "Human"}
       </span>
       {c.code_snippet && (
-        <pre className={s.commentSnippet}>
-          <code>{c.code_snippet}</code>
-        </pre>
+        <CodeSnippet className={s.commentSnippet} code={c.code_snippet} filePath={c.file_path} />
       )}
       <div className={s.commentBody}>{c.body}</div>
 
