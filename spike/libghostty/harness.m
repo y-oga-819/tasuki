@@ -11,6 +11,7 @@
 
 @interface WKWebView (Spi)
 - (void)_setOverrideDeviceScaleFactor:(CGFloat)f;
+- (void)_setWindowOcclusionDetectionEnabled:(BOOL)f;
 @end
 
 static NSString *out, *dir;
@@ -88,7 +89,11 @@ static NSWindow *window(CGFloat w, CGFloat h) {
 
 // ---- WKWebView ----
 static WKWebView *web(NSWindow *w, NSString *file, NSString *query, double scale) {
-  WKWebView *v = [[WKWebView alloc] initWithFrame:w.contentView.bounds configuration:[WKWebViewConfiguration new]];
+  WKWebViewConfiguration *conf = [WKWebViewConfiguration new];
+  conf.preferences.inactiveSchedulingPolicy = WKInactiveSchedulingPolicyNone;
+  WKWebView *v = [[WKWebView alloc] initWithFrame:w.contentView.bounds configuration:conf];
+  // CI の画面では「隠れている」と見なされ、requestAnimationFrame が止まる
+  [v _setWindowOcclusionDetectionEnabled:NO];
   v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   if (scale > 0) [v _setOverrideDeviceScaleFactor:scale];
   [w.contentView addSubview:v];
