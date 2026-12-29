@@ -54,8 +54,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_diff,
             commands::get_unapproved_diff,
-            commands::get_staged_diff,
-            commands::get_working_diff,
             commands::get_ref_diff,
             commands::get_commit_diff,
             commands::get_log,

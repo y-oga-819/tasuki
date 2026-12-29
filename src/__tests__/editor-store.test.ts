@@ -86,9 +86,9 @@ describe("useEditorStore", () => {
     it("別の差分では閉じ、元の差分に戻ると書きかけの文字ごと戻る", () => {
       setCommentFormTarget(target);
       setCommentDraft("書きかけ");
-      switchCommentForm("all", "staged");
+      switchCommentForm("all", "unapproved");
       expect(form()).toEqual({ target: null, draft: "" });
-      switchCommentForm("staged", "all");
+      switchCommentForm("unapproved", "all");
       expect(form()).toEqual({ target, draft: "書きかけ" });
     });
 
@@ -96,21 +96,21 @@ describe("useEditorStore", () => {
       const other = { ...target, lineNumber: 3 };
       setCommentFormTarget(target);
       setCommentDraft("All の書きかけ");
-      switchCommentForm("all", "staged");
+      switchCommentForm("all", "unapproved");
       setCommentFormTarget(other);
-      setCommentDraft("Staged の書きかけ");
-      switchCommentForm("staged", "all");
+      setCommentDraft("Unapproved の書きかけ");
+      switchCommentForm("unapproved", "all");
       expect(form()).toEqual({ target, draft: "All の書きかけ" });
-      switchCommentForm("all", "staged");
-      expect(form()).toEqual({ target: other, draft: "Staged の書きかけ" });
+      switchCommentForm("all", "unapproved");
+      expect(form()).toEqual({ target: other, draft: "Unapproved の書きかけ" });
     });
 
     it("送信か取り消しで閉じた入力欄は、切り替えても戻らない", () => {
       setCommentFormTarget(target);
       setCommentDraft("送信した文字");
       setCommentFormTarget(null);
-      switchCommentForm("all", "staged");
-      switchCommentForm("staged", "all");
+      switchCommentForm("all", "unapproved");
+      switchCommentForm("unapproved", "all");
       expect(form()).toEqual({ target: null, draft: "" });
     });
 

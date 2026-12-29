@@ -32,7 +32,7 @@ interface EditorState {
   setCommentFormTarget: (target: CommentFormTarget | null) => void;
   commentDraft: string;
   setCommentDraft: (draft: string) => void;
-  /** 表示していない差分 (All / Staged など) で開いたままの入力欄 */
+  /** 表示していない差分 (All / Unapproved など) で開いたままの入力欄 */
   parkedCommentForms: Partial<Record<string, CommentForm>>;
   /** 差分を切り替えるとき、今の入力欄をしまい、切り替え先の入力欄を戻す */
   switchCommentForm: (from: string, to: string) => void;

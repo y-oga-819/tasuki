@@ -108,8 +108,8 @@ test.describe("UX2: 行コメント", () => {
     await expect(form(page)).toHaveValue(draft);
 
     // 別の差分では行番号の指す行が違うので、入力欄は元の差分に戻ったときだけ出す
-    await page.getByRole("button", { name: "Staged", exact: true }).click();
-    await expect(file(page).locator("[data-line]").first()).toBeVisible();
+    await page.getByRole("button", { name: "Unapproved", exact: true }).click();
+    await expect(file(page)).toHaveCount(0);
     await expect(form(page)).toBeHidden();
     await page.getByRole("button", { name: "All", exact: true }).click();
     await expect(form(page)).toHaveValue(draft);
