@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const { webkit } = createRequire(process.env.PW + "/")("playwright");
 const b = await webkit.launch(); const page = await b.newPage({ viewport: { width: 1200, height: 420 } });
-page.on("pageerror", (e) => console.log("PAGEERR", e.message)); page.on("console", (m) => m.type() === "error" && console.log("CONSOLE", m.text()));
+page.on("crash", () => console.log("CRASH")); page.on("pageerror", (e) => console.log("PAGEERR", e.message)); page.on("console", (m) => m.type() === "error" && console.log("CONSOLE", m.text()));
 await page.goto("http://localhost:1420/"); await page.getByRole("heading", { level: 1 }).waitFor(); await page.waitForTimeout(1500);
 await page.evaluate(() => {
   const line = (n) => `const value${n} = ${n}; // 値 ${n} の説明\n`;

@@ -5,8 +5,10 @@ permissions:
 jobs:
   webkit-shot:
     strategy:
+      fail-fast: false
       matrix:
         mode: [before, after]
+        pw: ["1.51.1", "1.55.1"]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -18,8 +20,9 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: |
+      - shell: bash {0}
+        run: |
           if [ ${{ matrix.mode }} = before ]; then sed -i '/preferredHighlighter/d' src/App.tsx; fi
-          export PW="$RUNNER_TEMP/pw"; mkdir -p "$PW"; (cd "$PW"; npm init -y >/dev/null; npm i playwright@1.51.1 >/dev/null; npx playwright install --with-deps webkit >/dev/null 2>&1)
+          export PW="$RUNNER_TEMP/pw"; mkdir -p "$PW"; (cd "$PW"; npm init -y >/dev/null; npm i playwright@${{ matrix.pw }} >/dev/null; npx playwright install --with-deps webkit >/dev/null 2>&1)
           (npm run dev >/dev/null 2>&1 &) ; for i in $(seq 30); do curl -sf localhost:1420 >/dev/null && break; sleep 1; done
-          node shot.mjs ${{ matrix.mode }}
+          for i in 1 2 3; do node shot.mjs ${{ matrix.mode }} > out.txt 2>&1; echo "try $i exit $?"; grep -v SHOT out.txt || true; done; grep SHOT out.txt || true
