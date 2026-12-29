@@ -32,7 +32,7 @@ tasuki
 
 コメントは、右側の「Review」タブに並びます。返信するか、「Resolve」で解決できます。
 
-![左の差分の 8 行目に「+」ボタンが出ていて、16 行目の下にコメントがある。右の「Review」タブに同じコメントが並び、「Reply」「Resolve」「Approve」「Reject」のボタンがある](images/review-comment.png)
+![左の差分の 8 行目に「+」ボタンが出ていて、16 行目の下にコメントがある。右の「Review」タブに同じコメントが並び、「Reply」「Resolve」「Approve」「Reject」のボタンがある](../website/ja/images/review-comment.png)
 
 **4. 結果を返す**
 
@@ -73,7 +73,7 @@ Approve は、そのとき画面に出ているファイルだけを承認しま
 
 ツールバーの「Split」では、左に差分、右に「Docs」「Terminal」「Review」「Inspector」のタブが出ます。サイドバーで文書を選ぶと、右側に表示されます。
 
-![サイドバーの「Design Docs」で選んだ設計書が、右の「Docs」タブに Mermaid の図と一緒に表示されている。左には差分が出たままになっている](images/docs-alongside.png)
+![サイドバーの「Design Docs」で選んだ設計書が、右の「Docs」タブに Mermaid の図と一緒に表示されている。左には差分が出たままになっている](../website/ja/images/docs-alongside.png)
 
 | サイドバーの見出し | 表示する文書 |
 |-------------------|-------------|
@@ -106,7 +106,7 @@ Tasuki が閉じたあとは、もう一度起動します。Reject して閉じ
 
 「Split」の右側で「Inspector」タブを開くと、変わった関数と、その呼び出し元と呼び出し先が並びます。クリックすると、そのコードが開きます。
 
-![右の「Inspector」タブに、変わった関数ごとの定義と、呼び出し元（Callers）と呼び出し先（Callees）が並んでいる](images/inspector.png)
+![右の「Inspector」タブに、変わった関数ごとの定義と、呼び出し元（Callers）と呼び出し先（Callees）が並んでいる](../website/ja/images/inspector.png)
 
 調べるのは、変更したファイルにいちばん多い言語だけです。次の言語サーバーを入れておきます。
 
