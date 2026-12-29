@@ -17,6 +17,7 @@ int main(int argc, char **argv) {
     NSDictionary *V = @{
       @"1-now": [NSString stringWithFormat:@"font=%@&lh=1.4", T], @"2-font": @"font=JB&lh=1.4", @"3-thin": @"font=JB&lh=1.4&thin=1",
       @"4-space": @"font=JB&lh=1&thin=1&ls=1", @"5-lig": @"font=JB&lh=1&thin=1&ls=1&lig=1",
+      @"6-jp": @"font=JB,JP107&lh=1&thin=1&ls=1&lig=1",
       @"m2-thin": @"font=Menlo&lh=1.4&thin=1", @"m3-space": @"font=Menlo&lh=1&thin=1&ls=1", @"m4-lig": @"font=Menlo&lh=1&thin=1&ls=1&lig=1" };
     for (NSString *n in [V.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
       NSWindow *w = window(760, 580); WKWebView *v = [WKWebView new];

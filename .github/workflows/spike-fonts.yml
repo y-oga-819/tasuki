@@ -2,7 +2,7 @@ name: Spike fonts (マージ禁止)
 on:
   push:
     branches: [spike/libghostty-embed]
-    paths: [spike/fonts/**]
+    paths: [spike/fonts-off/**]
 permissions:
   contents: read
 jobs:

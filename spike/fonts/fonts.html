@@ -10,6 +10,8 @@
   html, body { margin: 0; background: #0d1117; -webkit-font-smoothing: antialiased; }
   #t { position: absolute; left: 8px; top: 8px; width: 744px; height: 564px; }
   @font-face { font-family: JB; src: url(jb.ttf); }
+  /* Ghostty は、日本語の字を枠の幅に合わせて少し大きくする。同じことを CSS で行う */
+  @font-face { font-family: JP107; src: local('Hiragino Kaku Gothic ProN W3'), local('HiraKakuProN-W3'); size-adjust: 107%; }
   @font-face { font-family: JB; font-weight: bold; src: url(jbb.ttf); }
 </style>
 <div id="t"></div>
@@ -32,7 +34,7 @@ if (v.thin) {
   };
 }
 (async () => {
-  await Promise.all([document.fonts.load("13px JB"), document.fonts.load("bold 13px JB")]);
+  await Promise.all([document.fonts.load("13px JB"), document.fonts.load("bold 13px JB"), document.fonts.load("13px JP107", "延滞")]);
   const term = new Terminal({
     cols: 80, rows: 24, fontFamily: v.font, fontSize: 13, lineHeight: v.lh, letterSpacing: v.ls || 0, allowProposedApi: true, cursorBlink: false,
     theme: { background: "#0d1117", foreground: "#e6edf3", cursor: "#58a6ff", green: "#3fb950" },
