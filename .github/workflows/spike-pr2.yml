@@ -1,0 +1,43 @@
+name: Spike pr2 (マージ禁止)
+on:
+  push:
+    branches: [spike/libghostty-embed]
+    paths: [spike/pr2/**]
+permissions:
+  contents: read
+jobs:
+  fonts:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spike/pr2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/cache/restore@v6
+        with:
+          path: spike/libghostty/GhosttyKit.xcframework
+          key: ghosttykit-v1.4.0-native-${{ runner.os }}-1
+      - name: 用意
+        run: |
+          defaults write -g AppleLanguages '("ja-JP","en-JP")'; defaults write -g AppleLocale ja_JP
+          mkdir -p out; cp ../fonts/jb.conf .; node gen-sample.mjs
+      - name: 撮る
+        run: |
+          F="-framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO"
+          clang -fobjc-arc -O1 fonts.m -o fonts-web $F
+          ./fonts-web "$PWD/out" "$PWD"
+          K=../libghostty/GhosttyKit.xcframework; LIB=$(find $K -name '*.a'); INC=$(dirname "$(find $K -name ghostty.h | head -1)")
+          clang -fobjc-arc -O1 -DWITH_GHOSTTY -I"$INC" fonts.m "$LIB" -o fonts-ghostty -lc++ $F \
+            -framework Carbon -framework Metal -framework MetalKit -framework QuartzCore -framework CoreText -framework CoreVideo -framework GameController -framework UserNotifications
+          ./fonts-ghostty "$PWD/out" "$PWD" jb
+      - name: 写真をログに出す
+        if: always()
+        run: |
+          cd out
+          for f in *.png; do echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done
