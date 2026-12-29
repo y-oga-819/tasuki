@@ -1,3 +1,4 @@
+use git2::Repository;
 use notify::RecursiveMode;
 use notify_debouncer_mini::{new_debouncer, DebouncedEventBatch, DebouncedEventKind};
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use tauri::{AppHandle, Emitter};
 
 use crate::error::TasukiError;
 
-/// Handle to a running file watcher. Stops the watcher thread on drop.
+/// 動いているファイル監視のハンドル。drop すると、監視のスレッドが止まる。
 pub struct WatcherHandle {
     stop_flag: Arc<AtomicBool>,
     join_handle: Option<JoinHandle<()>>,
@@ -24,55 +25,85 @@ impl Drop for WatcherHandle {
     }
 }
 
-/// Event emitted when files change
+/// ファイルが変わったときに送るイベント
 const FILE_CHANGED_EVENT: &str = "files-changed";
 
-/// Event emitted when the gate file changes
+/// ゲートファイルが変わったときに送るイベント
 const GATE_FILE_CHANGED_EVENT: &str = "gate-file-changed";
 
-/// Paths to always ignore when watching
-const IGNORE_PATTERNS: &[&str] = &[
-    "node_modules",
-    "target",
-    "dist",
-    "__pycache__",
-    ".next",
-    ".nuxt",
-    ".worktrees",
-];
+/// 届いた変更のうち、差分の更新につながるものを見分ける
+struct PathFilter {
+    /// 監視しているリポジトリの場所。シンボリックリンクの先のパスで届くこともあるので両方持つ
+    roots: Vec<PathBuf>,
+    /// worktree のときに追加で監視する git のディレクトリ
+    git_dirs: Vec<PathBuf>,
+    repo: Option<Repository>,
+}
 
-/// .git paths that should trigger refresh (HEAD changes, ref updates)
-const GIT_WATCH_PATTERNS: &[&str] = &["HEAD", "refs/"];
-
-fn should_ignore(path: &Path, git_dirs: &[PathBuf]) -> bool {
-    let path_str = path.to_string_lossy();
-
-    // Check general ignore patterns
-    if IGNORE_PATTERNS.iter().any(|p| path_str.contains(p)) {
-        return true;
-    }
-
-    // Events from watched git directories (worktree gitdir or commondir)
-    for gd in git_dirs {
-        if path.starts_with(gd) {
-            let rel = path.strip_prefix(gd).unwrap_or(path);
-            let rel_str = rel.to_string_lossy();
-            return !GIT_WATCH_PATTERNS.iter().any(|p| rel_str.starts_with(p));
+impl PathFilter {
+    fn new(root: &Path) -> Self {
+        let mut roots = vec![root.to_path_buf()];
+        if let Ok(canonical) = root.canonicalize() {
+            if canonical != root {
+                roots.push(canonical);
+            }
+        }
+        Self {
+            roots,
+            git_dirs: resolve_worktree_git_dirs(root),
+            repo: Repository::open(root).ok(),
         }
     }
 
-    // For .git paths in the working directory
-    if path_str.contains(".git/") || path_str.ends_with(".git") {
-        let git_idx = path_str.rfind(".git/").unwrap_or(path_str.len());
-        let after_git = &path_str[git_idx + 5..]; // skip ".git/"
-        return !GIT_WATCH_PATTERNS.iter().any(|p| after_git.starts_with(p));
-    }
+    fn should_ignore(&self, path: &Path) -> bool {
+        // worktree の git ディレクトリは本体の .git の中にもあるので、どれか 1 つで当てはまればよい
+        let mut in_git_dirs = self
+            .git_dirs
+            .iter()
+            .filter_map(|dir| path.strip_prefix(dir).ok())
+            .peekable();
+        if in_git_dirs.peek().is_some() {
+            return !in_git_dirs.any(is_watched_git_path);
+        }
 
-    false
+        let Some(relative) = self.roots.iter().find_map(|r| path.strip_prefix(r).ok()) else {
+            return true; // 承認ファイルを監視するディレクトリなど、リポジトリの外
+        };
+
+        let components: Vec<_> = relative.iter().collect();
+        if let Some(dot_git) = components.iter().rposition(|c| *c == ".git") {
+            let in_dot_git: PathBuf = components[dot_git + 1..].iter().collect();
+            return !is_watched_git_path(&in_dot_git);
+        }
+        // 別の作業ツリーの変更は、このリポジトリの差分に出ない
+        if components.iter().any(|c| *c == ".worktrees") {
+            return true;
+        }
+
+        self.repo
+            .as_ref()
+            .is_some_and(|repo| is_ignored_by_git(repo, relative))
+    }
 }
 
-/// Resolve extra git directories to watch for worktree environments.
-/// Returns the worktree gitdir and the commondir (main repo's .git/).
+/// コミットやブランチの切り替えで変わるファイルか
+fn is_watched_git_path(in_git_dir: &Path) -> bool {
+    in_git_dir == Path::new("HEAD") || in_git_dir.starts_with("refs")
+}
+
+/// .gitignore などで無視されていて、差分に出ないファイルか
+fn is_ignored_by_git(repo: &Repository, relative: &Path) -> bool {
+    // 無視の対象でも、git で管理しているファイルは差分に出る
+    let is_tracked = || -> Result<bool, git2::Error> {
+        let mut index = repo.index()?;
+        index.read(false)?;
+        Ok(index.get_path(relative, 0).is_some())
+    };
+    repo.is_path_ignored(relative).unwrap_or(false) && !is_tracked().unwrap_or(false)
+}
+
+/// worktree のときに追加で監視する、git のディレクトリを求める。
+/// 返すのは、worktree の gitdir と commondir(本体のリポジトリの .git/)。
 fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
     let dot_git = repo_path.join(".git");
     if !dot_git.is_file() {
@@ -81,7 +112,7 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
 
     let mut dirs = vec![];
 
-    // Parse gitdir from .git file
+    // .git ファイルから gitdir を読み取る
     let content = match std::fs::read_to_string(&dot_git) {
         Ok(c) => c,
         Err(_) => return dirs,
@@ -96,7 +127,7 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
         repo_path.join(gitdir_path)
     };
 
-    // Resolve commondir (main repo's .git/) from the gitdir
+    // gitdir から commondir(本体のリポジトリの .git/)を求める
     let commondir_file = gitdir.join("commondir");
     if let Ok(rel) = std::fs::read_to_string(&commondir_file) {
         let commondir = gitdir.join(rel.trim());
@@ -109,8 +140,8 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-/// Start watching a directory for changes and emit events to the frontend.
-/// Returns a `WatcherHandle` that stops the watcher thread when dropped.
+/// ディレクトリの監視を始め、変更をフロントエンドにイベントで知らせる。
+/// 返す `WatcherHandle` を drop すると、監視のスレッドが止まる。
 pub fn start_watching(
     app_handle: AppHandle,
     watch_path: String,
@@ -124,7 +155,7 @@ pub fn start_watching(
         )));
     }
 
-    let git_dirs = resolve_worktree_git_dirs(&path);
+    let filter = PathFilter::new(&path);
 
     let (tx, rx) = mpsc::channel();
 
@@ -134,20 +165,20 @@ pub fn start_watching(
         .watcher()
         .watch(&path, RecursiveMode::Recursive)?;
 
-    // Also watch worktree git dirs (gitdir + commondir) for HEAD/refs changes
-    for gd in &git_dirs {
+    // worktree では、HEAD と refs の変更に気づくために、gitdir と commondir も監視する
+    for gd in &filter.git_dirs {
         if gd.exists() {
             let _ = debouncer.watcher().watch(gd, RecursiveMode::Recursive);
         }
     }
 
-    // Watch gate file's parent directory for external changes (e.g. Claude Code writes)
+    // Claude Code など、外からの書き込みに気づくために、ゲートファイルの親ディレクトリを監視する
     if let Some(ref gfp) = gate_file_path {
         if let Some(parent) = gfp.parent() {
             if parent.exists() {
                 let _ = debouncer.watcher().watch(parent, RecursiveMode::NonRecursive);
             } else {
-                // Create the directory so we can watch it
+                // ないディレクトリは監視できないので、作っておく
                 let _ = std::fs::create_dir_all(parent);
                 let _ = debouncer.watcher().watch(parent, RecursiveMode::NonRecursive);
             }
@@ -158,7 +189,7 @@ pub fn start_watching(
     let flag_clone = Arc::clone(&stop_flag);
 
     let join_handle = std::thread::spawn(move || {
-        let _debouncer = debouncer; // ensure debouncer lives until thread exits
+        let _debouncer = debouncer; // スレッドが終わるまで、debouncer を残しておく
         loop {
             if flag_clone.load(Ordering::Relaxed) {
                 break;
@@ -169,14 +200,14 @@ pub fn start_watching(
                     let mut gate_changed = false;
 
                     for event in events.iter().filter(|e| e.kind == DebouncedEventKind::Any) {
-                        // Check if this event is for the gate file
+                        // ゲートファイルの変更かを調べる
                         if let Some(ref gfp) = gate_file_path {
                             if event.path == *gfp {
                                 gate_changed = true;
                                 continue;
                             }
                         }
-                        if !should_ignore(&event.path, &git_dirs) {
+                        if !filter.should_ignore(&event.path) {
                             file_changed.push(event.path.to_string_lossy().to_string());
                         }
                     }
@@ -189,14 +220,14 @@ pub fn start_watching(
                     }
                 }
                 Ok(Ok(DebouncedEventBatch::Rescan)) => {
-                    // The backend may have missed events. Paths are unknown, so ask the
-                    // frontend to refresh everything (it does not use the path list).
+                    // 監視の仕組みが変更を取りこぼしたかもしれない。どのファイルかは分からないので、
+                    // フロントエンドに全体を更新してもらう(フロントエンドはパスの一覧を使わない)。
                     let _ = app_handle.emit(FILE_CHANGED_EVENT, Vec::<String>::new());
                     if gate_file_path.is_some() {
                         let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
                     }
                 }
-                // DebouncedEventBatch is #[non_exhaustive]
+                // DebouncedEventBatch は #[non_exhaustive] なので、残りの場合も書く必要がある
                 Ok(Ok(_)) => {}
                 Ok(Err(error)) => {
                     eprintln!("Watch error: {:?}", error);
@@ -235,10 +266,10 @@ mod tests {
             join_handle: Some(join_handle),
         };
 
-        // Drop should set stop_flag and join the thread
+        // drop すると、stop_flag が立ち、スレッドの終わりを待つ
         drop(handle);
 
-        // If we reach here, the thread was successfully joined (stopped)
+        // ここまで来れば、スレッドは止まっている
     }
 
     #[test]
@@ -246,7 +277,7 @@ mod tests {
         let stop_flag = Arc::new(AtomicBool::new(false));
 
         let join_handle = std::thread::spawn(|| {
-            // Thread exits immediately
+            // スレッドはすぐに終わる
         });
 
         let handle = WatcherHandle {
@@ -254,7 +285,96 @@ mod tests {
             join_handle: Some(join_handle),
         };
 
-        // Should not panic even if thread already finished before drop
+        // drop の前にスレッドが終わっていても、panic しない
         drop(handle);
+    }
+
+    fn setup_repo() -> (tempfile::TempDir, PathFilter) {
+        let dir = tempfile::TempDir::new().unwrap();
+        Repository::init(dir.path()).unwrap();
+        std::fs::write(dir.path().join(".gitignore"), "node_modules/\n*.log\n").unwrap();
+        let filter = PathFilter::new(dir.path());
+        (dir, filter)
+    }
+
+    fn is_noticed(dir: &tempfile::TempDir, filter: &PathFilter, relative: &str) -> bool {
+        !filter.should_ignore(&dir.path().join(relative))
+    }
+
+    #[test]
+    fn 名前に_target_や_dist_を含むファイルの変更に気づく() {
+        let (dir, filter) = setup_repo();
+        for path in ["src/distance.ts", "docs/targets.md", "dist/app.js"] {
+            assert!(is_noticed(&dir, &filter, path), "{path}");
+        }
+    }
+
+    #[test]
+    fn 置き場所の名前に_target_を含むリポジトリでも変更に気づく() {
+        let parent = tempfile::TempDir::new().unwrap();
+        let root = parent.path().join("target-app");
+        Repository::init(&root).unwrap();
+        let filter = PathFilter::new(&root);
+        assert!(!filter.should_ignore(&root.join("src/main.rs")));
+    }
+
+    #[test]
+    fn gitignore_で無視しているファイルの変更は知らせない() {
+        let (dir, filter) = setup_repo();
+        for path in ["node_modules/react/index.js", "logs/debug.log"] {
+            assert!(!is_noticed(&dir, &filter, path), "{path}");
+        }
+    }
+
+    #[test]
+    fn 監視の途中で_gitignore_が変わっても従う() {
+        let (dir, filter) = setup_repo();
+        assert!(is_noticed(&dir, &filter, "coverage/index.html"));
+        std::fs::write(dir.path().join(".gitignore"), "coverage/\n").unwrap();
+        assert!(!is_noticed(&dir, &filter, "coverage/index.html"));
+    }
+
+    #[test]
+    fn 無視の対象でも_git_で管理しているファイルの変更には気づく() {
+        let (dir, filter) = setup_repo();
+        std::fs::write(dir.path().join("kept.log"), "log\n").unwrap();
+        let repo = Repository::open(dir.path()).unwrap();
+        let mut index = repo.index().unwrap();
+        index.add_path(Path::new("kept.log")).unwrap();
+        index.write().unwrap();
+        assert!(is_noticed(&dir, &filter, "kept.log"));
+    }
+
+    #[test]
+    fn git_の中はコミットとブランチの変更だけに気づく() {
+        let (dir, filter) = setup_repo();
+        for path in [".git/HEAD", ".git/refs/heads/main"] {
+            assert!(is_noticed(&dir, &filter, path), "{path}");
+        }
+        // 末尾が .git のパスでは、以前は監視のスレッドが止まっていた
+        for path in [".git", ".git/index", ".git/HEAD.lock", "vendor/lib/.git"] {
+            assert!(!is_noticed(&dir, &filter, path), "{path}");
+        }
+    }
+
+    #[test]
+    fn worktree_ではその_worktree_の_head_に気づく() {
+        let (dir, _) = setup_repo();
+        let git_dir = dir.path().join(".git/worktrees/wt");
+        std::fs::create_dir_all(&git_dir).unwrap();
+        std::fs::write(git_dir.join("commondir"), "../..\n").unwrap();
+        let worktree = tempfile::TempDir::new().unwrap();
+        let link = format!("gitdir: {}\n", git_dir.display());
+        std::fs::write(worktree.path().join(".git"), link).unwrap();
+
+        let filter = PathFilter::new(worktree.path());
+        assert!(!filter.should_ignore(&git_dir.join("HEAD")));
+        assert!(filter.should_ignore(&git_dir.join("index")));
+    }
+
+    #[test]
+    fn リポジトリの外の変更は知らせない() {
+        let (_dir, filter) = setup_repo();
+        assert!(filter.should_ignore(Path::new("/tmp/tasuki/repo/main/other.json")));
     }
 }
