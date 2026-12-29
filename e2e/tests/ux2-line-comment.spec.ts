@@ -28,10 +28,12 @@ async function position(target: Locator) {
 
 /**
  * 行に「+」ボタンが出るまでマウスを合わせ、ボタンの位置を返す。
- * Pierre は色付けが終わると行を作り直し、マウスが乗っている状態が消える。
- * そのため、ボタンが出るまでマウスを動かし直す。
+ * Pierre はコードの色付けが終わると行を作り直すので、出たボタンも消える。
+ * 押す前に消えないように、色付けが終わってから始める。
+ * 入力欄を閉じたあとなどにも作り直すので、ボタンが出るまでマウスを動かし直す。
  */
 async function hoverUntilAddButton(page: Page, line = lines(page).first()) {
+  await expect(lines(page).locator('span[style*="--diffs-token"]').first()).toBeAttached();
   let box = { x: 0, y: 0, width: 0, height: 0 };
   await expect(async () => {
     await page.mouse.move(0, 0);
