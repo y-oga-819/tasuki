@@ -4,47 +4,52 @@
 
 ### Single Line
 
-1. Hover over a line in the diff
-2. Click the `+` button next to its number
+1. Hover over a line number in the diff
+2. Click the `+` button
 3. Write your comment
 4. Submit with **Add Comment** or `Cmd/Ctrl+Enter`
 
 ### Multi-Line Range
 
-1. Drag from the `+` button to select lines
-2. The comment form shows the range (e.g., `L10-L15`)
+1. Click and drag across multiple line numbers
+2. Click the `+` button on the selection
+3. The comment form shows the range (e.g., `L10-L15`)
 
 ### Comment Types
 
-Comments support plain text.
+Comments support plain text. The copied format includes code context:
+
+```
+src/components/DiffViewer.tsx:L14
+> setCommentFormOpen(true);
+Consider debouncing this to avoid rapid open/close cycles.
+```
 
 ## Review Panel
 
-The **Review** tab on the right in **Split** display mode shows all comments. Each unresolved comment displays:
+The Review Panel at the bottom of the screen shows all comments. Each entry displays:
 
 - File path and line number
 - Code snippet
 - Comment body
-- Replies
-- Action buttons (copy, reply, resolve, delete)
+- Action buttons (copy, resolve, delete)
 
 ## Resolving Comments
 
-1. Optionally type a reply
-2. Click **Resolve** — the comment moves to **Resolved**
-3. Open **Resolved** and click **↩** to reopen it if needed
+1. Click the **✓** button next to a comment
+2. Optionally add a resolution note
+3. Click **Confirm** — the comment appears with strikethrough styling
+4. Click **↩** to unresolve if needed
 
 ## Copying Comments
 
 ### Single Comment
 
-Click the clipboard icon on any unresolved comment. The copied text looks like this:
+Click the clipboard icon next to any comment. The copied text includes:
 
 ```
-src/components/DiffViewer.tsx:L14
-> setCommentFormOpen(true);
-
-Consider debouncing this.
+file-path:L12 > code snippet
+Comment body
 ```
 
 ### All Comments
@@ -52,20 +57,19 @@ Consider debouncing this.
 Click **Copy All** in the Review Panel. The output uses Markdown:
 
 ```markdown
-## Review Result: Comments
+## Review Result:
 
 ### src/components/DiffViewer.tsx
-- L14
-  > setCommentFormOpen(true);
-  Consider debouncing this.
 
-- L26
-  > await copyToClipboard(text);
-  Handle clipboard API unavailability.
+**L14** `setCommentFormOpen(true);`
+Consider debouncing this.
+
+**L26** `await copyToClipboard(text);`
+Handle clipboard API unavailability.
 ```
 
 ::: tip
-The **Copy All** button is disabled when there are no comments and no verdict.
+The **Copy All** button is disabled when there are no comments.
 :::
 
 ## Verdicts
@@ -74,10 +78,10 @@ The **Copy All** button is disabled when there are no comments and no verdict.
 
 - Requires all comments to be resolved
 - Records the content on screen as approved (`.git/tasuki/approvals.json`)
-- The commit gate hook allows commits once every changed file is approved and still has that content
+- The commit gate hook allows commits while the files still have that content
 
 ### Reject
 
 - Available at any time, regardless of comment status
 - Blocks the commit, and withdraws approval of the files on screen
-- Writes the comments to `/tmp/tasuki/{repo}/{branch}/review.json`
+- Unresolved comments are available for export

@@ -21,13 +21,15 @@ Tasuki provides a **purpose-built review interface**:
 ┌─────────────────────────────────────────────────────┐
 │ Toolbar: Split│Unified  Scroll│Wrap  Expand│Collapse │
 ├──────────┬──────────────────────┬───────────────────┤
-│ Sidebar  │                      │ Tabs              │
-│          │     Diff Viewer      │                   │
-│ Files    │                      │  - Docs           │
-│ Docs     │  - Inline comments   │  - Terminal       │
-│          │  - Line selection    │  - Review         │
-│          │  - Syntax highlight  │  - Inspector      │
-└──────────┴──────────────────────┴───────────────────┘
+│ Sidebar  │                      │                   │
+│          │     Diff Viewer      │  Document Pane    │
+│ Files    │                      │                   │
+│ Docs     │  - Inline comments   │  - Markdown       │
+│          │  - Line selection    │  - Mermaid         │
+│          │  - Syntax highlight  │  - Code blocks    │
+├──────────┴──────────────────────┴───────────────────┤
+│ Review Panel: Comments • Copy All • Approve/Reject   │
+└─────────────────────────────────────────────────────┘
 ```
 
 ## Key Concepts
@@ -43,20 +45,18 @@ The name "tasuki" (襷) refers to the sash worn by relay runners in Japanese _ek
 
 ### Commit Gate
 
-Before Claude Code runs `git commit`, a **Claude Code hook** checks the changed files:
+When you approve a review, Tasuki writes a **gate file** that a git pre-commit hook checks. This ensures that:
 
-- The commit is stopped if any file is not approved
+- Unapproved changes cannot be committed
 - All review comments must be resolved before approval
-- Approval is tied to file content. A file that changes after approval needs approval again
-
-The hook does not stop a `git commit` you run yourself in a terminal. See the [README](https://github.com/y-oga-819/tasuki#コミットゲート) (Japanese) for setup.
+- The gate is invalidated when the diff changes
 
 ### Display Modes
 
 | Mode | Layout | Use Case |
 |------|--------|----------|
-| **Split** | Diff + tabs on the right | Review with specs or comments side-by-side |
-| **Diff** | Full-width diff | Focus on code changes |
+| **Split** | Diff + Document pane | Review with specs side-by-side |
+| **Diff Only** | Full-width diff | Focus on code changes |
 | **Viewer** | Document + Terminal | Read docs and run commands |
 
 ## Tech Stack

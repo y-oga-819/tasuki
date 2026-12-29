@@ -28,12 +28,12 @@ The demo includes **10 changed files** across multiple languages:
 | `package.json` | Modified | Dependency additions |
 | `useFileWatcher.ts` | Modified | Long lines for Scroll/Wrap demo |
 | `USAGE_EXAMPLES.md` | Modified | Documentation updates |
-| `package-lock.json` | Generated | Lockfile marked as “Generated” |
+| `package-lock.json` | Generated | Auto-collapsed lockfile |
 
 ## Try these features
 
 1. **Switch views** — Toggle between Split and Unified in the toolbar
-2. **Add a comment** — Hover over a line and click the `+` button next to its number
-3. **Read docs** — Open **Documents** in the sidebar and click one to view it alongside the diff
-4. **Copy comments** — Use the clipboard button or "Copy All" in the **Review** tab on the right
+2. **Add a comment** — Click any line number's `+` button
+3. **Read docs** — Click a document in the sidebar to view it alongside the diff
+4. **Copy comments** — Use the clipboard button or "Copy All" in the Review Panel
 5. **Zoom diagrams** — Hover over a Mermaid diagram and click the zoom icon

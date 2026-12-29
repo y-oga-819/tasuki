@@ -22,17 +22,17 @@ features:
     details: Split or unified view with syntax highlighting. Supports multi-language diffs including TypeScript, Rust, CSS, and Markdown.
   - icon: 💬
     title: Inline Comments
-    details: Add review comments with the + button next to any line number. Drag it to cover multiple lines. Copy individual comments or all at once.
+    details: Click any line to add a review comment. Select ranges for multi-line comments. Copy individual comments or all at once.
   - icon: 📄
     title: Document Pane
     details: Read design docs alongside the diff. Mermaid diagrams render as interactive SVGs with zoom support.
   - icon: 🔒
     title: Commit Gate
-    details: Approve or reject changes. A Claude Code hook stops it from committing changes you haven't approved.
+    details: Approve or reject changes. A git hook enforces the review verdict — unapproved code cannot be committed.
   - icon: 🖥️
     title: Embedded Terminal
     details: Run commands without leaving the review. Built-in terminal powered by xterm.js and portable-pty.
   - icon: ⚡
     title: Lightweight & Fast
-    details: Built with Tauri v2. It runs on the OS WebView instead of bundling Electron.
+    details: Built with Tauri v2 for minimal resource usage. No Electron overhead — the binary is under 10 MB.
 ---

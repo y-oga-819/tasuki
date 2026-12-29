@@ -29,19 +29,17 @@ The sidebar lists all changed files with status indicators:
 
 | Icon | Status |
 |------|--------|
-| **M** (yellow) | Modified |
+| **M** (blue) | Modified |
 | **A** (green) | Added |
 | **D** (red) | Deleted |
-| **R** (blue) | Renamed |
+| **R** (purple) | Renamed |
 
 Click a file name to scroll directly to its diff. Click a file header (the bar showing the file name) to collapse/expand that file's diff.
 
-Use **All / Staged / Unstaged** above the file list to switch between all changes, staged changes, and unstaged changes.
-
 ## Generated Files
 
-Generated files like `package-lock.json` are labeled “Generated” in the file header.
+Files marked as `is_generated` (like `package-lock.json`) are automatically collapsed when first loaded. Click the file header to expand them if needed.
 
 ## Search
 
-Press `Cmd/Ctrl+F` to open the search bar. It searches the diffs loaded on screen. Collapsed files and files far from where you have scrolled may not appear in the results.
+Press `Cmd/Ctrl+F` to open the search bar. Type to search across all visible diff content.
