@@ -158,6 +158,9 @@ export const DiffPane: React.FC = () => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
+      // Cmd+C のコピーなどを横取りしないように、文字のキーだけを押したときに動かす
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
       const files = diffResult?.files;
       if (!files || files.length === 0) return;
 
