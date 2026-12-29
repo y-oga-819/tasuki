@@ -7,7 +7,8 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use tokio::sync::oneshot;
+use std::time::Duration;
+use tokio::sync::{oneshot, watch};
 
 use crate::error::TasukiError;
 
@@ -122,6 +123,9 @@ pub(crate) struct ChangedMethod {
 
 // ---- LSPサーバーの状態 ----
 
+/// プロジェクトの読み込みを待つ時間。過ぎたら、ほかの言語の結果を先に出す。
+const LOADING_TIMEOUT: Duration = Duration::from_secs(60);
+
 /// 言語ごとのLSPサーバー。差分に出てきた言語の分だけ起動する。
 /// 起動してからプロジェクトを読み込むまで時間がかかるので、差分の言語が変わっても止めない。
 #[derive(Default)]
@@ -186,6 +190,7 @@ impl LspServers {
             let on_progress = Arc::clone(&on_progress);
             tasks.push(tokio::spawn(async move {
                 server.ensure_started(&root_path).await?;
+                server.wait_until_loaded(LOADING_TIMEOUT).await?;
                 server
                     .analyze_diff_from_changed(&files, &root_path, |done, total| {
                         let mut progress = progress.lock();
@@ -221,6 +226,8 @@ pub struct LspState {
     reader_handle: Mutex<Option<JoinHandle<()>>>,
     /// LSPサーバーと、やり取りできるか。返事を読めなくなるか、書き込みに失敗すると false になる
     alive: Arc<AtomicBool>,
+    /// プロジェクトを読み込んでいる途中か。この間に聞くと、呼び出し元などが 0 件で返ってくる
+    loading: watch::Sender<bool>,
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
@@ -240,6 +247,7 @@ impl LspState {
             child: Mutex::new(None),
             reader_handle: Mutex::new(None),
             alive: Arc::new(AtomicBool::new(false)),
+            loading: watch::Sender::new(false),
             pending: Arc::new(Mutex::new(HashMap::new())),
             next_id: Mutex::new(1),
             root_uri: Mutex::new(String::new()),
@@ -259,6 +267,20 @@ impl LspState {
         }
         self.start(root_path)?;
         self.initialize().await
+    }
+
+    /// プロジェクトの読み込みが終わるのを待つ。`timeout` を過ぎても終わらなければ、失敗にする。
+    async fn wait_until_loaded(&self, timeout: Duration) -> Result<(), TasukiError> {
+        let mut loading = self.loading.subscribe();
+        let loaded = tokio::time::timeout(timeout, loading.wait_for(|loading| !loading)).await;
+        if loaded.is_err() {
+            return Err(TasukiError::Lsp(format!(
+                "{} is still loading the project. Press Retry to check again",
+                self.command
+            )));
+        }
+        // 読み込みの途中で落ちたときも、待つのをやめる
+        self.check_alive()
     }
 
     fn start(&self, root_path: &str) -> Result<(), TasukiError> {
@@ -290,6 +312,8 @@ impl LspState {
         *self.writer.lock() = Some(stdin);
         *self.child.lock() = Some(child);
         self.alive.store(true, Ordering::SeqCst);
+        // 読み込みが終わったことを知らせてくるのは、rust-analyzer だけ
+        self.loading.send_replace(self.command == "rust-analyzer");
 
         let root_uri = format!("file://{root_path}");
         *self.root_uri.lock() = root_uri;
@@ -297,18 +321,23 @@ impl LspState {
         // LSPサーバーからの返事を、別のスレッドで読み続ける
         let pending = Arc::clone(&self.pending);
         let alive = Arc::clone(&self.alive);
+        let loading = self.loading.clone();
         let handle = std::thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
             loop {
                 match read_lsp_message(&mut reader) {
                     Ok(Some(msg)) => {
-                        // `id` があれば、送った要求への返事
-                        if let Some(id) = msg.get("id").and_then(|v| v.as_i64()) {
+                        // `method` があれば、サーバーからの知らせ。読み込みの状態だけを使う
+                        if let Some(method) = msg.get("method") {
+                            if method == "experimental/serverStatus" {
+                                let done = msg["params"]["quiescent"].as_bool().unwrap_or(true);
+                                loading.send_replace(!done);
+                            }
+                        } else if let Some(id) = msg.get("id").and_then(|v| v.as_i64()) {
                             if let Some(sender) = pending.lock().remove(&id) {
                                 let _ = sender.send(msg);
                             }
                         }
-                        // `id` のない通知は読み飛ばす
                     }
                     Ok(None) => break, // 出力が終わった
                     Err(_) => break,
@@ -316,6 +345,7 @@ impl LspState {
             }
             // もう返事は来ない。待っている問い合わせを、時間切れまで待たせずに失敗させる
             alive.store(false, Ordering::SeqCst);
+            loading.send_replace(false);
             pending.lock().clear();
         });
 
@@ -362,6 +392,10 @@ impl LspState {
                     "references": {
                         "dynamicRegistration": false
                     }
+                },
+                // 読み込みが終わったことを、rust-analyzer に知らせてもらう
+                "experimental": {
+                    "serverStatusNotification": true
                 }
             },
             "workspaceFolders": [{
@@ -1287,9 +1321,15 @@ mod tests {
         state
     }
 
+    /// 読み込みの状態を知らせる、シェルのコマンド
+    fn send_status(quiescent: bool) -> String {
+        let body = format!(r#"{{"method":"experimental/serverStatus","params":{{"quiescent":{quiescent}}}}}"#);
+        format!("printf 'Content-Length: {}\\r\\n\\r\\n%s' '{body}'\n", body.len())
+    }
+
     /// どのファイルにも関数 `a` (0〜3行目) と `b` (5〜8行目) があり、`b` が `a` を使っている、と答えるサーバー
     fn two_functions_server(command: &'static str, file_path: &str) -> LspState {
-        let script = r#"
+        let script = send_status(true) + r#"
             function_at() { echo '{"name":"'$1'","kind":12,"range":{"start":{"line":'$2',"character":0},"end":{"line":'$3',"character":1}}}'; }
             while read -r name length; do
                 read -r blank
@@ -1358,6 +1398,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn 読み込みが終わったと知らせが来るまで待つ() {
+        let script = send_status(false) + "read line\n" + &send_status(true) + "exec sleep 60";
+        let state = fake_server_as("rust-analyzer", &script);
+
+        let e = state.wait_until_loaded(Duration::from_millis(300)).await.unwrap_err().to_string();
+        assert!(e.contains("still loading the project. Press Retry"), "{e}");
+
+        state.send_notification("next", json!({}));
+        soon(state.wait_until_loaded(LOADING_TIMEOUT)).await.unwrap();
+        state.stop();
+    }
+
+    #[tokio::test]
+    async fn 読み込みの途中でサーバーが落ちたら_待つのをやめる() {
+        let state = fake_server_as("rust-analyzer", "read line; exit 1");
+        state.send_notification("next", json!({}));
+
+        let e = soon(state.wait_until_loaded(LOADING_TIMEOUT)).await.unwrap_err().to_string();
+        assert!(e.contains("rust-analyzer stopped"), "{e}");
+    }
+
+    #[tokio::test]
+    async fn 読み込みの状態を知らせてこないサーバーは_待たない() {
+        let state = fake_server_as("typescript-language-server", "exec sleep 60");
+        soon(state.wait_until_loaded(LOADING_TIMEOUT)).await.unwrap();
+        state.stop();
+    }
+
+    #[tokio::test]
     async fn 差分に出てきた言語を全部調べ_1_つの結果にまとめる() {
         let servers = servers(vec![
             two_functions_server("rust-analyzer", "src/main.rs"),
@@ -1394,7 +1463,7 @@ mod tests {
     #[tokio::test]
     async fn 片方のサーバーが落ちても_もう片方の結果を出す() {
         let servers = servers(vec![
-            fake_server_as("rust-analyzer", "read line; exit 1"),
+            fake_server_as("rust-analyzer", &(send_status(true) + "read line; exit 1")),
             two_functions_server("typescript-language-server", "src/app.ts"),
         ]);
 
