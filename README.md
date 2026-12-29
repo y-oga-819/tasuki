@@ -21,7 +21,7 @@ Claude Code が変更する → Tasuki で差分と設計書を見る → Approv
 - **Approve / Reject**: Approve すると、そのファイルに残っているコメントがまとめて解決になる。[cmux](https://github.com/manaflow-ai/cmux) の中で起動すると、結果が Claude Code に自動で送られる
 - **コミットゲート**: 承認していない変更を、Claude Code がコミットできないようにする
 - **設計書**: リポジトリの Markdown と HTML、`~/.claude/designs/{リポジトリ名}/` の設計書、追加したフォルダの文書を表示する。Mermaid の図と目次も出る
-- **Inspector**: 変わった関数の、呼び出し元と呼び出し先を表示する。TypeScript、Rust、Python、Go、PHP に対応し、それぞれの言語サーバーが必要
+- **Inspector**: 変わった関数の、呼び出し元と呼び出し先を表示する。TypeScript、Rust、Python、Go、PHP に対応し、それぞれのLSPサーバーが必要
 - **ターミナル**: 差分や設計書の横で使える
 - **変更の検知**: ファイルが変わると知らせ、ウィンドウに戻ると差分を更新する
 

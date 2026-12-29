@@ -6,13 +6,13 @@ export interface PreviewRange {
   /** 切り出す範囲 (0始まり、end は含まない) */
   start: number;
   end: number;
-  /** 光らせる行 (0始まり) */
+  /** highlight する行 (0始まり) */
   highlights: number[];
 }
 
 /**
  * コードの窓に出す範囲を決める。呼び出し元なら呼んでいる行を、
- * 呼び出し先なら関数の先頭の行を光らせ、その前後10行を出す。
+ * 呼び出し先なら関数の先頭の行を highlight し、その前後10行を出す。
  */
 export function previewRange(
   call: Pick<CallHierarchyCall, "line" | "call_lines">,

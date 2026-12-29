@@ -1,11 +1,11 @@
 import type { CallHierarchyCall, MethodInspectionResult } from "../types";
 
 /**
- * Mock source code for files referenced in inspector demo.
- * Used by readFile mock to return realistic code when previewing callers/callees.
+ * Inspector のデモに出てくるファイルのソースコード。
+ * 呼び出し元や呼び出し先をプレビューしたときに、readFile のモックが返す。
  */
 export const mockSourceFiles: Record<string, string> = {
-  // ---- DiffViewer.tsx: the main file with changed methods ----
+  // ---- DiffViewer.tsx: 変わった関数があるファイル ----
   "src/components/DiffViewer.tsx": `\
 import React, { useState, useCallback } from 'react';
 import { DiffLayout } from '../types';
@@ -54,7 +54,7 @@ export function DiffViewer() {
   );
 }`,
 
-  // ---- format-helpers.ts: new utility file ----
+  // ---- format-helpers.ts: 新しく足したファイル ----
   "src/utils/format-helpers.ts": `\
 /**
  * Format a line range for display.
@@ -87,7 +87,7 @@ export function formatReviewSummary(count: number, resolved: number): string {
   return \`\${count} comment(s), \${resolved} resolved\`;
 }`,
 
-  // ---- App.tsx: parent component that calls DiffViewer ----
+  // ---- App.tsx: DiffViewer を呼ぶ親コンポーネント ----
   "src/App.tsx": `\
 import React, { useEffect } from 'react';
 import { DiffViewer } from './components/DiffViewer';
@@ -117,7 +117,7 @@ export function App() {
   );
 }`,
 
-  // ---- ReviewPanel.tsx: uses handleCommentSubmit pattern ----
+  // ---- ReviewPanel.tsx: コメントを送る handleCommentSubmit と同じ形の処理がある ----
   "src/components/ReviewPanel.tsx": `\
 import React, { useCallback, useState } from 'react';
 import { useStore } from '../store';
@@ -177,7 +177,7 @@ export function ReviewPanel() {
   );
 }`,
 
-  // ---- clipboard.ts: utility used by both components ----
+  // ---- clipboard.ts: 両方のコンポーネントが使う関数 ----
   "src/utils/clipboard.ts": `\
 /**
  * Copy text to clipboard.
@@ -203,7 +203,7 @@ export async function readFromClipboard(): Promise<string> {
   return await navigator.clipboard.readText();
 }`,
 
-  // ---- Sidebar.tsx: calls DiffViewer indirectly ----
+  // ---- Sidebar.tsx: DiffViewer を間接的に呼ぶ ----
   "src/components/Sidebar.tsx": `\
 import React from 'react';
 import { useStore } from '../store';
@@ -265,8 +265,8 @@ export const mockIncomingCalls: Record<string, CallHierarchyCall[]> = {
 };
 
 /**
- * Mock inspector analysis results.
- * File paths match mockDiffResult files so the demo is coherent.
+ * Inspector の解析結果のモック。
+ * デモで話がつながるように、ファイルのパスを mockDiffResult と合わせている。
  */
 export const mockInspectorResults: MethodInspectionResult[] = [
   {

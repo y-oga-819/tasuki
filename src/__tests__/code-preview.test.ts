@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { addLineHighlights, previewRange } from "../utils/code-preview";
 
 describe("previewRange", () => {
-  it("呼び出し元は、呼んでいる行を光らせて前後10行を出す", () => {
+  it("呼び出し元は、呼んでいる行を highlight して前後10行を出す", () => {
     expect(previewRange({ line: 20, call_lines: [74, 80] }, 200)).toEqual({
       start: 64,
       end: 91,
@@ -10,7 +10,7 @@ describe("previewRange", () => {
     });
   });
 
-  it("呼んでいる行がなければ、関数の先頭の行を光らせる", () => {
+  it("呼んでいる行がなければ、関数の先頭の行を highlight する", () => {
     expect(previewRange({ line: 20, call_lines: [] }, 200).highlights).toEqual([20]);
   });
 
