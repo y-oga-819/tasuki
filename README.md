@@ -75,7 +75,7 @@ Claude Code が動かした git がコミットを作る直前に、コミット
    }
    ```
 
-`env` は、Claude Code が動かす git にだけ、`tasuki-git-hooks` の hook を使わせます。リポジトリにもともとある hook（husky なども）は、Tasuki の検査のあとに続けて動きます。`tasuki-commit-gate.sh` は、`--no-verify` のように検査を飛ばすコミットを止めます。
+`env` は、Claude Code が動かす git にだけ、`tasuki-git-hooks` の hook を使わせます。リポジトリにもともとある hook（husky なども）は、先に動きます。hook がファイルを整形したときは、整形したあとの中身を調べます。`tasuki-commit-gate.sh` は、`--no-verify` のように検査を飛ばすコミットを止めます。
 
 Tasuki を更新したときは、アプリをビルドし直してから、1 をもう一度行います。コミットゲートをやめるときは、`settings.json` に足した部分を消し、Claude Code を起動し直します。
 
