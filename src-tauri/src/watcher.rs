@@ -8,6 +8,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::commands::REVIEW_FILE;
 use crate::error::TasukiError;
 use crate::git::PENDING_COMMIT;
 
@@ -71,7 +72,7 @@ impl PathFilter {
         }
 
         let Some(relative) = self.roots.iter().find_map(|r| path.strip_prefix(r).ok()) else {
-            return true; // 承認ファイルを監視するディレクトリなど、リポジトリの外
+            return true; // リポジトリの外
         };
 
         let components: Vec<_> = relative.iter().collect();
@@ -157,7 +158,6 @@ fn resolve_worktree_git_dirs(repo_path: &Path) -> Vec<PathBuf> {
 pub fn start_watching(
     app_handle: AppHandle,
     watch_path: String,
-    gate_file_path: Option<PathBuf>,
 ) -> Result<WatcherHandle, TasukiError> {
     let path = PathBuf::from(&watch_path);
     if !path.exists() {
@@ -169,6 +169,7 @@ pub fn start_watching(
 
     let filter = PathFilter::new(&path);
     let git_path = |name| filter.repo.as_ref().map(|r| r.path().join(name));
+    let review_file = git_path(REVIEW_FILE);
     let pending_commit = git_path(PENDING_COMMIT);
     // git add で変わるファイル
     let index = git_path("index");
@@ -188,19 +189,6 @@ pub fn start_watching(
         }
     }
 
-    // Claude Code など、外からの書き込みに気づくために、ゲートファイルの親ディレクトリを監視する
-    if let Some(ref gfp) = gate_file_path {
-        if let Some(parent) = gfp.parent() {
-            if parent.exists() {
-                let _ = debouncer.watcher().watch(parent, RecursiveMode::NonRecursive);
-            } else {
-                // ないディレクトリは監視できないので、作っておく
-                let _ = std::fs::create_dir_all(parent);
-                let _ = debouncer.watcher().watch(parent, RecursiveMode::NonRecursive);
-            }
-        }
-    }
-
     let stop_flag = Arc::new(AtomicBool::new(false));
     let flag_clone = Arc::clone(&stop_flag);
 
@@ -217,12 +205,9 @@ pub fn start_watching(
                     let mut pending_changed = false;
 
                     for event in events.iter().filter(|e| e.kind == DebouncedEventKind::Any) {
-                        // ゲートファイルの変更かを調べる
-                        if let Some(ref gfp) = gate_file_path {
-                            if event.path == *gfp {
-                                gate_changed = true;
-                                continue;
-                            }
+                        if review_file.as_ref() == Some(&event.path) {
+                            gate_changed = true;
+                            continue;
                         }
                         // コミットできると記録は消える。そのときは前に出さない
                         let is_record = pending_commit.as_ref() == Some(&event.path);
@@ -252,9 +237,7 @@ pub fn start_watching(
                     // 監視の仕組みが変更を取りこぼしたかもしれない。どのファイルかは分からないので、
                     // フロントエンドに全体を更新してもらう(フロントエンドはパスの一覧を使わない)。
                     let _ = app_handle.emit(FILE_CHANGED_EVENT, Vec::<String>::new());
-                    if gate_file_path.is_some() {
-                        let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
-                    }
+                    let _ = app_handle.emit(GATE_FILE_CHANGED_EVENT, ());
                 }
                 // DebouncedEventBatch は #[non_exhaustive] なので、残りの場合も書く必要がある
                 Ok(Ok(_)) => {}

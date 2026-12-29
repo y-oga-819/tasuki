@@ -193,18 +193,18 @@ describe("止めたコミットを Tasuki で見る", () => {
 });
 
 describe("コメントの記録", () => {
-  const reviewDir = () => join("/tmp/tasuki", basename(repo));
-  const review = () => join(reviewDir(), "main/review.json");
+  const review = () => join(repo, ".git/tasuki/review.json");
   const writeReview = (status: string) => {
     mkdirSync(dirname(review()), { recursive: true });
     writeFileSync(review(), JSON.stringify({ status }));
   };
 
-  afterEach(() => rmSync(reviewDir(), { recursive: true, force: true }));
-
   it("差し戻されていたら、承認した中身でも止める", () => {
     approve(["a.txt", "b.txt"]);
     writeReview("rejected");
+    expect(claudeGit("commit", "-qam", "x")).toContain("review was rejected");
+    // コミットの前にブランチを作っても、判定は残る
+    git("switch", "-qc", "feature");
     expect(claudeGit("commit", "-qam", "x")).toContain("review was rejected");
   });
 

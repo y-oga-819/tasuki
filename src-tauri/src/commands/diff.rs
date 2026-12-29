@@ -136,19 +136,11 @@ pub async fn start_watching(
 ) -> Result<(), TasukiError> {
     let repo_path = state.repo_path.clone();
 
-    // 監視する gate ファイルのパスを求める
-    let gate_path = {
-        let info = crate::git::get_repo_info(&repo_path)?;
-        info.branch_name.map(|branch| {
-            super::gate::gate_file_path(&info.repo_name, &branch)
-        })
-    };
-
     // 新しい監視を作る前に、前の監視があれば止める
     let mut watcher_guard = state.watcher_handle.lock();
     watcher_guard.take();
 
-    let handle = watcher::start_watching(app_handle, repo_path, gate_path)?;
+    let handle = watcher::start_watching(app_handle, repo_path)?;
     *watcher_guard = Some(handle);
     Ok(())
 }

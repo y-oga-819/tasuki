@@ -154,8 +154,6 @@ export interface CommitGateData {
   version: number;
   status: "approved" | "rejected";
   timestamp: string;
-  repository: string;
-  branch: string;
   threads: GateThread[];
   doc_threads: GateDocThread[];
 }

@@ -162,7 +162,7 @@ graph TD
     subgraph "Tauri Backend (Rust)"
         FS[ファイルシステム]
         PTY[Portable PTY]
-        GATE[Commit Gate<br/>/tmp/tasuki/...]
+        GATE[Commit Gate<br/>.git/tasuki/review.json]
         PERSIST[Review永続化<br/>.tasuki/reviews/]
     end
 

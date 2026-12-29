@@ -106,8 +106,6 @@ describe("gate ファイル(v3)の型", () => {
       version: 3,
       status: "rejected",
       timestamp: "2026-04-03T01:00:00Z",
-      repository: "tasuki",
-      branch: "feature/test",
       threads: [
         {
           id: "uuid-1",
@@ -141,8 +139,6 @@ describe("gate ファイル(v3)の型", () => {
       version: 3,
       status: "approved",
       timestamp: "2026-04-03T02:00:00Z",
-      repository: "tasuki",
-      branch: "feature/test",
       threads: [],
       doc_threads: [],
     };
