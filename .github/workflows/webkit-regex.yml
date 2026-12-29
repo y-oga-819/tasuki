@@ -1,0 +1,30 @@
+name: WebKit の版ごとの確認 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  webkit:
+    strategy:
+      fail-fast: false
+      matrix:
+        playwright: ["1.45.3", "1.49.1", "1.51.1", "1.55.1", "latest"]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: |
+          D="$RUNNER_TEMP/t"; mkdir -p "$D"; cp mac-regex.mjs "$D/t.mjs"; cd "$D"
+          npm init -y >/dev/null; npm install --no-audit --no-fund shiki@4.8.2 esbuild@0.25.0 "playwright@${{ matrix.playwright }}" >/dev/null
+          npx esbuild t.mjs --bundle --format=iife --outfile=t.js --log-level=error
+          npx playwright install --with-deps webkit >/dev/null 2>&1
+          cat > run.mjs <<'J'
+          import { webkit } from "playwright"; import fs from "node:fs";
+          const b = await webkit.launch(); const p = await b.newPage();
+          console.log("== webkit", b.version());
+          p.on("console", (m) => console.log(m.text())); p.on("pageerror", (e) => console.log("PAGEERR", e.message));
+          await p.addInitScript(() => { window.print = (s) => console.log(s); });
+          await p.goto("about:blank"); await p.evaluate(fs.readFileSync("t.js", "utf8")); await p.waitForTimeout(500); await b.close();
+          J
+          node run.mjs
