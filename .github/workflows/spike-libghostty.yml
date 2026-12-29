@@ -14,7 +14,7 @@ concurrency:
 jobs:
   compare:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: spike/libghostty
@@ -25,47 +25,30 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      - name: 環境
-        run: |
-          sw_vers; uname -m; xcodebuild -version; ls -d /Applications/Xcode*.app
-          system_profiler SPDisplaysDataType | head -30
-          mkdir -p out
-      - name: Ghostty v1.4.0 を取る
-        run: git clone -q --depth 1 --branch v1.4.0 https://github.com/ghostty-org/ghostty "$RUNNER_TEMP/ghostty"
-      - name: xterm.js の見本を用意する
-        run: |
-          npm init -y >/dev/null
-          npm i --no-audit --no-fund --ignore-scripts @xterm/xterm@6.0.0 @xterm/addon-webgl@0.19.0 @xterm/addon-unicode11@0.9.0
-          cp "$RUNNER_TEMP/ghostty/src/font/res/JetBrainsMonoNoNF-Regular.ttf" jb.ttf
-          cp "$RUNNER_TEMP/ghostty/src/font/res/JetBrainsMonoNerdFont-Bold.ttf" jbb.ttf
-          node gen-sample.mjs
-      - name: xterm.js を撮る
-        run: |
-          clang -fobjc-arc -O1 harness.m -o harness-web -framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO
-          ./harness-web "$PWD/out" "$PWD" 2>&1 | tee out/web.log
-      - uses: actions/cache@v6
-        id: kit
+      - uses: actions/cache/restore@v6
         with:
           path: spike/libghostty/GhosttyKit.xcframework
           key: ghosttykit-v1.4.0-native-${{ runner.os }}-1
-      - name: libghostty をビルドする
-        if: steps.kit.outputs.cache-hit != 'true'
+      - name: 用意
         run: |
-          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" -q install ziglang==0.17.0
-          cd "$RUNNER_TEMP/ghostty"
-          xcrun -f metal && xcrun metal --version || sudo xcodebuild -downloadComponent MetalToolchain
-          time "$RUNNER_TEMP/venv/bin/python" -m ziglang build -Demit-xcframework -Dxcframework-target=native -Demit-macos-app=false -Doptimize=ReleaseFast --summary failures
-          cp -R macos/GhosttyKit.xcframework "$GITHUB_WORKSPACE/spike/libghostty/"
-      - name: libghostty を撮る
+          mkdir -p out && npm init -y >/dev/null
+          npm i --no-audit --no-fund --ignore-scripts @xterm/xterm@6.0.0 @xterm/addon-webgl@0.19.0 @xterm/addon-unicode11@0.9.0 @xterm/addon-ligatures@0.10.0
+          npm i --no-audit --no-fund esbuild
+          npx esbuild lig-entry.mjs --bundle --platform=browser --format=iife --outfile=lig.js --external:fs --external:path --external:os
+          curl -fsSL -o jb.ttf https://raw.githubusercontent.com/ghostty-org/ghostty/v1.4.0/src/font/res/JetBrainsMonoNoNF-Regular.ttf
+          npm i -g @anthropic-ai/claude-code@2.1.358 && claude --version
+      - name: xterm.js
         run: |
-          find GhosttyKit.xcframework -type f | xargs ls -la
+          clang -fobjc-arc -O1 harness.m -o harness-web -framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO
+          ./harness-web "$PWD/out" "$PWD" second
+      - name: libghostty
+        run: |
           LIB=$(find GhosttyKit.xcframework -name '*.a'); INC=$(dirname "$(find GhosttyKit.xcframework -name ghostty.h | head -1)")
           clang -fobjc-arc -O1 -DWITH_GHOSTTY -I"$INC" harness.m "$LIB" -o harness-ghostty -lc++ \
             -framework Cocoa -framework WebKit -framework IOSurface -framework CoreImage -framework ImageIO \
             -framework Carbon -framework Metal -framework MetalKit -framework QuartzCore -framework CoreText -framework CoreVideo -framework GameController -framework UserNotifications
-          ls -la harness-ghostty
-          ./harness-ghostty "$PWD/out" "$PWD" 2>&1 | tee out/ghostty.log
-          cat out/received.txt || true
+          . ../resize/claude-env.sh
+          ./harness-ghostty "$PWD/out" "$PWD" second
       - name: 写真をログに出す(手元の環境から artifact を取れないため)
         if: always()
         run: |
@@ -73,9 +56,37 @@ jobs:
           for f in *.png; do
             echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"
           done
-      - uses: actions/upload-artifact@v7
-        if: always()
+
+  # 本物の tasuki を Mac でビルドし、幅を変えたときに PTY へ届く順番を記録する
+  resize:
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [now, fixed]
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: shots
-          path: spike/libghostty/out
-          retention-days: 7
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: python3 spike/resize/patch.py ${{ matrix.variant }}
+      - run: npm ci --no-audit --no-fund && npm i -g @anthropic-ai/claude-code@2.1.358
+      - run: npx vite build && npx tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
+      - name: 動かす
+        run: |
+          . spike/resize/claude-env.sh
+          export SPIKE_LOG="$RUNNER_TEMP/spike.log"
+          BIN="$PWD/src-tauri/target/release/tasuki"; HERE="$PWD"; cd "$SPIKE_REPO"
+          "$BIN" & PID=$!
+          for i in $(seq 240); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          kill $PID 2>/dev/null || true
+          python3 "$HERE/spike/resize/count.py" "$SPIKE_LOG"; tail -3 "$SPIKE_LOG"
