@@ -8,7 +8,8 @@ import { renderMermaid, THEMES } from "beautiful-mermaid";
 import { useUiStore } from "../store/uiStore";
 import { useDocStore } from "../store/docStore";
 import { useDiffStore } from "../store/diffStore";
-import { DocsBlockedNotice } from "./BlockedNotice";
+import { useBlockedStore } from "../store/blockedStore";
+import { BlockedNotice } from "./BlockedNotice";
 import { HtmlDocument } from "./HtmlDocument";
 import { MermaidZoomModal } from "./MermaidZoomModal";
 import * as api from "../utils/tauri-api";
@@ -24,6 +25,7 @@ export const MarkdownViewer: React.FC = () => {
   const { selectedDoc, docContent, setDocContent, docSource } = useDocStore();
   // 差分が更新されたら、開いている文書も読み直す
   const diffResult = useDiffStore((s) => s.diffResult);
+  const hasBlocked = useBlockedStore((s) => s.blocked.length > 0);
   const [tocItems, setTocItems] = useState<
     { id: string; text: string; level: number }[]
   >([]);
@@ -180,7 +182,12 @@ export const MarkdownViewer: React.FC = () => {
               Raw
             </button>
           </div>
-          <DocsBlockedNotice />
+          <BlockedNotice />
+        </header>
+      )}
+      {isHtml && hasBlocked && (
+        <header className={s.toolbar}>
+          <BlockedNotice />
         </header>
       )}
       {isHtml ? (

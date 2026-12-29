@@ -2,6 +2,7 @@
 
 .notice {
   position: relative;
+  margin-left: auto;
   font-size: var(--font-size-sm);
 }
 
@@ -31,7 +32,7 @@
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
-  left: 0;
+  right: 0;
   z-index: var(--z-dropdown);
   width: 20rem;
   max-height: 20rem;
@@ -41,16 +42,6 @@
   border: 1px solid var(--color-border-primary);
   border-radius: var(--radius-md);
   color: var(--color-text-secondary);
-}
-
-/* Docs の右上に置く。一覧は、画面の外に出ないように左へ広げる */
-.docs {
-  margin-left: auto;
-}
-
-.docs .panel {
-  right: 0;
-  left: auto;
 }
 
 .list {

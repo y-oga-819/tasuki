@@ -2,7 +2,6 @@ import React, { useCallback, useEffect } from "react";
 import { useUiStore } from "../store/uiStore";
 import { useDiffStore } from "../store/diffStore";
 import * as api from "../utils/tauri-api";
-import { ToolbarBlockedNotice } from "./BlockedNotice";
 import s from "./Toolbar.module.css";
 
 
@@ -56,7 +55,6 @@ export const Toolbar: React.FC = () => {
             )}
           </>
         )}
-        <ToolbarBlockedNotice />
       </div>
 
       <div className={s.center}>
