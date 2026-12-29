@@ -131,6 +131,7 @@ src-tauri/src/
 | `get_unapproved_diff` | - | `DiffResult` | まだ承認していない変更のみ取得 |
 | `get_pending_commit` | - | `PendingCommit?` | 次のコミットに入る tree と、止めたコミットのものか、入らないファイルの数を取得 |
 | `get_pending_diff` | `unapproved` | `DiffResult` | 次のコミットに入る変更を取得 |
+| `read_full_file` | `path`, `old_hash?`, `content_hash` | `FullContents` | 全文を持たないファイルの、変更前後の全文を取得。ダイアログで開いたときに使う |
 | `get_log` | `max_count?` | `CommitInfo[]` | コミット履歴を取得 |
 | `list_docs` | - | `string[]` | Markdown ドキュメント一覧を取得 |
 | `read_file` | `file_path` | `string` | ファイル内容を読み取り |
@@ -163,6 +164,7 @@ src-tauri/src/
 - hunk（変更ブロック）と行情報を抽出
 - 自動生成ファイル（lock ファイル等）を検出しフラグを立てる
 - 変更前後の全文を、差分が比べた中身（コミット、index、作業ツリー）から読む。バイナリ、自動生成、1MB を超えるファイルは全文を持たず、hunk だけを表示する
+- 自動生成と 1MB を超えるファイルの全文は、ダイアログで開いたときに `read_full_file` で読む。10MB を超えるファイルと、差分を出したあとに変わったファイルは読まない
 
 ### ファイル監視 (`watcher.rs`)
 
