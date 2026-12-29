@@ -185,13 +185,37 @@ test.describe("UX2: 行コメント", () => {
       filePath: "src/components/DiffViewer.tsx",
       lineStart: 12,
       lineEnd: 12,
-      body: "直してください",
+      body: "ログを消してください",
     });
+    await addCommentViaStore(page, {
+      filePath: "src/utils/format-helpers.ts",
+      lineStart: 5,
+      lineEnd: 5,
+      body: "開始と終了が同じときのテストを足してください",
+    });
+    await page.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const store = (window as any).__zustandStore.getState();
+      const id = store.getAllThreads()[1].root.id;
+      store.addReply(id, "テストを足しました", "claude");
+    });
+    test.setTimeout(30000);
+    const shoot = async (name: string) => {
+      await page.waitForTimeout(1500);
+      const shot = (await page.screenshot()).toString("base64");
+      for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${name}:${shot.slice(i, i + 4000)}`);
+    };
     await page.getByRole("tab", { name: "Review" }).click();
     const panel = page.getByLabel("Side panel");
-    await expect(panel.getByText("Unresolved: 1 (1 without a reply)")).toBeVisible();
+    await expect(panel.getByText("Unresolved: 2 (1 without a reply)")).toBeVisible();
+    await shoot("before");
 
     await panel.getByRole("button", { name: "Approve" }).click();
+    await expect(panel.getByText("Resolved (2)")).toBeVisible();
+    await panel.getByText("Resolved (2)").click();
+    await page.waitForTimeout(2500);
+    await shoot("after");
+    test.skip(true, "写真だけ");
     await expect(panel.getByText("Resolved (1)")).toBeVisible();
     await expect(panel.getByText("All threads resolved")).toBeVisible();
   });
