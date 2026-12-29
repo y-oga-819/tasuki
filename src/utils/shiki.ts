@@ -1,32 +1,5 @@
-import { createHighlighter, type Highlighter } from "shiki";
-
-let highlighterPromise: Promise<Highlighter> | null = null;
-
-function getHighlighter(): Promise<Highlighter> {
-  if (!highlighterPromise) {
-    highlighterPromise = createHighlighter({
-      themes: ["github-dark"],
-      langs: ["typescript", "javascript", "rust", "python", "go", "tsx", "jsx", "php"],
-    });
-  }
-  return highlighterPromise;
-}
-
-const LANG_MAP: Record<string, string> = {
-  ts: "typescript",
-  tsx: "tsx",
-  js: "javascript",
-  jsx: "jsx",
-  rs: "rust",
-  py: "python",
-  go: "go",
-  php: "php",
-};
-
-function detectLang(filePath: string): string {
-  const ext = filePath.split(".").pop() ?? "";
-  return LANG_MAP[ext] ?? "typescript";
-}
+import { getFiletypeFromFileName } from "@pierre/diffs";
+import { codeToHtml } from "shiki";
 
 /** Shiki でコードに色を付け、HTML の文字列で返す。 */
 export async function highlightCode(code: string, filePath: string): Promise<string> {
@@ -36,9 +9,8 @@ export async function highlightCode(code: string, filePath: string): Promise<str
   }
 
   try {
-    const highlighter = await getHighlighter();
-    const lang = detectLang(filePath);
-    return highlighter.codeToHtml(code, { lang, theme: "github-dark" });
+    // 差分の表示と同じ言語の表を使う。Shiki は、使う言語だけをその場で読み込む
+    return await codeToHtml(code, { lang: getFiletypeFromFileName(filePath), theme: "github-dark" });
   } catch {
     return `<pre><code>${escapeHtml(code)}</code></pre>`;
   }

@@ -191,7 +191,12 @@
   color: var(--color-text-secondary);
   margin-bottom: var(--space-1);
   overflow-x: auto;
-  white-space: pre;
+}
+
+/* Shiki が付ける背景を消す */
+.commentSnippet :global(pre) {
+  margin: 0;
+  background: transparent !important;
 }
 
 .commentBody {

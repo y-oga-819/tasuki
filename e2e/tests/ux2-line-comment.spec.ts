@@ -126,6 +126,22 @@ test.describe("UX2: 行コメント", () => {
     await expect(form(page)).toHaveValue(draft);
   });
 
+  test("コメントの引用に、差分と同じようにコードの色が付く", async ({ page }) => {
+    await showEditedFile(page, [30]);
+    await openCommentForm(page, "src/values.ts", 30);
+    await submitCommentForm(page, "この値でよい？");
+
+    // const と 1 は、違う色になる
+    const colorsIn = (area: string) =>
+      page
+        .locator(`${area} [class*="commentSnippet"] .line span`)
+        .evaluateAll((spans) => new Set(spans.map((span) => getComputedStyle(span).color)).size);
+    await expect.poll(() => colorsIn('[data-file-path="src/values.ts"]')).toBeGreaterThan(1);
+
+    await page.getByRole("tab", { name: "Review" }).click();
+    await expect.poll(() => colorsIn('[aria-label="Side panel"]')).toBeGreaterThan(1);
+  });
+
   test("帯から開いた行にもコメントでき、折りたたみや更新のあとも隠れない", async ({ page }) => {
     await showEditedFile(page, [30, 80]);
     await expandArrow(page, 1, "up").click();
