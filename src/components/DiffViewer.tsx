@@ -17,7 +17,14 @@ import s from "./DiffViewer.module.css";
 const isMac =
   typeof navigator !== "undefined" && navigator.platform.includes("Mac");
 import type { FileDiff, LineRange, ReviewThread } from "../types";
-import { formatLineRef, getCodeSnippet, toLineRange, toPierreDiff } from "../utils/diff-utils";
+import {
+  canOpenFullFile,
+  formatLineRef,
+  getCodeSnippet,
+  isNearDiff,
+  toLineRange,
+  toPierreDiff,
+} from "../utils/diff-utils";
 import { DIFF_METRICS } from "../utils/diff-virtualizer";
 import { withdrawApproval } from "../utils/review-file";
 
@@ -58,20 +65,22 @@ type AnnotationMeta =
   | { kind: "comment"; thread: ReviewThread }
   | { kind: "form"; target: CommentFormTarget };
 
-// --- 本体 ---
+// --- 差分の行(一覧と、全文のダイアログで使う) ---
 
-interface DiffViewerProps {
+interface DiffBodyProps {
   fileDiff: FileDiff;
+  /** 変わっていない行も、すべて出す */
+  showAllLines?: boolean;
+  /** コメントの入力欄を出さない。同じファイルをダイアログで開いていて、入力欄はそちらに出すとき */
+  hideCommentForm?: boolean;
 }
 
-export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ fileDiff }) {
+export const DiffBody: React.FC<DiffBodyProps> = ({
+  fileDiff,
+  showAllLines = false,
+  hideCommentForm = false,
+}) => {
   const filePath = fileDiff.file.path;
-
-  // ほかのファイルの変化で描き直さないように、このファイルの分だけを購読する
-  const isCollapsed = useDiffStore(
-    useCallback((s) => s.collapsedFiles.has(filePath), [filePath]),
-  );
-  const toggleFileCollapse = useDiffStore((s) => s.toggleFileCollapse);
   const commentFormTarget = useEditorStore(
     useCallback(
       (s) => s.commentFormTarget?.filePath === filePath ? s.commentFormTarget : null,
@@ -90,8 +99,8 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
 
   // --- 行に付けるもの: 保存したスレッドと、開いている入力欄 ---
   const lineAnnotations = useMemo(
-    () => buildAnnotations(fileThreads, commentFormTarget, filePath),
-    [fileThreads, commentFormTarget, filePath],
+    () => buildAnnotations(fileThreads, hideCommentForm ? null : commentFormTarget, filePath),
+    [fileThreads, hideCommentForm, commentFormTarget, filePath],
   );
 
   // --- 行の選択 ---
@@ -169,13 +178,70 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     return null;
   }, [lineSelection, commentFormTarget, filePath]);
 
+  // 開いた行は、ファイルを折りたたんだり更新したりすると閉じる。そのときも、コメントが隠れないように、
+  // 付いている行までは開く。変更から離れた行は、一覧が長くなるので開かず、ヘッダーに件数を出す
+  const revealedLines = useMemo(
+    () =>
+      lineAnnotations.filter(
+        ({ lineNumber, side, metadata }) =>
+          metadata.kind === "form" || isNearDiff(fileDiff, lineNumber, side),
+      ),
+    [lineAnnotations, fileDiff],
+  );
+
   // --- Pierre のオプション(画面の設定か、入力欄の開閉が変わったときだけ作り直す) ---
   const options = usePierreOptions(
     handleLineSelected,
     handleGutterUtilityClick,
     commentFormTarget === null,
+    showAllLines,
     !pierreDiff.isPartial,
+    revealedLines,
   );
+
+  return (
+    <PierreFileDiff<AnnotationMeta>
+      // Pierre は、開いた帯を「上から何番目か」で覚えている。更新で変更の場所が動くと
+      // 別の帯が開いてしまうので、場所が変わったら作り直して、すべて閉じた形に戻す
+      key={fileDiff.hunks.map((hunk) => hunk.header).join()}
+      fileDiff={pierreDiff}
+      options={options}
+      metrics={DIFF_METRICS}
+      selectedLines={selectedLines}
+      lineAnnotations={lineAnnotations}
+      renderAnnotation={renderAnnotation}
+    />
+  );
+};
+
+// --- 一覧のファイル 1 つ分(ヘッダーと、差分の行) ---
+
+interface DiffViewerProps {
+  fileDiff: FileDiff;
+  /** このファイルの全文を、ダイアログで開く */
+  onOpenFullFile: (filePath: string) => void;
+  /** このファイルを、ダイアログで開いているか */
+  isInDialog: boolean;
+}
+
+export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({
+  fileDiff,
+  onOpenFullFile,
+  isInDialog,
+}) {
+  const filePath = fileDiff.file.path;
+
+  // ほかのファイルの変化で描き直さないように、このファイルの分だけを購読する
+  const isCollapsed = useDiffStore(
+    useCallback((s) => s.collapsedFiles.has(filePath), [filePath]),
+  );
+  const toggleFileCollapse = useDiffStore((s) => s.toggleFileCollapse);
+  const fileThreads = useReviewStore(
+    useCallback((s) => s.threads.get(filePath) ?? EMPTY_THREADS, [filePath]),
+  );
+  const hiddenComments = fileThreads.filter(
+    ({ root, resolved }) => !resolved && !isNearDiff(fileDiff, root.line_end, root.end_side),
+  ).length;
 
   // --- ファイルのヘッダー(折りたたんでいるときも使う) ---
   const fileStatus = fileDiff.file.status;
@@ -206,6 +272,24 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
         {fileDiff.file.is_generated && (
           <span className={s.generated}>Generated</span>
         )}
+        {canOpenFullFile(fileDiff) && (
+          <button
+            type="button"
+            className={s.openFull}
+            title={
+              hiddenComments > 0
+                ? "Read the full file, including comments on lines hidden here (o)"
+                : "Read the full file (o)"
+            }
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenFullFile(filePath);
+            }}
+          >
+            Full file
+            {hiddenComments > 0 && ` · ${hiddenComments} hidden comment${hiddenComments > 1 ? "s" : ""}`}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -226,14 +310,7 @@ export const DiffViewer = React.memo<DiffViewerProps>(function DiffViewer({ file
     <div>
       {fileHeader}
       {!isCollapsed && (
-        <PierreFileDiff<AnnotationMeta>
-          fileDiff={pierreDiff}
-          options={options}
-          metrics={DIFF_METRICS}
-          selectedLines={selectedLines}
-          lineAnnotations={lineAnnotations}
-          renderAnnotation={renderAnnotation}
-        />
+        <DiffBody fileDiff={fileDiff} hideCommentForm={isInDialog} />
       )}
     </div>
   );
@@ -269,17 +346,22 @@ function buildAnnotations(
   return annotations;
 }
 
+/** 帯の矢印を 1 回押したときに開く行数 */
+const EXPANSION_LINE_COUNT = 15;
+
 // --- Pierre のオプションを作る hook ---
 function usePierreOptions(
   onLineSelected: (range: SelectedLineRange | null) => void,
   onGutterUtilityClick: (range: SelectedLineRange) => void,
   enableGutterUtility: boolean,
+  showAllLines: boolean,
   hasFullContents: boolean,
+  revealedLines: DiffLineAnnotation<AnnotationMeta>[],
 ): FileDiffOptions<AnnotationMeta, undefined> {
   const diffStyle = useUiStore((s) => s.diffLayout);
   const overflow = useUiStore((s) => s.diffOverflow);
   // 全文がないと開く行がなく、Pierre はエラーになる。差分の行だけを出したままにする
-  const expandUnchanged = useUiStore((s) => s.expandUnchanged) && hasFullContents;
+  const expandUnchanged = useUiStore((s) => s.expandUnchanged || showAllLines) && hasFullContents;
 
   return useMemo(() => ({
     diffStyle,
@@ -294,10 +376,16 @@ function usePierreOptions(
     diffIndicators: "bars",
     lineDiffType: "word-alt",
     overflow,
-    hunkSeparators: "metadata",
+    // 省いた行の帯に矢印を出し、押すとその場で開く。全文がないファイルでは、矢印が出ない
+    hunkSeparators: "line-info",
+    expansionLineCount: EXPANSION_LINE_COUNT,
+    onPostRender: (_node, diff, phase) => {
+      if (phase === "unmount") return;
+      for (const { lineNumber, side } of revealedLines) diff.revealLine(lineNumber, side);
+    },
     // 差分に入っていない行は、1 行だけでも出さない(Pierre は、1 行なら開いて出す)
     collapsedContextThreshold: 0,
-  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility]);
+  }), [diffStyle, overflow, expandUnchanged, onLineSelected, onGutterUtilityClick, enableGutterUtility, revealedLines]);
 }
 
 // --- 小さい部品 ---
@@ -362,6 +450,8 @@ const CommentFormInline: React.FC<{
             if (text.trim()) onSubmit(text.trim());
           }
           if (e.key === "Escape") {
+            // ダイアログの中では、入力欄だけを閉じる
+            e.stopPropagation();
             onCancel();
           }
         }}

@@ -186,6 +186,23 @@ export function toPierreDiff(fileDiff: FileDiff): FileDiffMetadata {
   return pierreDiff;
 }
 
+/** コメントの付いた行を一覧で開くのは、変更からこの行数まで(帯の矢印を 3 回押した分) */
+const NEAR_DIFF_LINES = 45;
+
+/** 差分に出ている行か、そのすぐ近くの行か */
+export function isNearDiff({ hunks }: FileDiff, line: number, side: LineSide): boolean {
+  return hunks.some((hunk) => {
+    const [start, count] =
+      side === "deletions" ? [hunk.old_start, hunk.old_lines] : [hunk.new_start, hunk.new_lines];
+    return line >= start - NEAR_DIFF_LINES && line < start + count + NEAR_DIFF_LINES;
+  });
+}
+
+/** 全文を通して読めるファイルか。自動生成のファイルと 1MB を超えるファイルは、全文を読み込んでいない */
+export function canOpenFullFile({ file, hunks, old_content, new_content }: FileDiff): boolean {
+  return !file.is_binary && hunks.length > 0 && (old_content !== null || new_content !== null);
+}
+
 /** 差分のデータから、git 形式の patch を作る */
 export function generateGitPatch(fileDiff: FileDiff): string {
   const lines: string[] = [];
