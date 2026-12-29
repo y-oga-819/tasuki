@@ -1,0 +1,40 @@
+name: Mac 撮影 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npx tauri build --debug --no-bundle
+      - name: 撮る
+        run: |
+          APP="$PWD"; OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          R="$RUNNER_TEMP/sample"; mkdir -p "$R/src"; cd "$R"; git init -q; git config user.email a@example.com; git config user.name a
+          for n in $(seq 1 30); do echo "export const value$n = $n;"; done > src/values.ts
+          git add -A; git commit -qm init
+          sed -i '' -e 's/value3 = 3;/value3 = 300; \/\/ 直した/' -e 's/value25 = 25;/value25 = 2500; \/\/ 直した/' src/values.ts
+          printf 'export function add(a: number, b: number) {\n  \/\/ 足し算\n  return a + b;\n}\n' > src/add.ts
+          shot() { "$APP/src-tauri/target/debug/tasuki" & P=$!; sleep 25; screencapture -x "$OUT/$1.png"; kill $P || true; sleep 2; }
+          shot after
+          cd "$APP"; sed -i '' 's/if let (Some(h), DiffLineType::HunkHeader) = (hunk, line.origin_value())/if let Some(h) = hunk/' src-tauri/src/git/diff.rs
+          git diff --stat; npx tauri build --debug --no-bundle; cd "$R"
+          shot before
+      - name: 写真をログに出す
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out"
+          for f in *.png; do sips -Z 1600 "$f" >/dev/null; echo "IMG-BEGIN $f"; base64 -b 4000 -i "$f"; echo "IMG-END $f"; done
