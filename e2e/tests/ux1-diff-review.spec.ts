@@ -164,6 +164,17 @@ test.describe("UX1: 差分レビュー", () => {
     const summary = page.getByRole("button", { name: "Not staged: 3" });
     await expect(summary).toBeVisible();
     await expect(leftOut).toHaveCount(0);
+    test.setTimeout(30000);
+    const shoot = async (name: string) => {
+      await page.waitForTimeout(1500);
+      const shot = (await page.screenshot()).toString("base64");
+      for (let i = 0; i < shot.length; i += 4000) console.log(`SHOT:${name}:${shot.slice(i, i + 4000)}`);
+    };
+    await shoot("staged");
+    await page.getByRole("button", { name: "Unapproved", exact: true }).click();
+    await shoot("staged-unapproved");
+    await page.getByRole("button", { name: "Unapproved", exact: true }).click();
+    await expect(summary).toBeVisible();
 
     // 入らない変更は、数を押すと見られる
     await summary.click();
