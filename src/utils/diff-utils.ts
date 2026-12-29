@@ -186,6 +186,11 @@ export function toPierreDiff(fileDiff: FileDiff): FileDiffMetadata {
   return pierreDiff;
 }
 
+/** 全文を通して読めるファイルか。自動生成のファイルと 1MB を超えるファイルは、全文を読み込んでいない */
+export function canOpenFullFile({ file, hunks, old_content, new_content }: FileDiff): boolean {
+  return !file.is_binary && hunks.length > 0 && (old_content !== null || new_content !== null);
+}
+
 /** 差分のデータから、git 形式の patch を作る */
 export function generateGitPatch(fileDiff: FileDiff): string {
   const lines: string[] = [];
