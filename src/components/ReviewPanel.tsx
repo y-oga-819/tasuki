@@ -15,7 +15,7 @@ const ThreadCard: React.FC<{
   thread: ReviewThread;
   onCopy: (thread: ReviewThread) => void;
 }> = ({ thread, onCopy }) => {
-  const { addReply, removeThread } = useReviewStore();
+  const { addReply, resolveThread, removeThread } = useReviewStore();
   const [replyText, setReplyText] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -37,6 +37,14 @@ const ThreadCard: React.FC<{
   const handleReply = () => {
     if (!replyText.trim()) return;
     addReply(c.id, replyText.trim());
+    setReplyText("");
+  };
+
+  const handleResolve = () => {
+    if (replyText.trim()) {
+      addReply(c.id, replyText.trim());
+    }
+    resolveThread(c.id);
     setReplyText("");
   };
 
@@ -123,6 +131,12 @@ const ThreadCard: React.FC<{
             disabled={!replyText.trim()}
           >
             Reply
+          </button>
+          <button
+            className="btn btn-primary btn-xs"
+            onClick={handleResolve}
+          >
+            Resolve
           </button>
         </div>
       </div>

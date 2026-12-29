@@ -15,7 +15,8 @@ interface ReviewState {
   threads: Map<string, ReviewThread[]>;
   addThread: (filePath: string, root: ReviewComment) => void;
   addReply: (threadId: string, body: string, author?: "human" | "claude") => void;
-  /** 承認したファイルへの指摘を、まとめて解決にする */
+  resolveThread: (threadId: string) => void;
+  /** 承認したファイルに残っている指摘を、まとめて解決にする */
   resolveFiles: (filePaths: string[]) => void;
   /** 承認を取り消したときに、その承認で解決にした指摘を戻す */
   reopenLastResolved: () => void;
@@ -127,6 +128,15 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
             author,
           },
         ],
+      })),
+    })),
+
+  resolveThread: (threadId) =>
+    set((state) => ({
+      threads: updateThreadInMap(state.threads, threadId, (thread) => ({
+        ...thread,
+        resolved: true,
+        resolved_at: Date.now(),
       })),
     })),
 

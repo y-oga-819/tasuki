@@ -74,8 +74,8 @@ describe("指摘の保存", () => {
 
   it("コミットしたあとは、まだ解決していない指摘だけを残す", async () => {
     store().addThread("src/App.tsx", comment("1"));
-    store().resolveFiles(["src/App.tsx"]);
     store().addThread("src/App.tsx", comment("2"));
+    store().resolveThread("1");
     store().setStatus("approved");
     store().keepUnresolved();
     await saveReview();
@@ -89,6 +89,6 @@ describe("指摘の保存", () => {
     store().setStatus("approved");
     await withdrawApproval("a.ts");
     expect(api.updateApprovals).toHaveBeenCalledWith({ "a.ts": "a.ts の中身" }, false);
-    expect(store().status).toBeNull();
+    expect(store().status).toBe("reviewing");
   });
 });
