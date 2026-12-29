@@ -1,43 +1,13 @@
 #!/bin/bash
 # tasuki-commit-gate.sh
-# Claude Code の PreToolUse Hook。Tasuki で承認していない変更の git commit を止める。
-#
-# 入れ方:
-#   1. このファイルを ~/.claude/hooks/tasuki-commit-gate.sh にコピーする
-#   2. chmod +x ~/.claude/hooks/tasuki-commit-gate.sh
-#   3. ~/.claude/settings.json に次を足す:
-#      {
-#        "hooks": {
-#          "PreToolUse": [
-#            {
-#              "matcher": "Bash",
-#              "hooks": [
-#                { "type": "command", "command": "~/.claude/hooks/tasuki-commit-gate.sh" }
-#              ]
-#            }
-#          ]
-#        }
-#      }
+# Claude Code の PreToolUse Hook。承認の検査を飛ばす git commit を止める。
+# 承認の検査は、git がコミットを作る直前に tasuki-git-hooks/ の pre-commit が行う。
+# 入れ方は README の「コミットゲート」にある。
 
 set -euo pipefail
 
 # 標準入力から、Claude Code が実行しようとしているコマンドを読む
-INPUT=$(cat)
-COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // ""')
-
-# git commit のときだけ調べる
-if ! echo "$COMMAND" | grep -qE '(^|[;&|]\s*)git\s+commit'; then
-  exit 0
-fi
-
-# リポジトリの情報を取得する(worktree でも同じように動くように、絶対パスにする)
-GIT_COMMON_DIR=$(cd "$(git rev-parse --git-common-dir 2>/dev/null)" && pwd) || exit 0
-REPO_NAME=$(basename "$(dirname "$GIT_COMMON_DIR")")
-BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
-
-REVIEW_FILE="/tmp/tasuki/${REPO_NAME}/${BRANCH_NAME}/review.json"
-# 承認した中身の記録 {"パス": "中身のハッシュ"}。書くのは Tasuki で、この hook は読むだけ
-APPROVALS_FILE="$(git rev-parse --absolute-git-dir)/tasuki/approvals.json"
+COMMAND=$(jq -r '.tool_input.command // ""')
 
 # 理由を Claude Code に届けるため、標準エラーに出す
 block() {
@@ -45,62 +15,21 @@ block() {
   exit 2
 }
 
-# 差し戻されていたら止める
-if [ -f "$REVIEW_FILE" ] && [ "$(jq -r '.status // ""' "$REVIEW_FILE")" = "rejected" ]; then
-  block "Tasuki: commit blocked - review was rejected." \
-    "  Address the review comments and get approval in Tasuki."
+matches() { grep -qE -e "$1" <<<"$COMMAND"; }
+
+COMMIT='(^|[^[:alnum:]_])git[[:space:]]+([^;&|]*[[:space:]])?commit'
+matches "$COMMIT([^[:alnum:]_-]|\$)" || exit 0
+
+# -n は --no-verify の短い形。-an のように、値を取らない文字とまとめて書ける
+if matches '--no-verify|core\.hooksPath' ||
+  matches "$COMMIT([[:space:]][^;&|]*)?[[:space:]]-[aeiopqsvz]*n"; then
+  block "Tasuki: commit blocked - do not skip the approval check (--no-verify, -n, core.hooksPath)." \
+    "  Commit without it. If these words are only in the commit message, reword the message."
 fi
 
-cd "$(git rev-parse --show-toplevel)"
-
-worktree_hash() {
-  if [ -f "$1" ]; then
-    git hash-object -- "$1" 2>/dev/null || echo "unreadable"
-  elif [ ! -e "$1" ]; then
-    echo "deleted"
-  fi
-}
-
-# HEAD から変わったファイルを「中身のハッシュ<TAB>パス」で出す。
-# この hook は git が動く前に呼ばれ、何がコミットされるかはまだ決まっていない。
-# そのため、コミットに入りうるもの (作業ツリーとステージ) を全部調べる。
-changed_files() {
-  local path meta hash
-  # 1. 作業ツリー。.worktrees/ は Tasuki の画面に出ないので除く
-  { git diff --no-renames --name-only -z HEAD -- && git ls-files --others --exclude-standard -z; } |
-    while IFS= read -r -d '' path; do
-      case "$path" in .worktrees/*) continue ;; esac
-      hash=$(worktree_hash "$path")
-      # サブモジュールなど、中身のハッシュを取れないものは調べない
-      if [ -n "$hash" ]; then printf '%s\t%s\n' "$hash" "$path"; fi
-    done || return 1
-  # 2. ステージの中身が作業ツリーと違うファイル
-  git diff --cached --no-renames --raw --no-abbrev -z HEAD -- |
-    while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
-      # meta は「:前のmode 後のmode 前のハッシュ 後のハッシュ 種類」
-      # shellcheck disable=SC2086
-      set -- $meta
-      case "$2" in 120000 | 160000) continue ;; esac
-      hash=$4
-      if [ "$5" = "D" ]; then hash="deleted"; fi
-      if [ "$hash" != "$(worktree_hash "$path")" ]; then printf '%s\t%s\n' "$hash" "$path"; fi
-    done
-}
-
-APPROVALS=$(cat "$APPROVALS_FILE" 2>/dev/null || echo '{}')
-UNAPPROVED=$(changed_files | jq -Rr --argjson approvals "$APPROVALS" '
-  index("\t") as $tab | .[:$tab] as $hash | .[$tab + 1:] as $path
-  | select($approvals[$path] != $hash) | $path' | sort -u) ||
-  block "Tasuki: commit blocked - could not compare the changes with ${APPROVALS_FILE}."
-
-if [ -n "$UNAPPROVED" ]; then
-  block "Tasuki: commit blocked - these files are not approved, or changed after approval:" \
-    "$(printf '%s\n' "$UNAPPROVED" | sed 's/^/  /')" \
-    "  Open Tasuki to review and approve them." \
-    "  If you already did, the staged content may be old: run git add, then commit separately."
+# 設定が足りないと検査が動かず、承認していない変更も通ってしまう
+HOOKS_DIR=$(git config --type=path core.hooksPath || true)
+if ! [ -x "$HOOKS_DIR/tasuki-hook" ]; then
+  block "Tasuki: commit blocked - the approval check is not set up." \
+    "  Ask the user to follow the commit gate setup in the Tasuki README (settings.json \"env\")."
 fi
-
-# コメントの記録は、これまでどおりコミットのときに消す。承認の記録は残すので、
-# 分けてコミットしても、コミットに失敗してやり直しても、承認し直さなくてよい
-rm -f "$REVIEW_FILE"
-echo "Tasuki: review approved"
