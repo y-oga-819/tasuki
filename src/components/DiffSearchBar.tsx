@@ -52,7 +52,7 @@ function isContentChange({ target }: MutationRecord): boolean {
   return !(target instanceof Element && target.closest("[data-gutter]"));
 }
 
-/** 描いたあと、続けて描かれる分を待ってから探し直すまでの時間 */
+/** 中身が変わってから探し直すまでの時間。続けて変わる分をまとめる */
 const RESEARCH_DELAY_MS = 100;
 
 /** Shadow DOM の中にも検索の色が付くように、::highlight() のスタイルを入れる */
@@ -174,9 +174,12 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
       if (records.some(isContentChange)) scheduleSearch();
     });
 
+    // 描き直しが続いても待ち続けないように、予約があれば延ばさない
     function scheduleSearch() {
-      clearTimeout(timer);
-      timer = setTimeout(searchAgain, RESEARCH_DELAY_MS);
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        searchAgain();
+      }, RESEARCH_DELAY_MS);
     }
 
     /** 新しく描かれたファイルの Shadow DOM も、変化を見る対象に足す */

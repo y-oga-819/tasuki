@@ -4,6 +4,11 @@ import {
   waitForAppReady,
   refreshWithEditedFile,
 } from "../fixtures/setup";
+import type { Page } from "@playwright/test";
+
+/** 検索で今いる所として、色が付いている文字 */
+const currentMatchText = (page: Page) =>
+  page.evaluate(() => [...(CSS.highlights.get("diff-search-current") ?? [])].join(""));
 
 test.describe("UX1: 差分レビュー", () => {
   test.beforeEach(async ({ page }) => {
@@ -79,10 +84,14 @@ test.describe("UX1: 差分レビュー", () => {
     await input.fill("cd your-project");
     await expect(page.getByText("1/1", { exact: true })).toBeVisible();
     await expect(docs.getByText("cd your-project")).toBeInViewport();
+    // 色分けで行が作り直されたあとも、見つけた文字に色が付いている
+    await expect(docs.locator('[style*="--diffs-token"]').first()).toBeVisible();
+    await expect.poll(() => currentMatchText(page)).toBe("cd your-project");
 
     // "import" と "React" は、別々の色で描かれる
     await input.fill("import React");
     await expect(page.getByText(/^1\/\d+$/)).toBeVisible();
+    await expect.poll(() => currentMatchText(page)).toBe("import React");
 
     await input.fill("no such text");
     await expect(page.getByText("No results")).toBeVisible();
