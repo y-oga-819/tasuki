@@ -121,6 +121,33 @@ fn 離れた変更ごとに_1_つの_hunk_にまとめる() {
 }
 
 #[test]
+fn 末尾の改行の有無を知らせる印は_行数に入れない() {
+    let (dir, repo_path) = setup_repo();
+    // 変更前: 末尾に改行のないファイルと、あるファイルをコミットしておく
+    fs::write(dir.path().join("newline_added.txt"), "one\ntwo").unwrap();
+    fs::write(dir.path().join("newline_removed.txt"), "三\n四\n").unwrap();
+    commit_all(&dir, "add files");
+    // 変更後: 末尾の改行だけを、片方には足し、片方からは消す。末尾に改行のない新しいファイルも作る
+    fs::write(dir.path().join("newline_added.txt"), "one\ntwo\n").unwrap();
+    fs::write(dir.path().join("newline_removed.txt"), "三\n四").unwrap();
+    fs::write(dir.path().join("no_newline.txt"), "新しいファイルの 1 行目").unwrap();
+
+    let result = git::get_uncommitted_diff(&repo_path).unwrap();
+    let counts: Vec<_> = result
+        .files
+        .iter()
+        .map(|f| (f.file.path.as_str(), f.file.additions, f.file.deletions))
+        .collect();
+
+    // 改行だけが変わった行は、git と同じく、消して足したと数える
+    assert_eq!(
+        counts,
+        [("newline_added.txt", 1, 1), ("newline_removed.txt", 1, 1), ("no_newline.txt", 1, 0)]
+    );
+    assert_eq!((result.stats.additions, result.stats.deletions), (3, 2));
+}
+
+#[test]
 fn uncommitted_diff_includes_staged_working_and_untracked() {
     let (dir, repo_path) = setup_repo();
 
