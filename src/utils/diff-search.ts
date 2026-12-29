@@ -40,6 +40,7 @@ function* shownLines(fileDiff: FileDiff, allLines: boolean): Generator<ShownLine
 
 /**
  * 差分のデータから、文字をすべて探す。大文字と小文字は区別しない。
+ * skippedFiles にあるパスのファイルは探さない。
  *
  * 画面から探すと、まだ描いていないファイルが漏れる。漏れないように全部を描くと、
  * 大きい差分で画面が固まるので、描いたかどうかに関わらずデータから探す。
@@ -48,6 +49,7 @@ export function searchDiff(
   diff: DiffResult | null,
   query: string,
   allLines: boolean,
+  skippedFiles: ReadonlySet<string> = new Set(),
 ): SearchMatch[] {
   const matches: SearchMatch[] = [];
   if (!query) return matches;
@@ -55,6 +57,7 @@ export function searchDiff(
   const q = query.toLowerCase();
   for (const fileDiff of diff?.files ?? []) {
     const filePath = fileDiff.file.path;
+    if (skippedFiles.has(filePath)) continue;
     for (const { side, line, text } of shownLines(fileDiff, allLines)) {
       const lower = text.toLowerCase();
       for (let at = lower.indexOf(q); at !== -1; at = lower.indexOf(q, at + 1)) {
