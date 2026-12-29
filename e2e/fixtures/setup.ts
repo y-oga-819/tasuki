@@ -158,3 +158,72 @@ export async function refreshWithEditedFile(
     state.setIsLoading(false);
   }, opts);
 }
+
+/**
+ * 100 行のファイル(n 行目は `value{n}`)のうち、changedLines の行だけを変えた差分に差し替える。
+ * git と同じく、変えた行の前後 3 行ずつを差分に入れる。
+ */
+export async function showEditedFile(
+  page: Page,
+  changedLines: number[],
+  { hasContents = true } = {},
+): Promise<void> {
+  await page.evaluate(
+    ({ changedLines, hasContents }) => {
+      const before = Array.from({ length: 100 }, (_, i) => `const value${i + 1} = 0;\n`);
+      const after = before.map((line, i) => (changedLines.includes(i + 1) ? line.replace("= 0", "= 1") : line));
+      const hunks = changedLines.map((changed) => {
+        const same = (n: number) => ({ origin: " ", old_lineno: n, new_lineno: n, content: before[n - 1] });
+        return {
+          header: `@@ -${changed - 3},7 +${changed - 3},7 @@`,
+          old_start: changed - 3,
+          old_lines: 7,
+          new_start: changed - 3,
+          new_lines: 7,
+          lines: [
+            ...[changed - 3, changed - 2, changed - 1].map(same),
+            { origin: "-", old_lineno: changed, new_lineno: null, content: before[changed - 1] },
+            { origin: "+", old_lineno: null, new_lineno: changed, content: after[changed - 1] },
+            ...[changed + 1, changed + 2, changed + 3].map(same),
+          ],
+        };
+      });
+      const count = changedLines.length;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__zustandStore.getState().setDiffResult({
+        files: [
+          {
+            file: {
+              path: "src/values.ts",
+              old_path: null,
+              status: "modified",
+              additions: count,
+              deletions: count,
+              is_binary: false,
+              is_generated: !hasContents,
+            },
+            hunks,
+            old_content: hasContents ? before.join("") : null,
+            new_content: hasContents ? after.join("") : null,
+          },
+        ],
+        stats: { files_changed: 1, additions: count, deletions: count },
+      });
+    },
+    { changedLines, hasContents },
+  );
+}
+
+/** 省いた行の帯にある矢印。band は上から何番目の帯か、direction は帯のどちら側の行を開くか */
+export const expandArrow = (page: Page, band: number, direction: "up" | "down") =>
+  page.locator(`[data-expand-index="${band}"] [data-expand-${direction}]:visible`);
+
+/** 変更後の側に出ている行の番号を、上から順に返す */
+export const shownLineNumbers = (page: Page) =>
+  page
+    .locator("code[data-additions] [data-line], code[data-unified] [data-line]:not([data-line-type=change-deletion])")
+    .evaluateAll((rows) => rows.map((row) => Number(row.getAttribute("data-line"))));
+
+/** from から to までの整数 */
+export const lineRange = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => from + i);

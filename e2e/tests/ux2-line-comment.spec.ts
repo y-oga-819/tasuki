@@ -5,6 +5,8 @@ import {
   openCommentForm,
   submitCommentForm,
   addCommentViaStore,
+  showEditedFile,
+  expandArrow,
 } from "../fixtures/setup";
 import type { Locator, Page } from "@playwright/test";
 
@@ -122,6 +124,29 @@ test.describe("UX2: 行コメント", () => {
     await expect(form(page)).toBeHidden();
     await page.getByRole("button", { name: "Unapproved", exact: true }).click();
     await expect(form(page)).toHaveValue(draft);
+  });
+
+  test("帯から開いた行にもコメントでき、折りたたみや更新のあとも隠れない", async ({ page }) => {
+    await showEditedFile(page, [30, 80]);
+    await expandArrow(page, 1, "up").click();
+    const values = page.locator('[data-file-path="src/values.ts"]').first();
+    const line = values.locator("code[data-additions] [data-line]").filter({ hasText: "value45 " });
+    await expect(line).toBeVisible();
+    await openCommentForm(page, "src/values.ts", 45);
+    await form(page).fill("この値は使っている？");
+
+    // 折りたたむと、開いた行は閉じる。入力欄のある行までは、開いた形で戻る
+    const header = values.locator(".dv-file-header");
+    await header.click();
+    await expect(form(page)).toBeHidden();
+    await header.click();
+    await expect(form(page)).toHaveValue("この値は使っている？");
+
+    await submitCommentForm(page, "この値は使っている？");
+    await expect(values.getByText("この値は使っている？")).toBeVisible();
+    await showEditedFile(page, [10, 30, 80]);
+    await expect(line).toBeVisible();
+    await expect(values.getByText("この値は使っている？")).toBeVisible();
   });
 
   test("「+」ボタンからドラッグすると、複数の行を選べる", async ({ page }) => {
