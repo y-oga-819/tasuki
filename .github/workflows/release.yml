@@ -1,5 +1,6 @@
 name: Release
 
+# Version Bump からだけ呼ばれる。手で始められるのは、書き込み権限のある人だけ(GitHub の決まり)
 on:
   workflow_call:
     inputs:
@@ -13,20 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # リリースを始められるのは、書き込み権限のある人だけにする
-  authorize:
-    name: Authorize
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check actor permission
-        uses: actions-cool/check-user-permission@v2
-        with:
-          require: write
-          username: ${{ github.actor }}
-
   verify-version:
     name: Verify version consistency
-    needs: authorize
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -68,7 +57,7 @@ jobs:
 
   test:
     name: Lint & Test
-    needs: [authorize, verify-version]
+    needs: verify-version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

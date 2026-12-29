@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useDiffStore } from "../store/diffStore";
 import { useUiStore } from "../store/uiStore";
 import type { DiffResult } from "../types";
 import { searchDiff, type SearchMatch } from "../utils/diff-search";
@@ -44,9 +45,14 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
   const [index, setIndex] = useState(0);
   const expandUnchanged = useUiStore((s) => s.expandUnchanged);
 
+  const skipsCollapsed = useUiStore((s) => s.searchSkipsCollapsed);
+  const setSkipsCollapsed = useUiStore((s) => s.setSearchSkipsCollapsed);
+  // 除かないときは、折りたたみが変わっても探し直さない
+  const skippedFiles = useDiffStore((s) => (skipsCollapsed ? s.collapsedFiles : undefined));
+
   const matches = useMemo(
-    () => searchDiff(diffResult, query, expandUnchanged),
-    [diffResult, query, expandUnchanged],
+    () => searchDiff(diffResult, query, expandUnchanged, skippedFiles),
+    [diffResult, query, expandUnchanged, skippedFiles],
   );
   const currentIndex = Math.min(index, matches.length - 1);
   const current: SearchMatch | undefined = matches[currentIndex];
@@ -157,6 +163,17 @@ export const DiffSearchBar: React.FC<DiffSearchBarProps> = ({
         disabled={matches.length === 0}
       >
         &#x25BC;
+      </button>
+      <button
+        className={`layout-btn ${skipsCollapsed ? "active" : ""}`}
+        title="Search only in files that are not collapsed"
+        aria-pressed={skipsCollapsed}
+        onClick={() => {
+          setSkipsCollapsed(!skipsCollapsed);
+          setIndex(0);
+        }}
+      >
+        Skip collapsed
       </button>
       <button
         className={s.closeBtn}
