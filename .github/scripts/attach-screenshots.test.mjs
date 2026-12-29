@@ -69,7 +69,8 @@ describe("説明に入れる", () => {
     expect(putSection("", first)).toBe(`## スクリーンショット\n\n${first}`);
   });
 
-  it("名前の「_」を、斜体にしない", () => {
-    expect(renderSection([{ name: "a_b_c.png", url: URL_A }])).toContain("**a\\_b\\_c**");
+  it("並べるための番号は出さず、「_」は空白にする", () => {
+    expect(renderSection([{ name: "1_直す前_暗い画面.png", url: URL_A }])).toContain("**直す前 暗い画面**");
+    expect(renderSection([{ name: "2.png", url: URL_A }])).toContain("**2**");
   });
 });

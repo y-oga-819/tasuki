@@ -35,10 +35,10 @@ export function readImages(dir) {
   });
 }
 
-/** 説明に入れる、写真の並び。 */
+/** 説明に入れる、写真の並び。並べるための番号「1_」は、説明には出さない。 */
 export function renderSection(shots) {
   const images = shots.map(({ name, url }) => {
-    const title = name.replace(/\.png$/, "").replaceAll("_", "\\_");
+    const title = name.replace(/^\d+_(?=.+\.png$)|\.png$/g, "").replaceAll("_", " ");
     return `**${title}**\n\n![${title}](${url})`;
   });
   return [START, ...images, END].join("\n\n");
