@@ -46,14 +46,11 @@ ReactDOM.createRoot(#root)
                                 │    │                        └─ ErrorBoundary
                                 │    │                             └─ DiffViewer
                                 │    │                                  ├─ div.dv-file-header (クリックで折りたたみ)
-                                │    │                                  └─ [!isCollapsed] レンダラー (排他):
-                                │    │                                       ├─ [added && newFile]  PierreFile
-                                │    │                                       ├─ [hasContents]       MultiFileDiff
-                                │    │                                       └─ [fallback]          PatchDiff
-                                │    │                                            ├─ renderAnnotation()
-                                │    │                                            │    ├─ CommentDisplay (保存済みコメント表示)
-                                │    │                                            │    └─ CommentFormInline (コメント入力フォーム)
-                                │    │                                            └─ onGutterUtilityClick() (Pierre 標準の「+」ボタン)
+                                │    │                                  └─ [!isCollapsed] FileDiff (@pierre/diffs)
+                                │    │                                       ├─ renderAnnotation()
+                                │    │                                       │    ├─ CommentDisplay (保存済みコメント表示)
+                                │    │                                       │    └─ CommentFormInline (コメント入力フォーム)
+                                │    │                                       └─ onGutterUtilityClick() (Pierre 標準の「+」ボタン)
                                 │    │
                                 │    ├─ [isSplit] div.split-handle (ドラッグでペイン幅変更)
                                 │    │
@@ -153,7 +150,7 @@ React のコンポーネント階層はそれとは異なる。以下は React D
 | Terminal の配置 | ツリーに未記載 | `<main>` と同階層の `div[parkingRef]` に `TerminalPanel` シングルトンが常にマウントされ、useEffect で DOM reparenting |
 | サイドバーのセクション順序 | 未詳細 | Add Folder → External Folders → Documents → Design Docs → Changed Files の順 |
 | Viewer モードの右ペイン | `Terminal (DOM reparenting)` | `div.terminal-slot[ref]` — Terminal 自体ではなくスロット div。Terminal は parking から移動 |
-| DiffViewer のレンダラー選択 | `MultiFileDiff / PatchDiff / PierreFile` 併記 | 排他的に選択: added → `PierreFile`, hasContents → `MultiFileDiff`, fallback → `PatchDiff` |
+| DiffViewer のレンダラー | `MultiFileDiff / PatchDiff / PierreFile` 併記 | どの変更でも `FileDiff` (@pierre/diffs)。git の差分を `toPierreDiff()` で渡す |
 | `ResolveMemoForm` | ReviewPanel 内に記載なし | 未解決の各コメントに常に表示される |
 
 ---
