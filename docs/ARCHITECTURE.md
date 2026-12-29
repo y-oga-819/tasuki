@@ -115,6 +115,7 @@ src-tauri/src/
 ├── lib.rs        # CLI 引数パース、Tauri アプリ初期化
 ├── commands.rs   # Tauri コマンドハンドラ（フロントエンドとの橋渡し）
 ├── git.rs        # Git 操作の実装（git2-rs バインディング）
+├── instance.rs   # 作業ツリーごとに 1 つだけ開くための鍵
 ├── watcher.rs    # ファイルシステム監視
 ├── pty.rs        # PTY（疑似端末）管理、xterm.js と連携するシェルセッション
 └── error.rs      # エラー型定義
@@ -191,7 +192,7 @@ tasuki docs design.md   → mode="docs",    doc_file="design.md"
 次の変更は知らせない:
 
 - `.gitignore` などで無視していて、git で管理していないファイル
-- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/` は知らせる）
+- `.git/` の中（コミットやブランチの切り替えで変わる `HEAD` と `refs/`、止めたコミットの記録は知らせる）
 - `.worktrees/` の中と、リポジトリの外
 
 ### エラーハンドリング (`error.rs`)
@@ -425,6 +426,16 @@ CommitGateData
 ```
 
 ゲートファイルの保存先: `/tmp/tasuki/{repo}/{branch}/review.json`
+
+### 止めたコミット
+
+コミットを止めた hook は、入るはずだった中身を `.git/tasuki/pending-commit.json` に残して、`tasuki` を起動します。`git commit -a` やファイル名を付けたコミットでは、入る中身が一時的な index にしかないため、`git write-tree` で tree にしています。コミットできると消えます。
+
+```
+{"head": "止めたときの HEAD", "tree": "入るはずだった中身の tree"}
+```
+
+アプリは作業ツリーごとに 1 つだけ開きます（`.git/tasuki/app.lock`）。すでに開いていれば、記録が書かれたことに `watcher.rs` が気づき、ウィンドウを前に出します。
 
 ### その他の型
 
