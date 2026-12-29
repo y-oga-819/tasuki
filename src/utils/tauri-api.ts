@@ -1,4 +1,4 @@
-import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
+import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, ReviewStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
 import { mockDiffResult, mockUnapprovedDiffResult, mockPendingCommit, mockPendingDiffResult } from "../__fixtures__/mock-diff-data";
 import { mockDocPaths, mockDesignDocNames, mockReviewDocNames, mockDocContents } from "../__fixtures__/mock-doc-data";
 import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fixtures__/mock-repo-data";
@@ -245,7 +245,7 @@ export async function isTerminalAlive(): Promise<boolean> {
 // ---- Commit Gate ----
 
 export async function writeCommitGate(
-  status: "approved" | "rejected" | null,
+  status: ReviewStatus,
   threads: GateThread[],
   docThreads: GateDocThread[],
 ): Promise<string> {

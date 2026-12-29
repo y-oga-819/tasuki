@@ -271,7 +271,7 @@ sequenceDiagram
     API-->>DS: setDiffResult(newResult)
 
     alt gateStatus が approved or rejected
-        FW->>RS: setGateStatus("invalidated"), setStatus(null)
+        FW->>RS: setGateStatus("invalidated"), setStatus("reviewing")
     end
 
     Note over DS: diffResult 更新により<br/>全Diff系コンポーネント再描画

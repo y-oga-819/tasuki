@@ -32,7 +32,7 @@ export function useFileWatcher(refetch: () => void, debounceMs = 400) {
     const currentGateStatus = useReviewStore.getState().gateStatus;
     if (currentGateStatus === "approved" || currentGateStatus === "rejected") {
       setGateStatus("invalidated");
-      setStatus(null);
+      setStatus("reviewing");
     }
   }, [setGateStatus, setStatus]);
 

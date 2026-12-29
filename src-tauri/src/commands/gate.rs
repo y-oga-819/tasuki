@@ -14,8 +14,8 @@ pub const REVIEW_FILE: &str = "tasuki/review.json";
 #[derive(Serialize)]
 struct CommitGate {
     version: u32,
-    /// "approved" か "rejected"。判定していなければ None
-    status: Option<String>,
+    /// "reviewing"(まだ判定していない)、"approved"、"rejected" のどれか
+    status: String,
     timestamp: String,
     threads: serde_json::Value,
     doc_threads: serde_json::Value,
@@ -30,7 +30,7 @@ fn review_path(state: &State<AppState>) -> Result<PathBuf, TasukiError> {
 #[tauri::command]
 pub async fn write_commit_gate(
     state: State<'_, AppState>,
-    status: Option<String>,
+    status: String,
     threads: String,
     doc_threads: String,
 ) -> Result<String, TasukiError> {

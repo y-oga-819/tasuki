@@ -214,7 +214,7 @@ describe("コメントの記録", () => {
     approve(["a.txt", "b.txt"]);
     claudeGit("commit", "-qam", "x");
     expect(JSON.parse(readFileSync(review(), "utf8"))).toEqual({
-      status: null,
+      status: "reviewing",
       threads: [open],
       doc_threads: [],
     });

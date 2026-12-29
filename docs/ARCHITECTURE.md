@@ -400,7 +400,7 @@ ReviewComment                          DocComment
 ```
 CommitGateData
 ├── version: number                  # スキーマバージョン（現在: 3）
-├── status: "approved" | "rejected" | null
+├── status: "reviewing" | "approved" | "rejected"
 ├── timestamp: string                # RFC 3339
 ├── threads: [...]                   # コードへの指摘と返信
 └── doc_threads: [...]               # ドキュメントへの指摘
@@ -408,7 +408,7 @@ CommitGateData
 
 ゲートファイルの保存先: `.git/tasuki/review.json`（worktree では、その worktree の git ディレクトリの中）
 
-指摘と判定は、変わるたびに保存されます。ファイルの中身が変わると、`status` だけが `null` に戻ります。コミットできると、`post-commit` の hook と画面が、解決した指摘と判定を消します。まだ解決していない指摘は残ります。
+指摘と判定は、変わるたびに保存されます。ファイルの中身が変わると、`status` だけが `reviewing`（まだ判定していない）に戻ります。コミットできると、`post-commit` の hook と画面が、解決した指摘と判定を消します。まだ解決していない指摘は残ります。
 
 ### 止めたコミット
 

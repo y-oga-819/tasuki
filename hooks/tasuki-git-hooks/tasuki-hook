@@ -96,7 +96,7 @@ keep_unresolved() {
   local review unresolved
   review=$(review_file)
   [ -f "$review" ] || return 0
-  unresolved=$(jq -c '.status = null
+  unresolved=$(jq -c '.status = "reviewing"
     | (.threads, .doc_threads) |= map(select(.resolved | not))
     | select(.threads + .doc_threads != [])' "$review" 2>/dev/null) || true
   if [ -n "$unresolved" ]; then printf '%s\n' "$unresolved" >"$review"; else rm -f "$review"; fi

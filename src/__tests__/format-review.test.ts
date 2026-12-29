@@ -93,7 +93,7 @@ describe("formatSingleComment", () => {
 
 describe("formatReviewPrompt", () => {
   it("スレッド1つを整形する", () => {
-    const result = formatReviewPrompt([makeThread()], [], null);
+    const result = formatReviewPrompt([makeThread()], [], "reviewing");
     expect(result).toContain("## Review Result: Comments");
     expect(result).toContain("### src/App.tsx");
     expect(result).toContain("- L10");
@@ -107,7 +107,7 @@ describe("formatReviewPrompt", () => {
       makeThread({}, { id: "c2", file_path: "src/utils.ts", body: "Comment 2" }),
       makeThread({}, { id: "c3", file_path: "src/App.tsx", body: "Comment 3" }),
     ];
-    const result = formatReviewPrompt(threads, [], null);
+    const result = formatReviewPrompt(threads, [], "reviewing");
 
     const appIdx = result.indexOf("### src/App.tsx");
     const utilsIdx = result.indexOf("### src/utils.ts");
@@ -124,19 +124,19 @@ describe("formatReviewPrompt", () => {
         makeComment({ id: "r1", body: "Fixed it.", author: "claude" }),
       ],
     });
-    const result = formatReviewPrompt([thread], [], null);
+    const result = formatReviewPrompt([thread], [], "reviewing");
     expect(result).toContain("↳ Fixed it. — claude");
   });
 
   it("解決済みのスレッドに、印を付ける", () => {
     const thread = makeThread({ resolved: true, resolved_at: 123 });
-    const result = formatReviewPrompt([thread], [], null);
+    const result = formatReviewPrompt([thread], [], "reviewing");
     expect(result).toContain("✓ Resolved");
   });
 
   it("docComments を含める", () => {
     const docComment = makeDocComment();
-    const result = formatReviewPrompt([], [docComment], null);
+    const result = formatReviewPrompt([], [docComment], "reviewing");
     expect(result).toContain("### docs/architecture.md");
     expect(result).toContain("Overview: This section needs more detail.");
   });
@@ -156,7 +156,7 @@ describe("formatReviewPrompt", () => {
   });
 
   it("status=null では、見出しが Comments になり、まとめは付かない", () => {
-    const result = formatReviewPrompt([makeThread()], [], null);
+    const result = formatReviewPrompt([makeThread()], [], "reviewing");
     expect(result).toContain("## Review Result: Comments");
     expect(result).not.toContain("### Summary");
   });

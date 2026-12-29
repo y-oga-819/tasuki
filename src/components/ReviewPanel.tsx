@@ -334,7 +334,7 @@ export const ReviewPanel: React.FC = () => {
       try {
         await api.updateApprovals(shownContents(useDiffStore.getState().diffResult), false);
       } catch { /* 失敗しても、画面の状態は戻す */ }
-      setStatus(null);
+      setStatus("reviewing");
       setGateStatus("none");
     } else {
       const gatePath = await writeGate("approved");
@@ -346,7 +346,7 @@ export const ReviewPanel: React.FC = () => {
 
   const handleReject = useCallback(async () => {
     if (status === "rejected") {
-      setStatus(null);
+      setStatus("reviewing");
       setGateStatus("none");
     } else {
       const gatePath = await writeGate("rejected");
@@ -381,7 +381,7 @@ export const ReviewPanel: React.FC = () => {
           <button
             className={`btn btn-primary ${s.copyAllBtn}`}
             onClick={handleCopyAll}
-            disabled={totalCount === 0 && !status}
+            disabled={totalCount === 0 && status === "reviewing"}
             title="Copy all comments as structured review prompt"
           >
             Copy All

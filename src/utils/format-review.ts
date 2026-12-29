@@ -1,5 +1,4 @@
-import type { ReviewComment, ReviewThread, DocComment } from "../types";
-import type { ReviewStatus } from "../store/reviewStore";
+import type { ReviewComment, ReviewStatus, ReviewThread, DocComment } from "../types";
 import { formatLineRef } from "./diff-utils";
 
 /** Copy All でコピーする、レビュー全体の文章を作る */

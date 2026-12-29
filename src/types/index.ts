@@ -149,11 +149,13 @@ export interface RepoInfo {
 /** Commit gate status */
 export type GateStatus = "none" | "approved" | "rejected" | "invalidated";
 
+/** レビューの判定。まだ判定していないか、判定のあとに中身が変わったら reviewing */
+export type ReviewStatus = "reviewing" | "approved" | "rejected";
+
 /** Commit gate file data (v3) */
 export interface CommitGateData {
   version: number;
-  /** まだ判定していないか、判定のあとに中身が変わったら null */
-  status: "approved" | "rejected" | null;
+  status: ReviewStatus;
   timestamp: string;
   threads: GateThread[];
   doc_threads: GateDocThread[];

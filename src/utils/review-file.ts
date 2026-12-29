@@ -1,6 +1,6 @@
 import { docCommentsToGateDoc, gateDocToDocComments, gateToThreads, threadsToGate } from "../store/gate-convert";
-import { useReviewStore, type ReviewStatus } from "../store/reviewStore";
-import type { DocComment, ReviewThread } from "../types";
+import { useReviewStore } from "../store/reviewStore";
+import type { DocComment, ReviewStatus, ReviewThread } from "../types";
 import * as api from "./tauri-api";
 
 /** 指摘と判定を、ファイルに書く形にする */
@@ -32,7 +32,7 @@ export async function saveReview() {
   const content = JSON.stringify(toFile(status, threads, docComments));
   if (synced === null || content === synced) return;
 
-  if (status || threads.length > 0 || docComments.length > 0) {
+  if (status !== "reviewing" || threads.length > 0 || docComments.length > 0) {
     await writeReview(status);
   } else {
     await api.clearCommitGate();
@@ -45,7 +45,7 @@ export async function loadReview() {
   const file = await api.readCommitGate();
   // v2 以前のファイルは使わない
   const gate = file && file.version >= 3 ? file : null;
-  const status = gate?.status ?? null;
+  const status = gate?.status ?? "reviewing";
   const threads = gateToThreads(gate?.threads ?? []);
   const docComments = gateDocToDocComments(gate?.doc_threads ?? []);
 
@@ -57,5 +57,5 @@ export async function loadReview() {
   setThreads(threads);
   setDocComments(docComments);
   setStatus(status);
-  setGateStatus(status ?? "none");
+  setGateStatus(status === "reviewing" ? "none" : status);
 }

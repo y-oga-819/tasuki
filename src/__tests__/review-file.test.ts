@@ -43,7 +43,7 @@ describe("指摘の保存", () => {
   it("承認も差し戻しもしていなくても保存し、開き直すと戻る", async () => {
     store().addThread("src/App.tsx", comment("1"));
     await saveReview();
-    expect(file?.status).toBeNull();
+    expect(file?.status).toBe("reviewing");
 
     store().setThreads([]);
     file = { ...file!, status: "rejected" };
@@ -78,6 +78,6 @@ describe("指摘の保存", () => {
     store().keepUnresolved();
     await saveReview();
     expect(file?.threads.map((t) => t.id)).toEqual(["2"]);
-    expect(file?.status).toBeNull();
+    expect(file?.status).toBe("reviewing");
   });
 });
