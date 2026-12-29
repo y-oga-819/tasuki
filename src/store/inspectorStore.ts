@@ -14,7 +14,7 @@ interface InspectorState {
   analyzing: boolean;
   progress: InspectorProgress;
   error: string | null;
-  /** Tracks which DiffResult has been analyzed to prevent re-execution loops. */
+  /** 最後に調べた差分の中身。同じ中身を何度も調べないために持つ */
   analyzedDiffId: string | null;
 
   analyzeAll: (diffResult: DiffResult) => Promise<void>;
@@ -25,9 +25,14 @@ interface InspectorState {
   reset: () => void;
 }
 
-/** Generate a stable identity for a DiffResult to detect re-analysis of the same diff. */
+/** 差分の中身を表す文字列。変わった行が同じなら、同じ文字列になる */
 function diffResultId(diffResult: DiffResult): string {
-  return diffResult.files.map((f) => f.file.path).sort().join("\0");
+  return JSON.stringify(diffResult.files.map((f) => [f.file.path, f.file.status, f.hunks]));
+}
+
+/** 行がずれても同じカードと分かるように、ファイルと関数の名前で表す */
+function cardName(method: MethodInspectionResult): string {
+  return `${method.file_path}:${method.name}`;
 }
 
 /**
@@ -59,25 +64,27 @@ export const useInspectorStore = create<InspectorState>((set, get) => ({
   analyzeAll: async (diffResult: DiffResult) => {
     const id = diffResultId(diffResult);
     if (get().analyzedDiffId === id) return;
-    set({ analyzing: true, error: null, methods: [], progress: { done: 0, total: 0 }, analyzedDiffId: id });
+    // 調べ直すあいだも、前の結果を残す。AI がファイルを直すたびに、画面が空になるのを防ぐ
+    set({ analyzing: true, error: null, progress: { done: 0, total: 0 }, analyzedDiffId: id });
 
     try {
       const changedFiles = extractChangedFiles(diffResult);
       if (changedFiles.length === 0) {
-        set({ analyzing: false });
+        set({ methods: [], analyzing: false });
         return;
       }
       const results = await lspAnalyzeDiff(changedFiles);
+      const collapsed = new Set(get().methods.filter((m) => m.collapsed).map(cardName));
       const cards: MethodCard[] = results.map((r) => ({
         ...r,
         definitionHtml: null,
-        collapsed: false,
+        collapsed: collapsed.has(cardName(r)),
       }));
       set({ methods: cards, analyzing: false });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       // Reset analyzedDiffId so retry is possible after failure
-      set({ analyzing: false, error: message, analyzedDiffId: null });
+      set({ methods: [], analyzing: false, error: message, analyzedDiffId: null });
     }
   },
 
