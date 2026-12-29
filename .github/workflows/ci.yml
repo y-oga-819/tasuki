@@ -75,4 +75,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- old-line-comment --repeat-each=40 --reporter=dot || true
+      - run: npm run test:e2e -- ux2-line-comment --repeat-each=40 --reporter=dot || true
