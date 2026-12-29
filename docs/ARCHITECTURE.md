@@ -127,8 +127,6 @@ src-tauri/src/
 
 ```
 tasuki                  → mode="uncommitted"
-tasuki staged           → mode="staged"
-tasuki working          → mode="working"
 tasuki HEAD~3           → mode="commit",  from_ref="HEAD~3"
 tasuki feature main     → mode="range",   from_ref="feature", to_ref="main"
 tasuki docs             → mode="docs"

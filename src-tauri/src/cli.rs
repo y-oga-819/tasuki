@@ -18,8 +18,6 @@ pub struct CliArgs {
 /// 使い方:
 ///   tasuki                    → mode="uncommitted"
 ///   tasuki .                  → mode="uncommitted"
-///   tasuki staged             → mode="staged"
-///   tasuki working            → mode="working"
 ///   tasuki HEAD~3             → mode="commit", from_ref="HEAD~3"
 ///   tasuki abc1234            → mode="commit", from_ref="abc1234"
 ///   tasuki feature main       → mode="range", from_ref="feature", to_ref="main"
@@ -33,18 +31,6 @@ pub fn parse_cli_args(args: &[String]) -> CliArgs {
     match user_args.as_slice() {
         [] | ["."] => CliArgs {
             mode: "uncommitted".to_string(),
-            from_ref: None,
-            to_ref: None,
-            doc_file: None,
-        },
-        ["staged"] => CliArgs {
-            mode: "staged".to_string(),
-            from_ref: None,
-            to_ref: None,
-            doc_file: None,
-        },
-        ["working"] => CliArgs {
-            mode: "working".to_string(),
             from_ref: None,
             to_ref: None,
             doc_file: None,
@@ -104,20 +90,6 @@ mod tests {
         let args = vec!["tasuki".to_string(), ".".to_string()];
         let cli = parse_cli_args(&args);
         assert_eq!(cli.mode, "uncommitted");
-    }
-
-    #[test]
-    fn test_parse_staged() {
-        let args = vec!["tasuki".to_string(), "staged".to_string()];
-        let cli = parse_cli_args(&args);
-        assert_eq!(cli.mode, "staged");
-    }
-
-    #[test]
-    fn test_parse_working() {
-        let args = vec!["tasuki".to_string(), "working".to_string()];
-        let cli = parse_cli_args(&args);
-        assert_eq!(cli.mode, "working");
     }
 
     #[test]
