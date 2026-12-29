@@ -1,10 +1,14 @@
-use git2::{Delta, DiffFindOptions, DiffFormat, DiffOptions, Oid, Repository};
+use git2::{
+    Delta, DiffFindOptions, DiffFormat, DiffOptions, Index, IndexEntry, IndexTime, Oid, Repository,
+    Tree,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use std::path::Path;
 
 use crate::error::TasukiError;
-use super::approvals::{hash_working_file, DELETED};
+use super::approvals::{comparable_approvals, hash_working_file, Approvals, DELETED};
 use super::repo::{open_repo, read_working_file};
 
 /// 差分に含まれる、変更されたファイル1つ
@@ -101,16 +105,21 @@ fn delta_to_status(delta: Delta) -> &'static str {
     }
 }
 
-/// 作業ツリーと index の差分(ステージしていない変更)を取得する
-pub fn get_working_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
-    let repo = open_repo(repo_path)?;
+/// 作業ツリーと比べるときの設定。まだ git に入れていないファイルも出す
+fn workdir_options() -> DiffOptions {
     let mut opts = DiffOptions::new();
     opts.include_untracked(true);
     opts.recurse_untracked_dirs(true);
     opts.show_untracked_content(true);
     // .git/index には書き込まない。Claude Code が同じリポジトリで git を動かしているかもしれないため。
     opts.update_index(false);
+    opts
+}
 
+/// 作業ツリーと index の差分(ステージしていない変更)を取得する
+pub fn get_working_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
+    let repo = open_repo(repo_path)?;
+    let mut opts = workdir_options();
     let mut diff = repo.diff_index_to_workdir(None, Some(&mut opts))?;
     parse_diff(&repo, &mut diff, NewSide::WorkingTree)
 }
@@ -128,18 +137,86 @@ pub fn get_uncommitted_diff(repo_path: &str) -> Result<DiffResult, TasukiError> 
     let repo = open_repo(repo_path)?;
     let head_tree = repo.head().and_then(|h| h.peel_to_tree()).ok();
 
-    let mut opts = DiffOptions::new();
-    opts.include_untracked(true);
-    opts.recurse_untracked_dirs(true);
-    opts.show_untracked_content(true);
-    // .git/index には書き込まない。Claude Code が同じリポジトリで git を動かしているかもしれないため。
-    opts.update_index(false);
-
+    let mut opts = workdir_options();
     // diff_tree_to_workdir_with_index を使い、HEAD と作業ツリーの差分を 1 回で取得する。
     // merge(staged, working) と違い、未追跡のファイルが残る。
     let mut diff = repo.diff_tree_to_workdir_with_index(head_tree.as_ref(), Some(&mut opts))?;
 
     parse_diff(&repo, &mut diff, NewSide::WorkingTree)
+}
+
+/// まだ承認していない変更を取得する。承認したことのあるファイルは承認した中身と、
+/// ほかのファイルは HEAD と比べる。
+pub fn get_unapproved_diff(repo_path: &str) -> Result<DiffResult, TasukiError> {
+    let repo = open_repo(repo_path)?;
+    let head = repo.head().and_then(|h| h.peel_to_tree()).ok();
+    let mut opts = workdir_options();
+    let mut changed = repo.diff_tree_to_workdir_with_index(head.as_ref(), Some(&mut opts))?;
+    if changed.deltas().len() == 0 {
+        // このまま進むとパスの指定が空になり、リポジトリの全ファイルを比べてしまう
+        return parse_diff(&repo, &mut changed, NewSide::WorkingTree);
+    }
+
+    // 比べる相手を、メモリの中だけの index に並べる
+    let approvals = comparable_approvals(&repo, head.as_ref());
+    let mut base = Index::new()?;
+    let mut opts = workdir_options();
+    opts.disable_pathspec_match(true);
+    for delta in changed.deltas() {
+        let file = delta.new_file();
+        let Some(path) = file.path() else {
+            continue;
+        };
+        opts.pathspec(path);
+        let mode = u32::from(file.mode());
+        if let Some((id, mode)) = reviewed_content(&repo, head.as_ref(), &approvals, path, mode) {
+            base.add(&index_entry(path, id, mode))?;
+        }
+    }
+    let mut diff = repo.diff_index_to_workdir(Some(&base), Some(&mut opts))?;
+    parse_diff(&repo, &mut diff, NewSide::WorkingTree)
+}
+
+/// 比べる相手の中身の番号と mode。承認した中身があればそれを、なければ HEAD の中身を返す。
+/// どちらにもないか、消すことを承認していれば None。
+fn reviewed_content(
+    repo: &Repository,
+    head: Option<&Tree<'_>>,
+    approvals: &Approvals,
+    path: &Path,
+    current_mode: u32,
+) -> Option<(Oid, u32)> {
+    let approved = approvals.get(&*path.to_string_lossy());
+    if approved.is_some_and(|hash| hash == DELETED) {
+        return None;
+    }
+    // 承認した中身は、git の掃除 (gc) で消えていることがある
+    let saved = approved
+        .and_then(|hash| Oid::from_str(hash).ok())
+        .filter(|id| repo.find_blob(*id).is_ok());
+    if let Some(id) = saved {
+        // 消えたファイルには mode がない
+        return Some((id, if current_mode == 0 { 0o100644 } else { current_mode }));
+    }
+    let entry = head?.get_path(path).ok()?;
+    Some((entry.id(), entry.filemode() as u32))
+}
+
+fn index_entry(path: &Path, id: Oid, mode: u32) -> IndexEntry {
+    IndexEntry {
+        ctime: IndexTime::new(0, 0),
+        mtime: IndexTime::new(0, 0),
+        dev: 0,
+        ino: 0,
+        mode,
+        uid: 0,
+        gid: 0,
+        file_size: 0,
+        id,
+        flags: 0,
+        flags_extended: 0,
+        path: path.to_string_lossy().into_owned().into_bytes(),
+    }
 }
 
 /// 2つの ref(コミット、ブランチ、タグ)の差分を取得する

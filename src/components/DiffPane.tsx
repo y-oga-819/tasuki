@@ -74,6 +74,7 @@ const EAGER_MOUNT_COUNT = 5;
 /** すべてのファイルの差分を並べる。selectedFile が変わると、そこまでスクロールする */
 const AllFileDiffs: React.FC = () => {
   const diffResult = useDiffStore((s) => s.diffResult);
+  const diffSource = useDiffStore((s) => s.diffSource);
   const selectedFile = useDiffStore((s) => s.selectedFile);
   const containerRef = useRef<HTMLDivElement>(null);
   const prevFileRef = useRef<string | null>(null);
@@ -107,11 +108,14 @@ const AllFileDiffs: React.FC = () => {
   /* eslint-enable react-hooks/exhaustive-deps */
 
   if (!diffResult || diffResult.files.length === 0) {
+    const unapprovedOnly = diffSource.type === "unapproved";
     return (
       <div className={s.noChanges}>
-        <p>No changes detected.</p>
+        <p>{unapprovedOnly ? "Nothing left to approve." : "No changes detected."}</p>
         <p className={s.hint}>
-          Make changes to the repository and they will appear here.
+          {unapprovedOnly
+            ? "Files that change after approval will appear here."
+            : "Make changes to the repository and they will appear here."}
         </p>
       </div>
     );

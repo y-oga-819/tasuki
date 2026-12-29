@@ -115,6 +115,7 @@ describe("useDiffStore", () => {
   it("setDiffSource は、どの種類の差分も受け付ける", () => {
     const sources = [
       { type: "uncommitted" as const },
+      { type: "unapproved" as const },
       { type: "staged" as const },
       { type: "working" as const },
       { type: "commit" as const, ref: "abc123" },
