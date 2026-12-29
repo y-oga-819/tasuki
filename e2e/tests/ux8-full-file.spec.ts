@@ -36,17 +36,17 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
   });
 
   test("n を続けて押すと、押した回数だけ進む。スクロールしたあとは、見ている所から進む", async ({ page }) => {
-    await showEditedFile(page, [10, 30, 50, 70, 90]);
+    await showEditedFile(page, [10, 50, 70, 80, 90]);
     await page.getByRole("button", { name: "Full file" }).click();
     await expect(count(page)).toHaveText("1 / 5");
     for (let i = 0; i < 3; i++) await page.keyboard.press("n");
     await expect(count(page)).toHaveText("4 / 5");
-    await expect(lineIn(page, DIALOG, 70)).toBeInViewport();
+    await expect(lineIn(page, DIALOG, 80)).toBeInViewport();
 
-    await lineIn(page, DIALOG, 1).evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await page.keyboard.press("Home");
     await expect(lineIn(page, DIALOG, 1)).toBeInViewport();
     await page.keyboard.press("n");
-    await expect(count(page)).toHaveText("3 / 5");
+    await expect(count(page)).toHaveText("2 / 5");
     await expect(lineIn(page, DIALOG, 50)).toBeInViewport();
   });
 

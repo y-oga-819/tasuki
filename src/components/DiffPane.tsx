@@ -7,8 +7,8 @@ import { DiffSearchBar } from "./DiffSearchBar";
 import { FullFileDialog } from "./FullFileDialog";
 import { ErrorBoundary } from "./ErrorBoundary";
 import type { DiffResult, FileDiff } from "../types";
-import { canOpenFullFile, changeInView, listChanges } from "../utils/change-navigation";
-import { toLineRange } from "../utils/diff-utils";
+import { changeInView, listChanges } from "../utils/change-navigation";
+import { canOpenFullFile, toLineRange } from "../utils/diff-utils";
 import { DiffVirtualizer } from "../utils/diff-virtualizer";
 import s from "./DiffPane.module.css";
 
