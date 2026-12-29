@@ -1,4 +1,13 @@
-import { test, expect, waitForAppReady, showEditedFile, shownLineNumbers } from "../fixtures/setup";
+import {
+  test,
+  expect,
+  waitForAppReady,
+  showEditedFile,
+  shownLineNumbers,
+  openCommentForm,
+  submitCommentForm,
+  addCommentViaStore,
+} from "../fixtures/setup";
 import type { Page } from "@playwright/test";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Full file" });
@@ -68,6 +77,54 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
     expect(await listScrollTop(page)).toBe(scrollTop);
+  });
+
+  test("ダイアログの中でコメントを書ける", async ({ page }) => {
+    await showEditedFile(page, [30, 80]);
+    await page.getByRole("button", { name: "Full file" }).click();
+    // 一覧では省かれている行に付ける
+    await openCommentForm(page, "src/values.ts", 50);
+    const form = page.getByPlaceholder("Write a review comment...");
+    await expect(form).toHaveCount(1);
+    await expect(dialog(page).getByPlaceholder("Write a review comment...")).toBeVisible();
+
+    // 入力欄の n は変更の移動にならず、Escape は入力欄だけを閉じる
+    await form.focus();
+    await page.keyboard.type("n");
+    await expect(form).toHaveValue("n");
+    await expect(count(page)).toHaveText("1 / 2");
+    await page.keyboard.press("Escape");
+    await expect(form).toHaveCount(0);
+    await expect(dialog(page)).toBeVisible();
+
+    // 書きかけで閉じると、続きは一覧で書ける
+    await openCommentForm(page, "src/values.ts", 50);
+    await form.fill("この値は使っている？");
+    await page.getByTitle("Close (Escape)").click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(form).toHaveValue("この値は使っている？");
+    await page.getByRole("button", { name: "Full file" }).click();
+    await submitCommentForm(page, "この値は使っている？");
+    await expect(dialog(page).getByText("この値は使っている？")).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.locator(LIST).getByText("この値は使っている？")).toBeVisible();
+  });
+
+  test("変更から離れた行のコメントは、一覧では件数だけを出す", async ({ page }) => {
+    await showEditedFile(page, [10]);
+    await addCommentViaStore(page, {
+      filePath: "src/values.ts",
+      lineStart: 70,
+      lineEnd: 70,
+      body: "離れた行のコメント",
+    });
+    const open = page.getByRole("button", { name: "Full file · 1 hidden comment" });
+    await expect(open).toBeVisible();
+    expect(await shownLineNumbers(page)).not.toContain(70);
+    await open.click();
+    await expect(dialog(page).getByText("離れた行のコメント")).toBeVisible();
   });
 
   test("全文を読み込んでいないファイルには、開くボタンがない", async ({ page }) => {
