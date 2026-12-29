@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileDiff as PierreFileDiff, VirtualizerContext } from "@pierre/diffs/react";
-import { useUiStore } from "../store/uiStore";
+import { VirtualizerContext } from "@pierre/diffs/react";
 import type { FileDiff } from "../types";
 import { listChanges, stepChange } from "../utils/change-navigation";
-import { toPierreDiff } from "../utils/diff-utils";
-import { DIFF_METRICS, DiffVirtualizer } from "../utils/diff-virtualizer";
-import { PIERRE_LOOK } from "../utils/pierre-options";
+import { openCommentFormAtSelection } from "../utils/comment-form";
+import { DiffVirtualizer } from "../utils/diff-virtualizer";
+import { isTyping } from "../utils/keyboard";
 import * as api from "../utils/tauri-api";
+import { DiffBody } from "./DiffViewer";
 import { ErrorBoundary } from "./ErrorBoundary";
 import s from "./FullFileDialog.module.css";
 
@@ -31,16 +31,6 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
       else virtualizer.cleanUp();
     },
     [virtualizer],
-  );
-
-  const pierreDiff = useMemo(() => toPierreDiff(fileDiff), [fileDiff]);
-  const diffStyle = useUiStore((s) => s.diffLayout);
-  const overflow = useUiStore((s) => s.diffOverflow);
-  // 全文を読むまでにファイルが変わると、差分の行しか出せない。そのときに開こうとすると、Pierre がエラーになる
-  const expandUnchanged = !pierreDiff.isPartial;
-  const options = useMemo(
-    () => ({ ...PIERRE_LOOK, diffStyle, overflow, expandUnchanged }),
-    [diffStyle, overflow, expandUnchanged],
   );
 
   // --- 変更の間の移動 ---
@@ -76,16 +66,17 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") onClose();
       else if (e.key === "n") goTo(1);
       else if (e.key === "N") goTo(-1);
+      else if (e.key === "c") openCommentFormAtSelection([fileDiff]);
       else return;
       e.preventDefault();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [goTo, onClose]);
+  }, [fileDiff, goTo, onClose]);
 
   return (
     <div
@@ -135,7 +126,7 @@ export const FullFileDialog: React.FC<FullFileDialogProps> = ({ fileDiff, initia
           <div data-file-path={path}>
             <ErrorBoundary>
               <VirtualizerContext.Provider value={virtualizer}>
-                <PierreFileDiff fileDiff={pierreDiff} options={options} metrics={DIFF_METRICS} />
+                <DiffBody fileDiff={fileDiff} showAllLines />
               </VirtualizerContext.Provider>
             </ErrorBoundary>
           </div>
