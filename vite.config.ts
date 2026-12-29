@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import fs from "fs";
 import path from "path";
 import react from "@vitejs/plugin-react";
@@ -24,8 +24,49 @@ const worktreeMainNodeModules = (() => {
   return null;
 })();
 
-export default defineConfig({
-  plugins: [react()],
+/** 開発サーバーが画面に足すスクリプトに付ける印 */
+const DEV_NONCE = "dev";
+
+/**
+ * 画面で動かせるスクリプトを、tasuki のものだけにする。
+ *
+ * 文書や差分に紛れたスクリプトが画面の中で動くと、ファイルを読む命令などを
+ * 呼べてしまう。.html の文書は、別のフレームで動かす(HtmlDocument.tsx)。
+ */
+const contentSecurityPolicy = (): Plugin => ({
+  name: "tasuki-csp",
+  transformIndexHtml: (_html, { server }) => {
+    const policy = {
+      "default-src": "'self'",
+      // wasm は、コードの色付け(Shiki)で使う
+      "script-src": `'self' 'wasm-unsafe-eval'${server ? ` 'nonce-${DEV_NONCE}'` : ""}`,
+      "style-src": "'self' 'unsafe-inline'",
+      // 文書には、よそのサイトの画像(バッジなど)も出す
+      "img-src": "'self' data: blob: http: https:",
+      "font-src": "'self' data:",
+      // ipc: は、Rust の命令を呼ぶときに Tauri が使う
+      "connect-src": "'self' ipc: http://ipc.localhost",
+      "worker-src": "'self' blob:",
+      // http(s) は、.html の文書の中のリンクを開いたとき
+      "frame-src": "'self' http: https:",
+      "object-src": "'none'",
+      "base-uri": "'none'",
+      "form-action": "'none'",
+    };
+    const content = Object.entries(policy).map(([name, value]) => `${name} ${value}`).join("; ");
+    return [
+      {
+        tag: "meta",
+        attrs: { "http-equiv": "Content-Security-Policy", content },
+        injectTo: "head-prepend",
+      },
+    ];
+  },
+});
+
+export default defineConfig(({ command }) => ({
+  plugins: [react(), contentSecurityPolicy()],
+  html: command === "serve" ? { cspNonce: DEV_NONCE } : undefined,
   test: {
     environment: "node",
     exclude: ["e2e/**", "node_modules/**"],
@@ -59,4 +100,4 @@ export default defineConfig({
     minify: !process.env.TAURI_ENV_DEBUG ? "esbuild" : false,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
   },
-});
+}));
