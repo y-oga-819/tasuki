@@ -56,10 +56,7 @@ describe("useEditorStore", () => {
   it("setCommentFormTarget で、入力欄の位置を入れたり消したりする", () => {
     const target: CommentFormTarget = {
       filePath: "src/App.tsx",
-      lineNumber: 10,
-      side: "additions",
-      selectionStart: 10,
-      selectionEnd: 15,
+      range: { line_start: 10, start_side: "additions", line_end: 15, end_side: "additions" },
     };
     useEditorStore.getState().setCommentFormTarget(target);
     expect(useEditorStore.getState().commentFormTarget).toEqual(target);
@@ -71,10 +68,7 @@ describe("useEditorStore", () => {
   describe("差分を切り替えたときのコメントの入力欄", () => {
     const target: CommentFormTarget = {
       filePath: "src/App.tsx",
-      lineNumber: 10,
-      side: "additions",
-      selectionStart: 10,
-      selectionEnd: 10,
+      range: { line_start: 10, start_side: "additions", line_end: 10, end_side: "additions" },
     };
     const form = () => {
       const { commentFormTarget, commentDraft } = useEditorStore.getState();
@@ -93,7 +87,7 @@ describe("useEditorStore", () => {
     });
 
     it("差分ごとに別の書きかけを持てる", () => {
-      const other = { ...target, lineNumber: 3 };
+      const other = { ...target, range: { ...target.range, line_start: 3 } };
       setCommentFormTarget(target);
       setCommentDraft("All の書きかけ");
       switchCommentForm("all", "unapproved");

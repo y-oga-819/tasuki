@@ -2,6 +2,7 @@ import type {
   GateThread,
   GateDocThread,
   GateComment,
+  LineRange,
   ReviewThread,
   ReviewComment,
   DocComment,
@@ -11,11 +12,16 @@ import type {
 export function gateToThreads(gateThreads: GateThread[]): ReviewThread[] {
   return gateThreads.filter((gt) => gt.comments.length > 0).map((gt) => {
     const [first, ...rest] = gt.comments;
+    const range: LineRange = {
+      line_start: gt.line_start,
+      start_side: gt.start_side ?? "additions",
+      line_end: gt.line_end,
+      end_side: gt.end_side ?? "additions",
+    };
     const root: ReviewComment = {
+      ...range,
       id: first.id,
       file_path: gt.file,
-      line_start: gt.line_start,
-      line_end: gt.line_end,
       code_snippet: gt.code_snippet,
       body: first.body,
       type: first.type,
@@ -23,10 +29,9 @@ export function gateToThreads(gateThreads: GateThread[]): ReviewThread[] {
       author: first.author,
     };
     const replies: ReviewComment[] = rest.map((c) => ({
+      ...range,
       id: c.id,
       file_path: gt.file,
-      line_start: gt.line_start,
-      line_end: gt.line_end,
       code_snippet: "",
       body: c.body,
       type: c.type,
@@ -56,7 +61,9 @@ export function threadsToGate(threads: ReviewThread[]): GateThread[] {
       id: t.root.id,
       file: t.root.file_path,
       line_start: t.root.line_start,
+      start_side: t.root.start_side,
       line_end: t.root.line_end,
+      end_side: t.root.end_side,
       code_snippet: t.root.code_snippet,
       resolved: t.resolved,
       resolved_at: t.resolved_at,

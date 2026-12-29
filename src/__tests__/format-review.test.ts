@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { formatSingleComment, formatReviewPrompt } from "../utils/format-review";
-import { formatLineRef, getStatusColor, getStatusLabel } from "../utils/diff-utils";
+import { getStatusColor, getStatusLabel } from "../utils/diff-utils";
 import type { ReviewComment, ReviewThread, DocComment } from "../types";
 
 function makeComment(overrides: Partial<ReviewComment> = {}): ReviewComment {
@@ -8,7 +8,9 @@ function makeComment(overrides: Partial<ReviewComment> = {}): ReviewComment {
     id: "c1",
     file_path: "src/App.tsx",
     line_start: 10,
+    start_side: "additions",
     line_end: 10,
+    end_side: "additions",
     code_snippet: "const x = 1;",
     body: "This should be a constant.",
     type: "comment",
@@ -43,20 +45,6 @@ function makeDocComment(overrides: Partial<DocComment> = {}): DocComment {
   };
 }
 
-describe("formatLineRef", () => {
-  it("開始行と終了行が同じなら、1 行の表記を返す", () => {
-    expect(formatLineRef(10, 10)).toBe("L10");
-  });
-
-  it("開始行と終了行が違えば、範囲の表記を返す", () => {
-    expect(formatLineRef(10, 15)).toBe("L10-15");
-  });
-
-  it("1 行目は L1 になる", () => {
-    expect(formatLineRef(1, 1)).toBe("L1");
-  });
-});
-
 describe("getStatusColor と getStatusLabel", () => {
   it("決まった状態には、色と記号の両方がある", () => {
     // 同じ状態に、色と記号の両方があることを確かめる
@@ -83,6 +71,12 @@ describe("formatSingleComment", () => {
   it("複数行の範囲は、L10-15 の形にする", () => {
     const result = formatSingleComment(makeComment({ line_start: 10, line_end: 15 }));
     expect(result).toContain("src/App.tsx:L10-15");
+  });
+
+  it("変更前の行には、(old) を付ける", () => {
+    const old = { start_side: "deletions", end_side: "deletions" } as const;
+    expect(formatSingleComment(makeComment(old))).toContain("src/App.tsx:L10 (old)\n");
+    expect(formatReviewPrompt([makeThread({}, old)], [], "reviewing")).toContain("- L10 (old)\n");
   });
 
   it("code_snippet が空なら、コードの引用を省く", () => {

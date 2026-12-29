@@ -45,10 +45,7 @@ export async function openCommentForm(
       if (!store) throw new Error("Zustand store not exposed on window");
       store.getState().setCommentFormTarget({
         filePath,
-        lineNumber,
-        side,
-        selectionStart: lineNumber,
-        selectionEnd: lineNumber,
+        range: { line_start: lineNumber, start_side: side, line_end: lineNumber, end_side: side },
       });
     },
     { filePath, lineNumber, side },
@@ -75,7 +72,9 @@ export async function addCommentViaStore(
         id: crypto.randomUUID(),
         file_path: filePath,
         line_start: lineStart,
+        start_side: "additions",
         line_end: lineEnd,
+        end_side: "additions",
         code_snippet: codeSnippet ?? "",
         body,
         type: "comment",
