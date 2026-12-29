@@ -15,14 +15,13 @@ for (const [files, lines] of [[100, 300], [300, 300], [3, 10000]]) {
           const line = `  const value${i} = compute(${f}, "text ${i}"); // sample`;
           old.push(line);
           const changed = i % 3 === 0;
-          const next = changed ? `  const value${i} = computeNext(${f}, "text ${i}"); // sample` : line;
+          const next = f === files - 1 && i === 3 ? "  const onlyInLastFile = 1;" : changed ? `  const value${i} = computeNext(${f}, "text ${i}"); // sample` : line;
           now.push(next);
           if (changed) {
             hl.push({ origin: "-", old_lineno: i, new_lineno: null, content: line });
             hl.push({ origin: "+", old_lineno: null, new_lineno: i, content: next });
           } else hl.push({ origin: " ", old_lineno: i, new_lineno: i, content: line });
         }
-        if (f === files - 1) now[2] = "  const onlyInLastFile = 1;";
         return {
           file: { path: `src/gen/file${f}.ts`, old_path: null, status: "modified", additions: lines / 3, deletions: lines / 3, is_binary: false, is_generated: false },
           hunks: [{ header: "@@", old_start: 1, old_lines: lines, new_start: 1, new_lines: lines, lines: hl }],
@@ -39,7 +38,7 @@ for (const [files, lines] of [[100, 300], [300, 300], [3, 10000]]) {
     const input = page.getByPlaceholder("Search in diff...");
     await expect(input).toBeVisible();
 
-    for (const query of ["onlyInLastFile", "computeNext"]) {
+    for (const query of ["onlyInLastFile", "computeNext", "o"]) {
       const result = await input.evaluate(async (el: HTMLInputElement, q) => {
         const w = window as any;
         w.__long.length = 0;
