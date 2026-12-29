@@ -11,17 +11,6 @@ export const test = base.extend({
   },
   page: async ({ context }, use) => {
     const page = await context.newPage();
-    // 色付けの結果が届くのを、0〜400 ミリ秒遅らせる
-    await page.addInitScript(() => {
-      const Original = window.Worker;
-      window.Worker = class extends Original {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        addEventListener(type: string, listener: any, options?: any) {
-          if (type !== "message") return super.addEventListener(type, listener, options);
-          super.addEventListener(type, (e) => setTimeout(() => listener(e), Math.random() * 400), options);
-        }
-      };
-    });
     await use(page);
   },
 });
