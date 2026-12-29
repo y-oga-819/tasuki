@@ -1,0 +1,32 @@
+name: 撮影 (マージ禁止)
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  shoot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk
+      - run: SHOT=after npx playwright test --config e2e/playwright.config.ts shot.spec
+      - run: |
+          git checkout -q origin/main -- src/components
+          SHOT=before npx playwright test --config e2e/playwright.config.ts shot.spec
+      - uses: actions/upload-artifact@v7
+        with: { name: shots-284, path: /tmp/shots/284 }
+      - uses: actions/upload-artifact@v7
+        with: { name: shots-285, path: /tmp/shots/285 }
+  attach-284:
+    needs: shoot
+    permissions: { contents: write, pull-requests: write }
+    uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
+    with: { pr: 284, artifact: shots-284 }
+  attach-285:
+    needs: shoot
+    permissions: { contents: write, pull-requests: write }
+    uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
+    with: { pr: 285, artifact: shots-285 }
