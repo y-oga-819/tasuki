@@ -17,6 +17,26 @@ const lineIn = (page: Page, container: string, n: number) =>
   page.locator(`${container} code[data-additions] [data-line="${n}"]`);
 const LIST = '[class*="scrollContainer"]';
 const DIALOG = '[role="dialog"]';
+/** 名前だけを変えたファイルの差分に差し替える。contents が null なら、全文は開いたときに読む */
+const showUnchangedFile = (page: Page, contents: string | null) =>
+  page.evaluate((contents) => {
+    const file = {
+      path: "src/new-name.ts",
+      old_path: "src/old-name.ts",
+      status: "renamed",
+      additions: 0,
+      deletions: 0,
+      is_binary: false,
+      is_generated: false,
+      content_hash: "111",
+      old_hash: "111",
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).__zustandStore.getState().setDiffResult({
+      files: [{ file, hunks: [], old_content: contents, new_content: contents }],
+      stats: { files_changed: 1, additions: 0, deletions: 0 },
+    });
+  }, contents);
 const listScrollTop = (page: Page) => page.locator(LIST).evaluate((el) => el.scrollTop);
 
 test.describe("UX8: 1 つのファイルを通して読む", () => {
@@ -142,7 +162,48 @@ test.describe("UX8: 1 つのファイルを通して読む", () => {
     await expect(dialog(page).getByText("離れた行のコメント")).toBeVisible();
   });
 
-  test("全文を読み込んでいないファイルには、開くボタンがない", async ({ page }) => {
+  test("自動生成のファイルは、開いたときに全文を読み込む", async ({ page }) => {
+    await page.locator("li.file-item").filter({ hasText: "package-lock.json" }).click();
+    const file = page.locator(`${LIST} [data-file-path="package-lock.json"]`).first();
+    await file.getByRole("button", { name: "Full file" }).click();
+
+    await expect(count(page)).toHaveText("1 / 1");
+    await expect(lineIn(page, DIALOG, 146)).toBeInViewport();
+    // 差分に出ていない行も読める
+    await page.keyboard.press("Home");
+    await expect(lineIn(page, DIALOG, 2)).toContainText('"package-1"');
+
+    // 一覧では開けない行のコメントは、書きかけも含めて件数を出す
+    await openCommentForm(page, "package-lock.json", 2);
+    await submitCommentForm(page, "この版でよい？");
+    await openCommentForm(page, "package-lock.json", 3);
+    await page.getByTitle("Close (Escape)").click();
+    await expect(file.getByRole("button", { name: "Full file · 2 hidden comments" })).toBeVisible();
+  });
+
+  test("名前だけを変えたファイルも、1 列で読めて、コメントを書ける", async ({ page }) => {
+    await showUnchangedFile(page, "const a = 1;\nconst b = 2;\n");
+    await page.getByRole("button", { name: "Full file" }).click();
+    const rows = page.locator(`${DIALOG} code[data-unified] [data-line]`);
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("const b = 2;");
+    // 変わった所がないので、移動のボタンは出さない
+    await expect(page.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
+
+    await openCommentForm(page, "src/new-name.ts", 2);
+    await submitCommentForm(page, "使っている？");
+    await expect(dialog(page).getByText("使っている？")).toBeVisible();
+  });
+
+  test("全文を読み込めないときは、理由を出す", async ({ page }) => {
+    await showUnchangedFile(page, null);
+    await page.getByRole("button", { name: "Full file" }).click();
+    await expect(dialog(page).getByText(/Cannot show the full file\. .*No mock content/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test("全文も中身のハッシュもないファイルには、開くボタンがない", async ({ page }) => {
     await showEditedFile(page, [30, 80], { hasContents: false });
     await expect(page.getByText("43 unmodified lines").filter({ visible: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Full file" })).toHaveCount(0);

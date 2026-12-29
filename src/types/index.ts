@@ -9,7 +9,12 @@ export interface DiffFile {
   is_generated: boolean;
   /** 画面に出した中身のハッシュ (消したファイルは "deleted")。取れないときは null */
   content_hash?: string | null;
+  /** 変更前の中身のハッシュ。足したファイルは null */
+  old_hash?: string | null;
 }
+
+/** 変更前と変更後の全文。足したファイルには変更前が、消したファイルには変更後がない */
+export type FullContents = Pick<FileDiff, "old_content" | "new_content">;
 
 /** 差分のひとまとまり(hunk) */
 export interface DiffHunk {

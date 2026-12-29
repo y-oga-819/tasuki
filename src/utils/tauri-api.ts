@@ -1,5 +1,5 @@
-import type { DiffResult, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, ReviewStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
-import { mockDiffResult, mockUnapprovedDiffResult, mockPendingCommit, mockPendingDiffResult } from "../__fixtures__/mock-diff-data";
+import type { DiffResult, DiffFile, FullContents, CommitInfo, RepoInfo, CommitGateData, PendingCommit, ChangeStatus, ReviewStatus, GateThread, GateDocThread, MethodInspectionResult, CallHierarchyCall } from "../types";
+import { mockDiffResult, mockUnapprovedDiffResult, mockPendingCommit, mockPendingDiffResult, mockLockFileContents } from "../__fixtures__/mock-diff-data";
 import { mockDocPaths, mockDesignDocNames, mockReviewDocNames, mockDocContents } from "../__fixtures__/mock-doc-data";
 import { mockRepoInfo, mockCommitLog, mockHeadSha, mockDiffHash } from "../__fixtures__/mock-repo-data";
 import { mockSourceFiles, mockInspectorResults, mockIncomingCalls } from "../__fixtures__/mock-inspector-data";
@@ -26,6 +26,10 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
       return { ...mockPendingCommit, blocked: location.search === "?blocked-commit" } as T;
     case "get_pending_diff":
       return (args?.unapproved ? mockUnapprovedDiffResult : mockPendingDiffResult) as T;
+
+    case "read_full_file":
+      if (args?.path !== "package-lock.json") throw new Error(`No mock content for ${args?.path}`);
+      return mockLockFileContents as T;
 
     // リポジトリの情報
     case "get_repo_info":
@@ -158,6 +162,11 @@ export async function getPendingCommit(): Promise<PendingCommit | null> {
 
 export async function getPendingDiff(unapproved: boolean): Promise<DiffResult> {
   return invoke<DiffResult>("get_pending_diff", { unapproved });
+}
+
+/** 差分に全文が入っていないファイルの全文を読む。差分を出したあとに中身が変わっていると、エラーになる */
+export async function readFullFile({ path, old_hash, content_hash }: DiffFile): Promise<FullContents> {
+  return invoke<FullContents>("read_full_file", { path, oldHash: old_hash, contentHash: content_hash });
 }
 
 export async function getLog(maxCount?: number): Promise<CommitInfo[]> {
