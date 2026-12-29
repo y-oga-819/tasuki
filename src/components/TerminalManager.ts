@@ -37,6 +37,22 @@ export class TerminalManager {
   /** まだシェルに送っていない入力 */
   private pendingInput = "";
   private sendingInput = false;
+  private probeDirect = false;
+
+  private async probe(term: XTerm): Promise<void> {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    await wait(5000);
+    for (const mode of ["direct", "queued"]) {
+      await api.writeTerminal(`stty raw -echo; head -c 6000 > /tmp/out/typed-${mode}.txt; stty sane\r`);
+      await wait(2000);
+      this.probeDirect = mode === "direct";
+      for (let i = 0; i < 1000; i++) term.input(String(i).padStart(5, "0") + " ");
+      await wait(4000);
+      await api.writeTerminal(`bash /tmp/out/replies.sh ${mode}\r`);
+      await wait(15000);
+      this.probeDirect = false;
+    }
+  }
   private rafId: number | null = null;
   private cellWidth = DEFAULT_CELL_WIDTH;
 
@@ -219,7 +235,8 @@ export class TerminalManager {
         if (data === "\r") this.spawn(term);
         return;
       }
-      this.sendInput(data);
+      if (this.probeDirect) api.writeTerminal(data).catch(() => {});
+      else this.sendInput(data);
     });
 
     // Listen for PTY output
@@ -262,6 +279,7 @@ export class TerminalManager {
       const { cols, rows } = term;
       await api.spawnTerminal(cols, rows);
       this.spawned = true;
+      this.probe(term);
       // 起動を待つ間に大きさが変わっていたら、知らせ直す
       if (term.cols !== cols || term.rows !== rows) {
         api.resizeTerminal(term.cols, term.rows).catch(() => {});
