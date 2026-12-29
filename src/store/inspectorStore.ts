@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { DiffResult, MethodInspectionResult, CallHierarchyCall, InspectorProgress } from "../types";
+import { changedLines } from "../utils/changed-lines";
 import { lspAnalyzeDiff, type ChangedFileInfo } from "../utils/tauri-api";
 
 /** UI card state extending the backend result */
@@ -38,27 +39,11 @@ export function extractChangedFiles(diffResult: DiffResult): ChangedFileInfo[] {
     // 消えたファイルは、もう読めないので調べられない
     .filter((fileDiff) => fileDiff.file.status !== "deleted")
     .map((fileDiff) => {
-      const addedLines: number[] = [];
-      const deletedLines = new Set<number>();
-
-      for (const hunk of fileDiff.hunks) {
-        // 新しい側が0行のとき、new_start は「この行のあと」を指す
-        let nextLine = hunk.new_lines === 0 ? hunk.new_start : hunk.new_start - 1;
-        for (const line of hunk.lines) {
-          if (line.origin === "-") {
-            deletedLines.add(nextLine);
-            continue;
-          }
-          if (line.new_lineno === null) continue;
-          if (line.origin === "+") addedLines.push(line.new_lineno - 1);
-          nextLine = line.new_lineno;
-        }
-      }
-
+      const lines = changedLines(fileDiff);
       return {
         file_path: fileDiff.file.path,
-        added_lines: addedLines,
-        deleted_lines: [...deletedLines],
+        added_lines: lines.filter((l) => l.added).map((l) => l.line),
+        deleted_lines: [...new Set(lines.filter((l) => !l.added).map((l) => l.line))],
       };
     })
     .filter((f) => f.added_lines.length > 0 || f.deleted_lines.length > 0);
