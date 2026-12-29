@@ -1,0 +1,32 @@
+name: Shot
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --config e2e/playwright.config.ts shot
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 1
+
+  attach:
+    needs: shoot
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: y-oga-819/tasuki/.github/workflows/attach-screenshots.yml@main
