@@ -294,6 +294,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     ],
     callees: [],
     hover_info: "const handleLineSelect: (file: string, line: number) => void",
+    used_by: [],
   },
   {
     name: "handleCommentSubmit",
@@ -331,6 +332,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
       },
     ],
     hover_info: "const handleCommentSubmit: (body: string) => void",
+    used_by: [],
   },
   {
     name: "handleCopyComment",
@@ -367,6 +369,7 @@ export const mockInspectorResults: MethodInspectionResult[] = [
       },
     ],
     hover_info: "const handleCopyComment: (comment: ReviewComment) => Promise<void>",
+    used_by: [],
   },
   {
     name: "formatLineRange",
@@ -383,6 +386,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     callers: mockIncomingCalls["src/utils/format-helpers.ts"],
     callees: [],
     hover_info: "function formatLineRange(start: number, end: number): string",
+    // handleCommentSubmit の中で使っている
+    used_by: [{ method_index: 1, lines: [19] }],
   },
   {
     name: "formatFilePath",
@@ -398,5 +403,6 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     callers: [],
     callees: [],
     hover_info: "function formatFilePath(path: string): string",
+    used_by: [],
   },
 ];

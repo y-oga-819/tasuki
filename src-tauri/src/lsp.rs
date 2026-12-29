@@ -1,7 +1,7 @@
 use parking_lot::Mutex;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::Arc;
@@ -60,6 +60,17 @@ pub struct MethodInspection {
     pub callers: Vec<CallHierarchyCall>,
     pub callees: Vec<CallHierarchyCall>,
     pub hover_info: Option<String>,
+    /// この関数を使っている、変わった関数
+    pub used_by: Vec<ChangedUse>,
+}
+
+/// 変わった関数が、別の変わった関数を使っている所
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChangedUse {
+    /// 使っている側が、解析結果の何番目か
+    pub method_index: usize,
+    /// 使っている行 (0始まり)
+    pub lines: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -303,6 +314,23 @@ impl LspState {
         Ok(parse_incoming_calls(&calls))
     }
 
+    /// 名前が使われている場所を、(ファイルのパス、行) で集める。定義そのものは含まない。
+    async fn references(
+        &self,
+        file_path: &str,
+        line: u32,
+        character: u32,
+    ) -> Result<Vec<(String, u32)>, TasukiError> {
+        let root_uri = self.root_uri.lock().clone();
+        let params = json!({
+            "textDocument": { "uri": path_to_uri(file_path, &root_uri) },
+            "position": { "line": line, "character": character },
+            "context": { "includeDeclaration": false }
+        });
+        let result = self.send_request("textDocument/references", params).await?;
+        Ok(parse_references(result.get("result").unwrap_or(&Value::Null), &uri_to_path(&root_uri)))
+    }
+
     /// Get call hierarchy items, then outgoing calls.
     pub async fn outgoing_calls(
         &self,
@@ -442,6 +470,9 @@ impl LspState {
             all_methods.extend(methods);
         }
 
+        // 渡されるファイルの順番は決まっていないので、毎回同じ並びにする
+        all_methods.sort_by(|a, b| (&a.file_path, a.start_line).cmp(&(&b.file_path, b.start_line)));
+
         let total = all_methods.len();
         on_progress(0, total);
 
@@ -469,6 +500,15 @@ impl LspState {
                 .await
                 .unwrap_or(None);
 
+            let references = self
+                .references(&method.file_path, name_line, name_character)
+                .await
+                .unwrap_or_default();
+            let calls: Vec<(String, u32)> = references
+                .into_iter()
+                .filter(|(path, line)| !is_dependency_list(&read_method_code(root_path, path, *line, *line)))
+                .collect();
+
             inspections.push(MethodInspection {
                 name: method.name.clone(),
                 file_path: method.file_path.clone(),
@@ -480,6 +520,7 @@ impl LspState {
                 callers,
                 callees,
                 hover_info,
+                used_by: find_changed_users(i, &calls, &all_methods),
             });
 
             on_progress(i + 1, total);
@@ -839,6 +880,49 @@ fn changed_constants(symbols: &[DocumentSymbol], changed_lines: &ChangedLines) -
     result
 }
 
+/// 使っている場所を、それを含むいちばん内側の変わった関数ごとにまとめる。
+fn find_changed_users(
+    target: usize,
+    references: &[(String, u32)],
+    methods: &[ChangedMethod],
+) -> Vec<ChangedUse> {
+    let mut lines_by_method: BTreeMap<usize, BTreeSet<u32>> = BTreeMap::new();
+    for (path, line) in references {
+        let innermost = methods
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| &m.file_path == path && (m.start_line..=m.end_line).contains(line))
+            .min_by_key(|(_, m)| m.end_line - m.start_line);
+        if let Some((index, _)) = innermost {
+            lines_by_method.entry(index).or_default().insert(*line);
+        }
+    }
+    // 自分の中で自分を使う (再帰) のは、つながりに数えない
+    lines_by_method.remove(&target);
+    lines_by_method
+        .into_iter()
+        .map(|(method_index, lines)| ChangedUse { method_index, lines: lines.into_iter().collect() })
+        .collect()
+}
+
+/// `}, [save]);` のような、React の依存の一覧の行か。名前が出てくるだけで、使ってはいない。
+fn is_dependency_list(line: &str) -> bool {
+    line.trim_start().starts_with("}, [")
+}
+
+/// 使われている場所のうち、リポジトリの中のものを (リポジトリからのパス、行) で取り出す。
+fn parse_references(value: &Value, root_path: &str) -> Vec<(String, u32)> {
+    let locations = value.as_array().into_iter().flatten();
+    locations
+        .filter_map(|location| {
+            let path = uri_to_path(location.get("uri")?.as_str()?);
+            let relative = path.strip_prefix(root_path)?.strip_prefix('/')?;
+            let line = location.get("range")?.get("start")?.get("line")?.as_u64()?;
+            Some((relative.to_string(), line as u32))
+        })
+        .collect()
+}
+
 /// Parse incoming calls response.
 fn parse_incoming_calls(value: &Value) -> Vec<CallHierarchyCall> {
     match value {
@@ -904,8 +988,25 @@ fn parse_call_hierarchy_item(item: &Value) -> Option<CallHierarchyCall> {
     })
 }
 
+/// URI をパスに戻す。言語サーバーは `[id].tsx` を `%5Bid%5D.tsx` のように書いて返す。
 fn uri_to_path(uri: &str) -> String {
-    uri.strip_prefix("file://").unwrap_or(uri).to_string()
+    let encoded = uri.strip_prefix("file://").unwrap_or(uri);
+    let mut bytes = Vec::with_capacity(encoded.len());
+    let mut rest = encoded.as_bytes();
+    while let Some((&first, tail)) = rest.split_first() {
+        let hex = tail.get(..2).and_then(|h| std::str::from_utf8(h).ok());
+        match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(byte) if first == b'%' => {
+                bytes.push(byte);
+                rest = &tail[2..];
+            }
+            _ => {
+                bytes.push(first);
+                rest = tail;
+            }
+        }
+    }
+    String::from_utf8(bytes).unwrap_or_else(|_| encoded.to_string())
 }
 
 /// Read method code from a source file given line range.
@@ -1083,6 +1184,56 @@ mod tests {
             "README.md".to_string(),
         ];
         assert_eq!(detect_primary_language(&files), Some("typescript".to_string()));
+    }
+
+    fn method(file_path: &str, start_line: u32, end_line: u32) -> ChangedMethod {
+        ChangedMethod {
+            name: format!("{file_path}:{start_line}"),
+            file_path: file_path.to_string(),
+            start_line,
+            end_line,
+            name_position: (start_line, 6),
+            changed_lines: vec![],
+            change_type: "modified".to_string(),
+        }
+    }
+
+    #[test]
+    fn 使っている場所を_いちばん内側の変わった関数ごとにまとめる() {
+        let methods = [method("panel.tsx", 0, 50), method("panel.tsx", 10, 20), method("gate.ts", 0, 9)];
+        let used = |line| ("panel.tsx".to_string(), line);
+        let references = [used(15), used(12), used(12), used(40), ("other.ts".to_string(), 3), ("gate.ts".to_string(), 5)];
+
+        // other.ts の関数は変わっておらず、gate.ts の5行目は自分の中なので、どちらも出ない
+        assert_eq!(
+            find_changed_users(2, &references, &methods),
+            [
+                ChangedUse { method_index: 0, lines: vec![40] },
+                ChangedUse { method_index: 1, lines: vec![12, 15] },
+            ]
+        );
+    }
+
+    #[test]
+    fn 依存の一覧の行を見分ける() {
+        assert!(is_dependency_list("  }, [writeGate, notify]);"));
+        assert!(!is_dependency_list("    writeGate(\"approved\");"));
+    }
+
+    #[test]
+    fn 使われている場所を_リポジトリからのパスで取り出す() {
+        let at = |uri: &str, line: u32| json!({ "uri": uri, "range": { "start": { "line": line, "character": 2 } } });
+        let response = json!([
+            at("file:///repo/src/%5Bid%5D/page.tsx", 7),
+            at("file:///repo-old/src/app.ts", 1),
+        ]);
+        assert_eq!(parse_references(&response, "/repo"), [("src/[id]/page.tsx".to_string(), 7)]);
+    }
+
+    #[test]
+    fn 記号や日本語の入った_uri_をパスに戻す() {
+        assert_eq!(uri_to_path("file:///repo/src/%5Bid%5D/%E7%94%BB%E9%9D%A2.tsx"), "/repo/src/[id]/画面.tsx");
+        assert_eq!(uri_to_path("file:///repo/100%.ts"), "/repo/100%.ts");
     }
 
     #[test]

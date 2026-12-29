@@ -22,6 +22,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      # vite と vitest は型を調べないので、ここで調べる
+      - run: npx tsc -b
       - run: npm run test
 
   docs:

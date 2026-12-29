@@ -223,6 +223,16 @@ export interface MethodInspectionResult {
   callers: CallHierarchyCall[];
   callees: CallHierarchyCall[];
   hover_info: string | null;
+  /** この関数を使っている、変わった関数 */
+  used_by: ChangedUse[];
+}
+
+/** 変わった関数が、別の変わった関数を使っている所 */
+export interface ChangedUse {
+  /** 使っている側が、解析結果の何番目か */
+  method_index: number;
+  /** 使っている行 (0始まり) */
+  lines: number[];
 }
 
 /** Progress event from backend analysis */
