@@ -1,6 +1,13 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { extractChangedFiles, useInspectorStore } from "../store/inspectorStore";
 import type { DiffResult, MethodInspectionResult } from "../types";
+import { lspAnalyzeDiff } from "../utils/tauri-api";
+
+// 中身は本物のまま、呼ばれた回数を数え、失敗も起こせるようにする
+vi.mock("../utils/tauri-api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../utils/tauri-api")>();
+  return { ...original, lspAnalyzeDiff: vi.fn(original.lspAnalyzeDiff) };
+});
 
 function makeMockDiffResult(files: Array<{
   path: string;
@@ -40,6 +47,7 @@ function makeMockDiffResult(files: Array<{
 }
 
 beforeEach(() => {
+  vi.mocked(lspAnalyzeDiff).mockClear();
   useInspectorStore.setState({
     methods: [],
     analyzing: false,
@@ -219,6 +227,57 @@ describe("useInspectorStore", () => {
     expect(s.analyzing).toBe(false);
     expect(s.progress).toEqual({ done: 0, total: 0 });
     expect(s.error).toBeNull();
+  });
+});
+
+describe("差分が新しくなったとき", () => {
+  /** src/app.ts に1行足した差分。取り直した差分のように、呼ぶたびに別のオブジェクトを返す */
+  const diffWith = (content: string): DiffResult => {
+    const diffResult = makeMockDiffResult([
+      { path: "src/app.ts", lines: [{ origin: "+", old_lineno: null, new_lineno: 5 }] },
+    ]);
+    diffResult.files[0].hunks[0].lines[0].content = content;
+    return diffResult;
+  };
+
+  it("変わったファイルが同じでも、中身が変わったら調べ直す", async () => {
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+
+    expect(lspAnalyzeDiff).toHaveBeenCalledTimes(2);
+  });
+
+  it("中身が同じなら調べ直さない", async () => {
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+
+    expect(lspAnalyzeDiff).toHaveBeenCalledTimes(1);
+  });
+
+  it("調べ直すあいだは前の結果を残し、閉じたカードは閉じたままにする", async () => {
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    const before = useInspectorStore.getState().methods.length;
+    useInspectorStore.getState().toggleCollapse(1);
+
+    const analysis = useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+    expect(useInspectorStore.getState().analyzing).toBe(true);
+    expect(useInspectorStore.getState().methods).toHaveLength(before);
+
+    await analysis;
+    const { methods } = useInspectorStore.getState();
+    expect(methods.map((m) => m.collapsed)).toEqual(methods.map((_, i) => i === 1));
+  });
+
+  it("失敗したら前の結果を消し、同じ差分を続けて調べない", async () => {
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    vi.mocked(lspAnalyzeDiff).mockRejectedValueOnce(new Error("no server"));
+
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+
+    expect(lspAnalyzeDiff).toHaveBeenCalledTimes(2);
+    expect(useInspectorStore.getState().error).toBe("no server");
+    expect(useInspectorStore.getState().methods).toEqual([]);
   });
 });
 
