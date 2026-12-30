@@ -533,6 +533,16 @@ impl LspState {
         Ok(parse_references(result.get("result").unwrap_or(&Value::Null), &uri_to_path(&root_uri)))
     }
 
+    /// 名前が出てくる場所を集める。依存の一覧は除く。名前を決めている場所は、混ざることがある。
+    async fn uses(&self, root_path: &str, file_path: &str, use_position: (u32, u32)) -> Vec<Place> {
+        let (line, character) = use_position;
+        let references = self.references(file_path, line, character).await.unwrap_or_default();
+        references
+            .into_iter()
+            .filter(|p| !is_dependency_list(&read_method_code(root_path, &p.file_path, p.line, p.line)))
+            .collect()
+    }
+
     /// その位置にある関数が、呼び出している関数を集める。
     pub async fn outgoing_calls(
         &self,
@@ -718,16 +728,8 @@ impl LspState {
                 .await
                 .unwrap_or(None);
 
-            let (use_line, use_character) = method.use_position;
-            let references = self
-                .references(&method.file_path, use_line, use_character)
-                .await
-                .unwrap_or_default();
-            let uses: Vec<Place> = references
-                .into_iter()
-                .filter(|p| !definitions.contains(p))
-                .filter(|p| !is_dependency_list(&read_method_code(root_path, &p.file_path, p.line, p.line)))
-                .collect();
+            let uses = self.uses(root_path, &method.file_path, method.use_position).await;
+            let uses: Vec<Place> = uses.into_iter().filter(|place| !definitions.contains(place)).collect();
 
             inspections.push(MethodInspection {
                 name: method.name.clone(),
@@ -1150,6 +1152,16 @@ fn changed_constants(symbols: &[DocumentSymbol], changed_lines: &ChangedLines) -
     result
 }
 
+/// その場所を含む、いちばん内側の変わった関数の番号。
+fn innermost_method(place: &Place, methods: &[ChangedMethod]) -> Option<usize> {
+    methods
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.file_path == place.file_path && (m.start_line..=m.end_line).contains(&place.line))
+        .min_by_key(|(_, m)| m.end_line - m.start_line)
+        .map(|(index, _)| index)
+}
+
 /// 使っている場所を、それを含むいちばん内側の変わった関数ごとにまとめる。
 fn find_changed_users(
     target: usize,
@@ -1158,12 +1170,7 @@ fn find_changed_users(
 ) -> Vec<ChangedUse> {
     let mut lines_by_method: BTreeMap<usize, BTreeSet<u32>> = BTreeMap::new();
     for place in uses {
-        let innermost = methods
-            .iter()
-            .enumerate()
-            .filter(|(_, m)| m.file_path == place.file_path && (m.start_line..=m.end_line).contains(&place.line))
-            .min_by_key(|(_, m)| m.end_line - m.start_line);
-        if let Some((index, _)) = innermost {
+        if let Some(index) = innermost_method(place, methods) {
             lines_by_method.entry(index).or_default().insert(place.line);
         }
     }
