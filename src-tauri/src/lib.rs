@@ -84,8 +84,6 @@ pub fn run() {
             commands::kill_terminal,
             commands::is_terminal_alive,
             commands::check_changes,
-            commands::send_to_claude_code,
-            commands::exit_app,
             commands::lsp_start,
             commands::lsp_document_symbols,
             commands::lsp_hover,
