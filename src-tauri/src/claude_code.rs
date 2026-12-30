@@ -96,4 +96,33 @@ mod tests {
         child.kill().unwrap();
         child.wait().unwrap();
     }
+
+    #[test]
+    fn 本物の_claude_code() {
+        let home = std::env::var("HOME").unwrap();
+        for command in ["claude".to_string(), format!("{home}/.local/bin/claude"), format!("alias c={home}/.local/bin/claude; c --permission-mode default")] {
+            let pty = native_pty_system().openpty(PtySize { rows: 30, cols: 100, ..Default::default() }).unwrap();
+            let mut shell = CommandBuilder::new("/bin/zsh");
+            shell.args(["--login"]);
+            shell.env("TERM", "xterm-256color");
+            let mut child = pty.slave.spawn_command(shell).unwrap();
+            let mut reader = pty.master.try_clone_reader().unwrap();
+            std::thread::spawn(move || { let mut b = [0u8; 65536]; while matches!(std::io::Read::read(&mut reader, &mut b), Ok(n) if n > 0) {} });
+            let mut keyboard = pty.master.take_writer().unwrap();
+            std::thread::sleep(Duration::from_secs(2));
+            println!("前: {:?} {:?}", pty.master.process_group_leader(), foreground_group(&*pty.master));
+            for line in command.split("; ") { keyboard.write_all(format!("{line}\n").as_bytes()).unwrap(); std::thread::sleep(Duration::from_millis(500)); }
+            for _ in 0..4 {
+                std::thread::sleep(Duration::from_secs(2));
+                let group = pty.master.process_group_leader().unwrap();
+                let start = Instant::now();
+                let found = foreground_group(&*pty.master);
+                let took = start.elapsed();
+                let ps = Command::new("ps").args(["-ax", "-o", "pgid=", "-o", "args="]).output().unwrap();
+                let ps = String::from_utf8_lossy(&ps.stdout).lines().filter(|l| l.trim_start().starts_with(&format!("{group} "))).collect::<Vec<_>>().join(" / ");
+                println!("REAL {command}: 見つかった={found:?} {took:?} ps={ps}");
+            }
+            let _ = child.kill();
+        }
+    }
 }
