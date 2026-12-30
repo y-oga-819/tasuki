@@ -36,7 +36,7 @@ export const Toolbar: React.FC = () => {
   return (
     <header className={s.toolbar}>
       <div className={s.left}>
-        <h1 className={s.title}>Tasuki</h1><span data-testid="try-shot">撮影の試し</span>
+        <h1 className={s.title}>Tasuki</h1><span data-testid="try-shot">撮影の試し 2回目</span>
         {repoInfo && (
           <>
             <span className={s.repo}>{repoInfo.repo_name}</span>
