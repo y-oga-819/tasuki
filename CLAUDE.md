@@ -152,7 +152,12 @@
    });
    ```
 
-2. Screenshots の workflow が終わったら、貼られた写真を開いて、見せたい所が写っているか確かめる
+2. Screenshots の workflow が終わったら、写真を見て、見せたい所が写っているか確かめる。Claude の環境からは貼った写真を開けないので、Shoot の job のログから取り出す
+
+   ```bash
+   gh api repos/y-oga-819/tasuki/actions/jobs/<Shoot の job の ID>/logs | awk '$2 == "SHOT" { print $4 > ($3 ".b64") }'
+   for f in *.b64; do base64 -d "$f" > "${f%.b64}"; done
+   ```
 
 - ファイル名は `<1〜9の番号>_<画面の名前>.png`。画面ごとに「直す前」「直したあと」の順に並ぶ。5画面(10枚)まで
 - 同じ手順を両方の版で動かす。直す前にない画面は、直したあとだけが貼られる。画面ごとに `test` を分けておくと、ほかの画面の直す前は撮れる
