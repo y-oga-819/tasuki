@@ -232,7 +232,7 @@ test.describe("UX7: Code Inspector", () => {
     const panel = inspectorPanel(page);
     const map = panel.getByRole("group", { name: "Change map" });
     await expect(map.getByRole("button")).toHaveCount(6);
-    await expect(map.getByText("Not linked to other changes")).toBeVisible();
+    await expect(map.getByText("No links to other changes found")).toBeVisible();
 
     // 閉じたカードも、図から押すと開く
     const card = panel.locator('[class*="cardHeader"]').filter({ hasText: "formatLineRange()" }).locator("..");
@@ -247,6 +247,35 @@ test.describe("UX7: Code Inspector", () => {
     await expect(card.getByText("Definition")).toBeInViewport();
     // カードを動かしても、図は見えたまま
     await expect(box).toBeInViewport();
+  });
+
+  test("変わっていない関数を間にはさんだつながりも、点線で出る", async ({ page }) => {
+    await openInspectorWithCards(page);
+    const panel = inspectorPanel(page);
+    const map = panel.getByRole("group", { name: "Change map" });
+    const mark = map.getByText("+1", { exact: true });
+    await expect(mark).toHaveAttribute("title", "Through unchanged: FileSection");
+    await expect(panel.getByText("Dashed: linked through up to 2 unchanged functions.")).toBeVisible();
+
+    // 印の先の DiffViewer まで光る
+    await map.getByRole("button", { name: "formatFilePath" }).click();
+    await expect(map.locator('[class*="edgeActive"][class*="through"]')).toHaveCount(2);
+    await expect(map.locator('button[class*="near"]')).toHaveText(["DiffViewer", "formatFilePath"]);
+  });
+
+  test("調べきれなかった関数があると、そう出る", async ({ page }) => {
+    await openInspectorWithCards(page);
+    await page.evaluate(async () => {
+      const path = "/src/store/inspectorStore.ts";
+      const { useInspectorStore } = await import(/* @vite-ignore */ path);
+      const methods = useInspectorStore.getState().methods;
+      useInspectorStore.setState({
+        methods: methods.map((m: object, i: number) => ({ ...m, has_unchecked_users: i < 4 })),
+      });
+    });
+    await expect(inspectorPanel(page).getByText("Some dashed links may be missing.")).toContainText(
+      "DiffViewer, handleLineSelect, handleCommentSubmit and 1 more",
+    );
   });
 
   test("プロジェクトの読み込みを待つ間は、待っていると分かる", async ({ page }) => {

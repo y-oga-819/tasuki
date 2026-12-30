@@ -3,7 +3,7 @@ import { useInspectorStore, type MethodCard } from "../store/inspectorStore";
 import { useDiffStore } from "../store/diffStore";
 import { findOtherChanges } from "../utils/changed-lines";
 import { highlightCode } from "../utils/shiki";
-import { ChangeMap } from "./ChangeMap";
+import { ChangeMap, ChangeMapNotes } from "./ChangeMap";
 import { CodePreviewModal } from "./CodePreviewModal";
 import { OtherChanges } from "./OtherChanges";
 import type { CallHierarchyCall, InspectorProgress } from "../types";
@@ -149,11 +149,14 @@ export const InspectorPanel: React.FC = () => {
       )}
 
       {methods.length > 1 && (
-        <ChangeMap
-          methods={methods}
-          selected={methods.findIndex((m) => methodKey(m) === selectedKey)}
-          onSelect={selectFromMap}
-        />
+        <>
+          <ChangeMap
+            methods={methods}
+            selected={methods.findIndex((m) => methodKey(m) === selectedKey)}
+            onSelect={selectFromMap}
+          />
+          <ChangeMapNotes methods={methods} />
+        </>
       )}
 
       {otherChanges.length > 0 && (
