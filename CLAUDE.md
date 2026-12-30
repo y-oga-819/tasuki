@@ -136,22 +136,34 @@
 ## PR に写真を貼る
 
 画面が変わる PR では、変わった所の写真を、PR の説明の「スクリーンショット」の下に貼る。
-貼るのは、共通の仕組みを置く y-oga-819/workflows の `attach-screenshots.yml`。撮影用の PR(題名に「マージ禁止」、撮れたら close)の workflow から呼ぶ。
+撮る手順を `shots/<PR の番号>` というブランチに push すると、`screenshots.yml` が直す前と直したあとを撮って貼る。撮影用の PR は作らない。
 
-```yaml
-  attach:
-    needs: shoot
-    permissions:
-      contents: write
-      pull-requests: write
-    uses: y-oga-819/workflows/.github/workflows/attach-screenshots.yml@64cfc4ff5fab91aca5d8c0dc9f53989600591d01
-    with:
-      pr: 123 # 貼る先の PR
-```
+1. main から `shots/123` を作り、`e2e/tests/shot.spec.ts` だけを足して push する
 
-- `shoot` の job で撮り、PNG だけを `screenshots` という名前の artifact に入れる。PR のコードを動かすので、書き込む権限は渡さない
-- ファイル名が写真の説明になり、名前の順に並ぶ。頭の番号は説明に出ない(例: `1_直す前.png`、`2_直したあと.png`)。10枚、1枚10MBまで
-- もう一度動かすと、写真だけが入れ替わる。ほかの文は変わらない
+   ```ts
+   import { test, waitForAppReady } from "../fixtures/setup";
+
+   test("Inspector", async ({ page }) => {
+     await page.setViewportSize({ width: 1500, height: 900 });
+     await page.goto("/");
+     await waitForAppReady(page);
+     await page.getByRole("tab", { name: "Inspector" }).click();
+     await page.screenshot({ path: `${process.env.SHOTS_DIR}/1_Inspector.png` });
+   });
+   ```
+
+2. Screenshots の workflow が終わったら、写真を見て、見せたい所が写っているか確かめる。Claude の環境からは貼った写真を開けないので、Shoot の job のログから取り出す
+
+   ```bash
+   gh api repos/y-oga-819/tasuki/actions/jobs/<Shoot の job の ID>/logs | awk '$2 == "SHOT" { print $4 > ($3 ".b64") }'
+   for f in *.b64; do base64 -d "$f" > "${f%.b64}"; done
+   ```
+
+- ファイル名は `<1〜9の番号>_<画面の名前>.png`。画面ごとに「直す前」「直したあと」の順に並ぶ。5画面(10枚)まで
+- 同じ手順を両方の版で動かす。直す前にない画面は、直したあとだけが貼られる。画面ごとに `test` を分けておくと、ほかの画面の直す前は撮れる
+- PR を直したあとに撮り直すときは、同じ workflow をもう一度動かす(Re-run all jobs)。写真だけが入れ替わる
+- 撮る手順のブランチは、PR にもマージもしない
+- Mac のアプリでしか出ない画面は、この方法では撮れない
 
 ## 注意事項
 
