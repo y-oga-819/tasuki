@@ -80,6 +80,7 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "kill_terminal":
       return undefined as T;
     case "is_terminal_alive":
+    case "write_to_claude_code":
       return false as T;
 
     // コミットゲート(何もしない)
@@ -227,6 +228,11 @@ export async function spawnTerminal(cols: number, rows: number): Promise<void> {
 
 export async function writeTerminal(data: string): Promise<void> {
   return invoke<void>("write_terminal", { data });
+}
+
+/** ターミナルで Claude Code が動いているときだけ書き込み、書き込んだかを返す */
+export async function writeToClaudeCode(data: string): Promise<boolean> {
+  return invoke<boolean>("write_to_claude_code", { data });
 }
 
 export async function resizeTerminal(cols: number, rows: number): Promise<void> {

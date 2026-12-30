@@ -5,6 +5,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import * as api from "../utils/tauri-api";
+import { sendToClaudeCode, type SendResult } from "../utils/claude-code-input";
 import {
   DEFAULT_CELL_WIDTH,
   TERMINAL_FONT_FAMILY,
@@ -288,6 +289,12 @@ export class TerminalManager {
       await api.writeTerminal(input).catch(() => {});
     }
     this.sendingInput = false;
+  }
+
+  /** ターミナルで動いている Claude Code に、文を送る */
+  async sendToClaudeCode(message: string): Promise<SendResult> {
+    if (!this.term) return "not-running";
+    return sendToClaudeCode(this.term, message, api.writeToClaudeCode);
   }
 
   /** シェルが動いていない理由と、始め直す方法を出す */
