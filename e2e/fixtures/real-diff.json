@@ -1,0 +1,204 @@
+{
+  "files": [
+    {
+      "file": {
+        "path": "hello.txt",
+        "old_path": null,
+        "status": "deleted",
+        "additions": 0,
+        "deletions": 1,
+        "is_binary": false,
+        "is_generated": false,
+        "content_hash": "deleted",
+        "old_hash": "3b18e512dba79e4c8300dd08aeb37f8e728b8dad"
+      },
+      "hunks": [
+        {
+          "header": "@@ -1 +0,0 @@",
+          "old_start": 1,
+          "old_lines": 1,
+          "new_start": 0,
+          "new_lines": 0,
+          "lines": [
+            {
+              "origin": "-",
+              "old_lineno": 1,
+              "new_lineno": null,
+              "content": "hello world\n"
+            }
+          ]
+        }
+      ],
+      "old_content": "hello world\n",
+      "new_content": null
+    },
+    {
+      "file": {
+        "path": "src/new.ts",
+        "old_path": null,
+        "status": "added",
+        "additions": 2,
+        "deletions": 0,
+        "is_binary": false,
+        "is_generated": false,
+        "content_hash": "0d67b0ca7253be9b7dc3d62be591514d9b4e0355",
+        "old_hash": null
+      },
+      "hunks": [
+        {
+          "header": "@@ -0,0 +1,2 @@",
+          "old_start": 0,
+          "old_lines": 0,
+          "new_start": 1,
+          "new_lines": 2,
+          "lines": [
+            {
+              "origin": "+",
+              "old_lineno": null,
+              "new_lineno": 1,
+              "content": "// 新しいファイル\n"
+            },
+            {
+              "origin": "+",
+              "old_lineno": null,
+              "new_lineno": 2,
+              "content": "export {};\n"
+            }
+          ]
+        }
+      ],
+      "old_content": null,
+      "new_content": "// 新しいファイル\nexport {};\n"
+    },
+    {
+      "file": {
+        "path": "src/values.ts",
+        "old_path": null,
+        "status": "modified",
+        "additions": 2,
+        "deletions": 2,
+        "is_binary": false,
+        "is_generated": false,
+        "content_hash": "410274282cc080a7537398666a5805acb4f8d3dc",
+        "old_hash": "31ec2b51f9a5414532fe138f46fa8bcc8cefbc81"
+      },
+      "hunks": [
+        {
+          "header": "@@ -1,6 +1,7 @@",
+          "old_start": 1,
+          "old_lines": 6,
+          "new_start": 1,
+          "new_lines": 7,
+          "lines": [
+            {
+              "origin": " ",
+              "old_lineno": 1,
+              "new_lineno": 1,
+              "content": "const value1 = 1;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 2,
+              "new_lineno": 2,
+              "content": "const value2 = 2;\n"
+            },
+            {
+              "origin": "-",
+              "old_lineno": 3,
+              "new_lineno": null,
+              "content": "const value3 = 3;\n"
+            },
+            {
+              "origin": "+",
+              "old_lineno": null,
+              "new_lineno": 3,
+              "content": "const value3 = 300;\n"
+            },
+            {
+              "origin": "+",
+              "old_lineno": null,
+              "new_lineno": 4,
+              "content": "const added = 1;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 4,
+              "new_lineno": 5,
+              "content": "const value4 = 4;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 5,
+              "new_lineno": 6,
+              "content": "const value5 = 5;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 6,
+              "new_lineno": 7,
+              "content": "const value6 = 6;\n"
+            }
+          ]
+        },
+        {
+          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
+          "old_start": 14,
+          "old_lines": 7,
+          "new_start": 15,
+          "new_lines": 6,
+          "lines": [
+            {
+              "origin": " ",
+              "old_lineno": 14,
+              "new_lineno": 15,
+              "content": "const value14 = 14;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 15,
+              "new_lineno": 16,
+              "content": "const value15 = 15;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 16,
+              "new_lineno": 17,
+              "content": "const value16 = 16;\n"
+            },
+            {
+              "origin": "-",
+              "old_lineno": 17,
+              "new_lineno": null,
+              "content": "const value17 = 17;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 18,
+              "new_lineno": 18,
+              "content": "const value18 = 18;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 19,
+              "new_lineno": 19,
+              "content": "const value19 = 19;\n"
+            },
+            {
+              "origin": " ",
+              "old_lineno": 20,
+              "new_lineno": 20,
+              "content": "const value20 = 20;\n"
+            }
+          ]
+        }
+      ],
+      "old_content": "const value1 = 1;\nconst value2 = 2;\nconst value3 = 3;\nconst value4 = 4;\nconst value5 = 5;\nconst value6 = 6;\nconst value7 = 7;\nconst value8 = 8;\nconst value9 = 9;\nconst value10 = 10;\nconst value11 = 11;\nconst value12 = 12;\nconst value13 = 13;\nconst value14 = 14;\nconst value15 = 15;\nconst value16 = 16;\nconst value17 = 17;\nconst value18 = 18;\nconst value19 = 19;\nconst value20 = 20;\n",
+      "new_content": "const value1 = 1;\nconst value2 = 2;\nconst value3 = 300;\nconst added = 1;\nconst value4 = 4;\nconst value5 = 5;\nconst value6 = 6;\nconst value7 = 7;\nconst value8 = 8;\nconst value9 = 9;\nconst value10 = 10;\nconst value11 = 11;\nconst value12 = 12;\nconst value13 = 13;\nconst value14 = 14;\nconst value15 = 15;\nconst value16 = 16;\nconst value18 = 18;\nconst value19 = 19;\nconst value20 = 20;\n"
+    }
+  ],
+  "stats": {
+    "files_changed": 3,
+    "additions": 4,
+    "deletions": 3
+  }
+}

@@ -5,6 +5,9 @@ use tempfile::TempDir;
 
 use tasuki_lib::git;
 
+/// 画面のテスト(e2e/tests/ux1-real-diff.spec.ts)が、見本の代わりに読む差分
+const REAL_DIFF: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../e2e/fixtures/real-diff.json");
+
 /// 複数のファイルを最初のコミットに入れた、一時的な git リポジトリを作る
 fn setup_repo() -> (TempDir, String) {
     let dir = TempDir::new().unwrap();
@@ -118,6 +121,35 @@ fn 離れた変更ごとに_1_つの_hunk_にまとめる() {
     let origins: Vec<String> =
         hunks.iter().map(|hunk| hunk.lines.iter().map(|line| line.origin).collect()).collect();
     assert_eq!(origins, [" -+   ", "   -+  "]);
+}
+
+/// Rust の出力が変わると落ちる。`UPDATE_REAL_DIFF=1` を付けて動かすと、画面のテストが読む差分を作り直す
+#[test]
+fn 画面のテストが読む差分は_今の_rust_が作るものと同じ() {
+    let (dir, repo_path) = setup_repo();
+    let values = dir.path().join("src/values.ts");
+    let before: String = (1..=20).map(|n| format!("const value{n} = {n};\n")).collect();
+    fs::write(&values, &before).unwrap();
+    commit_all(&dir, "add values.ts");
+    // 離れた 2 か所で行の増減を変え、変更の前後で行番号がずれるようにする
+    let after = before
+        .replace("const value3 = 3;\n", "const value3 = 300;\nconst added = 1;\n")
+        .replace("const value17 = 17;\n", "");
+    fs::write(&values, after).unwrap();
+    fs::remove_file(dir.path().join("hello.txt")).unwrap();
+    fs::write(dir.path().join("src/new.ts"), "// 新しいファイル\nexport {};\n").unwrap();
+
+    let diff = git::get_uncommitted_diff(&repo_path).unwrap();
+    let actual = serde_json::to_string_pretty(&diff).unwrap() + "\n";
+
+    if std::env::var_os("UPDATE_REAL_DIFF").is_some() {
+        fs::write(REAL_DIFF, &actual).unwrap();
+    }
+    assert!(
+        fs::read_to_string(REAL_DIFF).unwrap() == actual,
+        "e2e/fixtures/real-diff.json が古いです。`UPDATE_REAL_DIFF=1 cargo test` で作り直し、\
+         画面のテスト(npm run test:e2e)も通ることを確かめてください。今の出力:\n{actual}"
+    );
 }
 
 #[test]
