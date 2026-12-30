@@ -23,7 +23,7 @@ export const ChangeMap: React.FC<ChangeMapProps> = ({ methods, selected, onSelec
     return () => observer.disconnect();
   }, []);
 
-  const { nodes, between } = useMemo(() => mapNodes(methods), [methods]);
+  const { nodes, routes } = useMemo(() => mapNodes(methods, methods.map((_, i) => [i])), [methods]);
   const layout = useMemo(() => layoutChangeMap(nodes, width), [nodes, width]);
 
   // カードから選んだときも、箱が見える所まで図を動かす
@@ -90,9 +90,9 @@ export const ChangeMap: React.FC<ChangeMapProps> = ({ methods, selected, onSelec
               {method.name}
             </button>
           ))}
-          {between.map((functions, i) => {
+          {routes.map((ways, i) => {
             const mark = methods.length + i;
-            const label = `Through unchanged: ${functions.map((f) => f.name).join(" → ")}`;
+            const label = `Through unchanged: ${ways.map((way) => way.map((f) => f.name).join(" → ")).join(" or ")}`;
             return (
               <span
                 key={mark}

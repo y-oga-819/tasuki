@@ -1,6 +1,6 @@
 import type { FunctionBetween, MethodInspectionResult } from "../types";
 
-/** 全体像の図に並べる関数。users は、この関数を使っている関数の番号 */
+/** 全体像の図に並べるもの。関数か、関数の組か、間の関数の印。users は、これを使っている側の番号 */
 export interface MapNode {
   name: string;
   users: number[];
@@ -50,44 +50,90 @@ interface Slot {
 /** 間にはさむ、変わっていない関数の数の上限。Rust の MAX_BETWEEN (lsp/trace.rs) と同じ値 */
 export const MAX_BETWEEN = 2;
 
+type LinkedMethod = Pick<MethodInspectionResult, "name" | "used_by" | "used_indirectly_by">;
+
+/** これより少ない関数は、まとめない。箱が少し減るより、名前が隠れる損のほうが大きい */
+export const MIN_GROUP_SIZE = 4;
+
 /**
- * 図に並べるものを作る。変わった関数の後ろに、間の関数を表す印 (「+2」など) を足す。
+ * 図で1つの箱にまとめる関数の組を作る。値は関数の番号で、まとめない関数は1つだけの組になる。
+ * まとめるのは、使っている側・使われている側・間の関数の数が、すべて同じ関数だけ。
+ * 1つでも違う関数を入れると、組から引いた線が、全員には当てはまらなくなる。
+ */
+export function groupMethods(methods: LinkedMethod[]): number[][] {
+  const linksOf: string[][] = methods.map(() => []);
+  methods.forEach(({ used_by, used_indirectly_by }, used) => {
+    const addLink = (user: number, distance: number) => {
+      // 自分を呼ぶ線は、図に出ない
+      if (user === used) return;
+      linksOf[used].push(`from ${user} +${distance}`);
+      linksOf[user].push(`to ${used} +${distance}`);
+    };
+    used_by.forEach((use) => addLink(use.method_index, 0));
+    used_indirectly_by.forEach((use) => addLink(use.method_index, use.between.length));
+  });
+
+  const alike = new Map<string, number[]>();
+  linksOf.forEach((links, i) => {
+    const key = links.sort().join();
+    alike.set(key, [...(alike.get(key) ?? []), i]);
+  });
+  // つながりのない関数 (キーが空) は、同じ相手を使っているわけではない
+  return [...alike]
+    .flatMap(([key, group]) => (key !== "" && group.length >= MIN_GROUP_SIZE ? [group] : group.map((i) => [i])))
+    .sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * 図に並べるものを作る。組の後ろに、間の関数を表す印 (「+2」など) を足す。
  * 同じ関数をはさむ線は、1つの印に集める。関数ごとに引くと、線が掛け算で増えて読めなくなる。
+ * routes は、印ごとの、間の関数の並び。組の中で間の関数が違うと、2つ以上になる。
  */
 export function mapNodes(
-  methods: Pick<MethodInspectionResult, "name" | "used_by" | "used_indirectly_by">[],
-): { nodes: MapNode[]; between: FunctionBetween[][] } {
-  const nodes: MapNode[] = methods.map(({ name, used_by }) => ({
-    name,
-    users: used_by.map((use) => use.method_index),
+  methods: LinkedMethod[],
+  groups: number[][],
+): { nodes: MapNode[]; routes: FunctionBetween[][][] } {
+  const groupOf = new Map(groups.flatMap((group, g) => group.map((i) => [i, g] as const)));
+  const nodes: MapNode[] = groups.map((group) => ({
+    name: group.length > 1 ? `${group.length} functions` : methods[group[0]].name,
+    users: [...new Set(group.flatMap((i) => methods[i].used_by.map((use) => groupOf.get(use.method_index)!)))],
   }));
-  const between: FunctionBetween[][] = [];
+
+  const routes: FunctionBetween[][][] = [];
   const markOf = new Map<string, number>();
-  methods.forEach(({ used_indirectly_by }, used) => {
-    for (const use of used_indirectly_by) {
-      const key = JSON.stringify(use.between);
+  groups.forEach((group, used) => {
+    // 使っている側の組ごとに、間の関数の並びを集める
+    const routesFrom = new Map<number, Map<string, FunctionBetween[]>>();
+    for (const use of group.flatMap((i) => methods[i].used_indirectly_by)) {
+      const user = groupOf.get(use.method_index)!;
+      if (!routesFrom.has(user)) routesFrom.set(user, new Map());
+      routesFrom.get(user)!.set(JSON.stringify(use.between), use.between);
+    }
+    for (const [user, through] of routesFrom) {
+      const key = [...through.keys()].sort().join();
       let mark = markOf.get(key);
       if (mark === undefined) {
-        mark = nodes.push({ name: `+${use.between.length}`, users: [] }) - 1;
+        const functions = [...through.values()];
+        mark = nodes.push({ name: `+${functions[0].length}`, users: [] }) - 1;
         markOf.set(key, mark);
-        between.push(use.between);
+        routes.push(functions);
       }
-      if (!nodes[mark].users.includes(use.method_index)) nodes[mark].users.push(use.method_index);
+      if (!nodes[mark].users.includes(user)) nodes[mark].users.push(user);
       if (!nodes[used].users.includes(mark)) nodes[used].users.push(mark);
     }
   });
-  return { nodes, between };
+  return { nodes, routes };
 }
 
-/** 選んだ関数につながる線。間の関数の印 (番号が methodCount 以上) を通る線は、その先の関数まで含める */
+/** 選んだ組につながる線。間の関数の印 (番号が groupCount 以上) を通る線は、その先の組まで含める */
 export function edgesTouching<T extends Pick<MapEdge, "user" | "used">>(
   edges: T[],
   selected: number,
-  methodCount: number,
+  groupCount: number,
 ): Set<T> {
   const touching = edges.filter((e) => e.user === selected || e.used === selected);
-  const marksBelow = new Set(touching.map((e) => e.used).filter((i) => i >= methodCount));
-  const marksAbove = new Set(touching.map((e) => e.user).filter((i) => i >= methodCount));
+  const marksBelow = new Set(touching.map((e) => e.used).filter((i) => i >= groupCount));
+  const marksAbove = new Set(touching.map((e) => e.user).filter((i) => i >= groupCount));
   const beyond = edges.filter((e) => marksBelow.has(e.user) || marksAbove.has(e.used));
   return new Set([...touching, ...beyond]);
 }
