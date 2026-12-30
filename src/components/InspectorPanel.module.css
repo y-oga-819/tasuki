@@ -133,7 +133,7 @@
 }
 
 .sectionTitle {
-  font-size: var(--font-size-sm);
+  font-size: 1.25rem;
   font-weight: 600;
   color: var(--color-text-secondary);
   margin-bottom: var(--space-1);
