@@ -12,6 +12,8 @@ use tokio::sync::{oneshot, watch};
 
 use crate::error::TasukiError;
 
+mod trace;
+
 // ---- 画面に渡す型 ----
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,6 +66,11 @@ pub struct MethodInspection {
     pub hover_info: Option<String>,
     /// この関数を使っている、変わった関数
     pub used_by: Vec<ChangedUse>,
+    /// 変わっていない関数を間にはさんで、この関数を使っている、変わった関数
+    pub used_indirectly_by: Vec<IndirectUse>,
+    /// 使っている所が多すぎて、間接のつながりを途中で調べるのをやめたか。
+    /// true でも、見落としたつながりがあるとは限らない
+    pub has_unchecked_users: bool,
 }
 
 /// 変わった関数が、別の変わった関数を使っている所
@@ -73,6 +80,25 @@ pub struct ChangedUse {
     pub method_index: usize,
     /// 使っている行 (0始まり)
     pub lines: Vec<u32>,
+}
+
+/// 変わった関数が、変わっていない関数を間にはさんで、別の変わった関数を使っている所
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct IndirectUse {
+    /// 使っている側が、解析結果の何番目か
+    pub method_index: usize,
+    /// 間にある関数。使っている側に近い順
+    pub between: Vec<FunctionBetween>,
+}
+
+/// 変わった関数の間にある、変わっていない関数
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct FunctionBetween {
+    pub name: String,
+    pub file_path: String,
+    /// 関数の名前がある位置 (0始まり)
+    pub line: u32,
+    pub character: u32,
 }
 
 /// 差分を調べた結果
@@ -87,8 +113,10 @@ impl DiffInspection {
     /// 別のサーバーの結果を、後ろに足す
     fn append(&mut self, mut methods: Vec<MethodInspection>) {
         let offset = self.methods.len();
-        for used in methods.iter_mut().flat_map(|m| &mut m.used_by) {
-            used.method_index += offset;
+        for method in &mut methods {
+            let direct = method.used_by.iter_mut().map(|user| &mut user.method_index);
+            let indirect = method.used_indirectly_by.iter_mut().map(|user| &mut user.method_index);
+            direct.chain(indirect).for_each(|index| *index += offset);
         }
         self.methods.append(&mut methods);
     }
@@ -706,6 +734,7 @@ impl LspState {
 
         // 2. 関数ごとに、コードと、呼び出し元と呼び出し先を取る
         let mut inspections: Vec<MethodInspection> = Vec::new();
+        let mut tracer = trace::Tracer::new(self, root_path, &all_methods, definitions);
 
         for (i, method) in all_methods.iter().enumerate() {
             // 関数のコードをファイルから読む
@@ -728,8 +757,8 @@ impl LspState {
                 .await
                 .unwrap_or(None);
 
-            let uses = self.uses(root_path, &method.file_path, method.use_position).await;
-            let uses: Vec<Place> = uses.into_iter().filter(|place| !definitions.contains(place)).collect();
+            let uses = tracer.uses_of(&method.file_path, method.use_position).await;
+            let (used_indirectly_by, has_unchecked_users) = tracer.indirect_users(i, &uses).await;
 
             inspections.push(MethodInspection {
                 name: method.name.clone(),
@@ -743,6 +772,8 @@ impl LspState {
                 callees,
                 hover_info,
                 used_by: find_changed_users(i, &uses, &all_methods),
+                used_indirectly_by,
+                has_unchecked_users,
             });
 
             on_progress(i + 1, total);
@@ -1403,19 +1434,34 @@ mod tests {
         answering_server(command, &symbols, &used)
     }
 
-    fn function_symbol(name: &str, start: u32, end: u32) -> String {
+    /// `file_path` に、10行ずつの関数 `f0` (0〜8行目)、`f1` (10〜18行目)、… が並ぶ、と答えるサーバー。
+    /// `uses` は (使っている行, 使われている関数の番号)。聞かれたら、関数の外にある 9 行目も一緒に答える
+    pub(super) fn functions_server(command: &'static str, file_path: &str, uses: &[(u32, u32)]) -> LspState {
+        let count = uses.iter().map(|(line, used)| (line / 10).max(*used) + 1).max().unwrap_or(1);
+        let symbols: Vec<_> = (0..count).map(|i| function_symbol(&format!("f{i}"), i * 10, i * 10 + 8)).collect();
+        let mut answers = String::new();
+        for i in 0..count {
+            let lines = uses.iter().filter(|(_, used)| *used == i).map(|(line, _)| *line);
+            let places: Vec<_> = [9].into_iter().chain(lines).map(|line| location(file_path, line)).collect();
+            let line = i * 10;
+            answers += &format!("*textDocument/references*'\"line\":{line}'[,}}]*) result='[{}]' ;;\n", places.join(","));
+        }
+        answering_server(command, &symbols.join(","), &answers)
+    }
+
+    pub(super) fn function_symbol(name: &str, start: u32, end: u32) -> String {
         let range = json!({ "start": { "line": start, "character": 0 }, "end": { "line": end, "character": 1 } });
         json!({ "name": name, "kind": 12, "range": range }).to_string()
     }
 
-    fn location(file_path: &str, line: u32) -> String {
+    pub(super) fn location(file_path: &str, line: u32) -> String {
         let start = json!({ "line": line, "character": 0 });
         json!({ "uri": format!("file:///repo/{file_path}"), "range": { "start": start } }).to_string()
     }
 
     /// 関数の一覧と、使われている場所を聞かれたときだけ答えるサーバー。
     /// `references` には、シェルの case の形で答えを書く
-    fn answering_server(command: &'static str, symbols: &str, references: &str) -> LspState {
+    pub(super) fn answering_server(command: &'static str, symbols: &str, references: &str) -> LspState {
         let script = send_status(true) + r#"
             while read -r name length; do
                 read -r blank
@@ -1433,7 +1479,7 @@ mod tests {
         fake_server_as(command, &script.replace("SYMBOLS", symbols).replace("REFERENCES", references))
     }
 
-    fn servers(list: Vec<LspState>) -> LspServers {
+    pub(super) fn servers(list: Vec<LspState>) -> LspServers {
         let servers = LspServers::default();
         servers.servers.lock().extend(list.into_iter().map(|server| (server.command, Arc::new(server))));
         servers
@@ -1444,8 +1490,15 @@ mod tests {
         file_paths.iter().map(|path| (path.to_string(), lines.clone())).collect()
     }
 
+    /// `functions_server` の関数のうち、番号で指定したものが変わったことにする
+    pub(super) fn changed_at(files: &[(&str, &[u32])]) -> HashMap<String, ChangedLines> {
+        let lines = |functions: &[u32]| functions.iter().map(|i| i * 10 + 1).collect();
+        let changed = |functions| ChangedLines { added: lines(functions), deleted: vec![] };
+        files.iter().map(|(path, functions)| (path.to_string(), changed(functions))).collect()
+    }
+
     /// 時間切れ (30秒) を待たずに終わることを確かめる
-    async fn soon<T>(work: impl std::future::Future<Output = T>) -> T {
+    pub(super) async fn soon<T>(work: impl std::future::Future<Output = T>) -> T {
         tokio::time::timeout(std::time::Duration::from_secs(10), work).await.expect("待たされた")
     }
 
