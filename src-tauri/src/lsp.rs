@@ -102,6 +102,20 @@ pub struct InspectorProgress {
 
 // ---- この中だけで使う型 ----
 
+/// 名前が使われている場所。行と文字は 0始まり
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct Place {
+    file_path: String,
+    line: u32,
+    character: u32,
+}
+
+/// ファイルの中にある関数
+struct FunctionSymbol<'a> {
+    symbol: &'a DocumentSymbol,
+    use_position: (u32, u32),
+}
+
 /// 1つのファイルの変わった行。どちらも新しいファイルの行番号 (0始まり)
 #[derive(Debug, Clone)]
 pub struct ChangedLines {
@@ -125,6 +139,8 @@ pub(crate) struct ChangedMethod {
     start_line: u32,
     end_line: u32,
     name_position: (u32, u32),
+    /// 使われている場所を聞くときに渡す位置。`memo` で包んだ関数だけ、名前の位置と違う
+    use_position: (u32, u32),
     changed_lines: Vec<u32>,
     change_type: String,
 }
@@ -500,13 +516,13 @@ impl LspState {
         Ok(calls)
     }
 
-    /// 名前が使われている場所を、(ファイルのパス、行) で集める。定義そのものは含まない。
+    /// 名前が使われている場所を集める。定義そのものは含まない。
     async fn references(
         &self,
         file_path: &str,
         line: u32,
         character: u32,
-    ) -> Result<Vec<(String, u32)>, TasukiError> {
+    ) -> Result<Vec<Place>, TasukiError> {
         let root_uri = self.root_uri.lock().clone();
         let params = json!({
             "textDocument": { "uri": path_to_uri(file_path, &root_uri) },
@@ -584,14 +600,14 @@ impl LspState {
         for &line in changed_lines.added.iter().chain(&changed_lines.deleted) {
             let innermost = functions
                 .iter()
-                .filter(|f| {
+                .filter(|FunctionSymbol { symbol: f, .. }| {
                     // 関数の先頭の行のすぐ上で消えた行は、その関数の外にある
                     let starts_before = f.start_line < line || added.contains(&line);
                     f.start_line <= line && line <= f.end_line && starts_before
                 })
-                .min_by_key(|f| f.end_line - f.start_line);
+                .min_by_key(|f| f.symbol.end_line - f.symbol.start_line);
             if let Some(function) = innermost {
-                let lines = lines_by_function.entry(function.name_position).or_default();
+                let lines = lines_by_function.entry(function.symbol.name_position).or_default();
                 if !lines.contains(&line) {
                     lines.push(line);
                 }
@@ -600,7 +616,7 @@ impl LspState {
 
         let mut result: Vec<ChangedMethod> = functions
             .iter()
-            .filter_map(|f| {
+            .filter_map(|&FunctionSymbol { symbol: f, use_position }| {
                 let lines = lines_by_function.remove(&f.name_position)?;
                 let is_new = (f.start_line..=f.end_line).all(|line| added.contains(&line));
                 Some(ChangedMethod {
@@ -609,6 +625,7 @@ impl LspState {
                     start_line: f.start_line,
                     end_line: f.end_line,
                     name_position: f.name_position,
+                    use_position,
                     changed_lines: lines,
                     change_type: if is_new { "added" } else { "modified" }.to_string(),
                 })
@@ -654,6 +671,7 @@ impl LspState {
         self.resend_opened_documents();
 
         let mut all_methods: Vec<ChangedMethod> = Vec::new();
+        let mut definitions: HashSet<Place> = HashSet::new();
 
         // 1. ファイルごとに関数の一覧を取り、変わった行を割り当てる
         for (file_path, changed_lines) in changed_files {
@@ -666,6 +684,7 @@ impl LspState {
             let methods =
                 Self::match_lines_to_symbols(file_path, changed_lines, &symbols, &arrow_functions);
             all_methods.extend(methods);
+            definitions.extend(collect_definitions(&symbols));
         }
         self.check_alive()?;
 
@@ -699,13 +718,15 @@ impl LspState {
                 .await
                 .unwrap_or(None);
 
+            let (use_line, use_character) = method.use_position;
             let references = self
-                .references(&method.file_path, name_line, name_character)
+                .references(&method.file_path, use_line, use_character)
                 .await
                 .unwrap_or_default();
-            let calls: Vec<(String, u32)> = references
+            let uses: Vec<Place> = references
                 .into_iter()
-                .filter(|(path, line)| !is_dependency_list(&read_method_code(root_path, path, *line, *line)))
+                .filter(|p| !definitions.contains(p))
+                .filter(|p| !is_dependency_list(&read_method_code(root_path, &p.file_path, p.line, p.line)))
                 .collect();
 
             inspections.push(MethodInspection {
@@ -719,7 +740,7 @@ impl LspState {
                 callers,
                 callees,
                 hover_info,
-                used_by: find_changed_users(i, &calls, &all_methods),
+                used_by: find_changed_users(i, &uses, &all_methods),
             });
 
             on_progress(i + 1, total);
@@ -1054,7 +1075,7 @@ fn symbol_kind_to_string(kind: u64) -> String {
 fn collect_functions<'a>(
     symbols: &'a [DocumentSymbol],
     arrow_functions: &HashSet<(u32, u32)>,
-) -> Vec<&'a DocumentSymbol> {
+) -> Vec<FunctionSymbol<'a>> {
     let mut result = Vec::new();
     for sym in symbols {
         let is_function = match sym.kind.as_str() {
@@ -1065,9 +1086,17 @@ fn collect_functions<'a>(
             _ => false,
         };
         if is_function {
-            result.push(sym);
+            result.push(FunctionSymbol { symbol: sym, use_position: sym.name_position });
         }
+        let start = result.len();
         result.extend(collect_functions(&sym.children, arrow_functions));
+        // `const Card = memo(function Card() {…})` の中の名前は、外からは見えない。使われるのは const のほう
+        if matches!(sym.kind.as_str(), "constant" | "variable") {
+            let same_name = |f: &&mut FunctionSymbol| f.symbol.name == sym.name;
+            if let Some(inner) = result[start..].iter_mut().next().filter(same_name) {
+                inner.use_position = sym.name_position;
+            }
+        }
     }
     result
 }
@@ -1085,6 +1114,23 @@ fn wraps_function(sym: &DocumentSymbol) -> bool {
             WRAPPERS.contains(&callee.strip_prefix("React.").unwrap_or(callee))
         })
     })
+}
+
+/// 名前を決めている場所を、入れ子の中まで集める。ここを指す参照は、使っている所ではない。
+/// typescript-language-server は、使っている所を聞かれると、同じ interface を持つほかのメソッドの定義も返す。
+fn collect_definitions(symbols: &[DocumentSymbol]) -> Vec<Place> {
+    let mut result = Vec::new();
+    for sym in symbols {
+        let (line, character) = sym.name_position;
+        // `{ save }` のように名前だけを書いたプロパティは、save を使っている所でもある
+        let name_only = (sym.start_line, sym.start_character) == sym.name_position
+            && (sym.end_line, sym.end_character) == (line, character + sym.name.encode_utf16().count() as u32);
+        if !name_only {
+            result.push(Place { file_path: sym.file_path.clone(), line, character });
+        }
+        result.extend(collect_definitions(&sym.children));
+    }
+    result
 }
 
 /// 変わった行を含む const の、名前の位置を集める。
@@ -1107,18 +1153,18 @@ fn changed_constants(symbols: &[DocumentSymbol], changed_lines: &ChangedLines) -
 /// 使っている場所を、それを含むいちばん内側の変わった関数ごとにまとめる。
 fn find_changed_users(
     target: usize,
-    references: &[(String, u32)],
+    uses: &[Place],
     methods: &[ChangedMethod],
 ) -> Vec<ChangedUse> {
     let mut lines_by_method: BTreeMap<usize, BTreeSet<u32>> = BTreeMap::new();
-    for (path, line) in references {
+    for place in uses {
         let innermost = methods
             .iter()
             .enumerate()
-            .filter(|(_, m)| &m.file_path == path && (m.start_line..=m.end_line).contains(line))
+            .filter(|(_, m)| m.file_path == place.file_path && (m.start_line..=m.end_line).contains(&place.line))
             .min_by_key(|(_, m)| m.end_line - m.start_line);
         if let Some((index, _)) = innermost {
-            lines_by_method.entry(index).or_default().insert(*line);
+            lines_by_method.entry(index).or_default().insert(place.line);
         }
     }
     // 自分の中で自分を使う (再帰) のは、つながりに数えない
@@ -1134,15 +1180,18 @@ fn is_dependency_list(line: &str) -> bool {
     line.trim_start().starts_with("}, [")
 }
 
-/// 使われている場所のうち、リポジトリの中のものを (リポジトリからのパス、行) で取り出す。
-fn parse_references(value: &Value, root_path: &str) -> Vec<(String, u32)> {
+/// 使われている場所のうち、リポジトリの中のものを取り出す。
+fn parse_references(value: &Value, root_path: &str) -> Vec<Place> {
     let locations = value.as_array().into_iter().flatten();
     locations
         .filter_map(|location| {
             let path = uri_to_path(location.get("uri")?.as_str()?);
-            let relative = path.strip_prefix(root_path)?.strip_prefix('/')?;
-            let line = location.get("range")?.get("start")?.get("line")?.as_u64()?;
-            Some((relative.to_string(), line as u32))
+            let start = location.get("range")?.get("start")?;
+            Some(Place {
+                file_path: path.strip_prefix(root_path)?.strip_prefix('/')?.to_string(),
+                line: start.get("line")?.as_u64()? as u32,
+                character: start.get("character")?.as_u64()? as u32,
+            })
         })
         .collect()
 }
@@ -1342,14 +1391,31 @@ mod tests {
 
     /// どのファイルにも関数 `a` (0〜3行目) と `b` (5〜8行目) があり、`b` が `a` を使っている、と答えるサーバー
     fn two_functions_server(command: &'static str, file_path: &str) -> LspState {
+        let symbols = [function_symbol("a", 0, 3), function_symbol("b", 5, 8)].join(",");
+        let used = format!("*textDocument/references*) result='[{}]' ;;", location(file_path, 6));
+        answering_server(command, &symbols, &used)
+    }
+
+    fn function_symbol(name: &str, start: u32, end: u32) -> String {
+        let range = json!({ "start": { "line": start, "character": 0 }, "end": { "line": end, "character": 1 } });
+        json!({ "name": name, "kind": 12, "range": range }).to_string()
+    }
+
+    fn location(file_path: &str, line: u32) -> String {
+        let start = json!({ "line": line, "character": 0 });
+        json!({ "uri": format!("file:///repo/{file_path}"), "range": { "start": start } }).to_string()
+    }
+
+    /// 関数の一覧と、使われている場所を聞かれたときだけ答えるサーバー。
+    /// `references` には、シェルの case の形で答えを書く
+    fn answering_server(command: &'static str, symbols: &str, references: &str) -> LspState {
         let script = send_status(true) + r#"
-            function_at() { echo '{"name":"'$1'","kind":12,"range":{"start":{"line":'$2',"character":0},"end":{"line":'$3',"character":1}}}'; }
             while read -r name length; do
                 read -r blank
                 body=$(dd bs=1 count="${length%?}" 2>/dev/null)
                 case "$body" in
-                    *textDocument/documentSymbol*) result="[$(function_at a 0 3),$(function_at b 5 8)]" ;;
-                    *textDocument/references*) result='[{"uri":"file:///repo/FILE","range":{"start":{"line":6,"character":0}}}]' ;;
+                    *textDocument/documentSymbol*) result='[SYMBOLS]' ;;
+                    REFERENCES
                     *'"id":'*) result=null ;;
                     *) continue ;;
                 esac
@@ -1357,7 +1423,7 @@ mod tests {
                 reply="{\"jsonrpc\":\"2.0\",\"id\":${id%%,*},\"result\":$result}"
                 printf 'Content-Length: %d\r\n\r\n%s' "${#reply}" "$reply"
             done"#;
-        fake_server_as(command, &script.replace("FILE", file_path))
+        fake_server_as(command, &script.replace("SYMBOLS", symbols).replace("REFERENCES", references))
     }
 
     fn servers(list: Vec<LspState>) -> LspServers {
@@ -1471,6 +1537,45 @@ mod tests {
         );
         assert_eq!(progress.lock().last(), Some(&(4, 4)));
         servers.stop();
+    }
+
+    /// `src/app.ts` を調べ、使っている側を「使われている側 < 使っている側」で返す
+    async fn direct_links(symbols: &str, references: &str) -> Vec<String> {
+        let servers = servers(vec![answering_server("typescript-language-server", symbols, references)]);
+        let result = soon(servers.analyze_diff(changed_in(&["src/app.ts"]), "/repo", |_, _| {})).await;
+        servers.stop();
+        let users = |m: &MethodInspection| -> Vec<_> {
+            m.used_by.iter().map(|user| format!("{} < {}", m.name, result.methods[user.method_index].name)).collect()
+        };
+        result.methods.iter().flat_map(users).collect()
+    }
+
+    #[tokio::test]
+    async fn 変わった関数の中にある_同じ名前のメソッドの定義は_使っている所に数えない() {
+        // b の 7 行目に、変わっていない同じ名前のメソッド a の定義がある
+        let mut b: Value = serde_json::from_str(&function_symbol("b", 5, 8)).unwrap();
+        b["children"] = json!([serde_json::from_str::<Value>(&function_symbol("a", 7, 8)).unwrap()]);
+        let symbols = format!("{},{b}", function_symbol("a", 0, 3));
+        let answer = |line| format!("*textDocument/references*) result='[{}]' ;;", location("src/app.ts", line));
+
+        assert!(direct_links(&symbols, &answer(7)).await.is_empty());
+        assert_eq!(direct_links(&symbols, &answer(6)).await, ["a < b"]);
+    }
+
+    #[tokio::test]
+    async fn memo_で包んだ関数も_使っている所が分かる() {
+        // const a = memo(function a() {…}) の、中の名前 (15 文字目) では、何も返ってこない
+        let inner = json!({ "start": { "line": 0, "character": 15 }, "end": { "line": 3, "character": 1 } });
+        let mut a: Value = serde_json::from_str(&function_symbol("a", 0, 3)).unwrap();
+        a["kind"] = json!(14);
+        a["children"] = json!([{ "name": "a", "kind": 12, "range": inner }]);
+        let symbols = format!("{a},{}", function_symbol("b", 5, 8));
+        let references = format!(
+            "*textDocument/references*'\"character\":15'*) result='[]' ;;
+            *textDocument/references*) result='[{}]' ;;",
+            location("src/app.ts", 6)
+        );
+        assert_eq!(direct_links(&symbols, &references).await, ["a < b"]);
     }
 
     #[tokio::test]
@@ -1666,25 +1771,59 @@ mod tests {
             start_line,
             end_line,
             name_position: (start_line, 6),
+            use_position: (start_line, 6),
             changed_lines: vec![],
             change_type: "modified".to_string(),
         }
     }
 
+    fn place(file_path: &str, line: u32, character: u32) -> Place {
+        Place { file_path: file_path.to_string(), line, character }
+    }
+
     #[test]
     fn 使っている場所を_いちばん内側の変わった関数ごとにまとめる() {
         let methods = [method("panel.tsx", 0, 50), method("panel.tsx", 10, 20), method("gate.ts", 0, 9)];
-        let used = |line| ("panel.tsx".to_string(), line);
-        let references = [used(15), used(12), used(12), used(40), ("other.ts".to_string(), 3), ("gate.ts".to_string(), 5)];
+        let used = |line| place("panel.tsx", line, 8);
+        let uses = [used(15), used(12), used(12), used(40), place("other.ts", 3, 8), place("gate.ts", 5, 8)];
 
         // other.ts の関数は変わっておらず、gate.ts の5行目は自分の中なので、どちらも出ない
         assert_eq!(
-            find_changed_users(2, &references, &methods),
+            find_changed_users(2, &uses, &methods),
             [
                 ChangedUse { method_index: 0, lines: vec![40] },
                 ChangedUse { method_index: 1, lines: vec![12, 15] },
             ]
         );
+    }
+
+    #[test]
+    fn 名前を決めている場所を集める() {
+        // const store = {
+        //   save() {},
+        //   close,      ← 外の close を使っている所でもある
+        // };
+        let mut close = symbol("close", "kind_7", 2, 2, vec![]);
+        (close.start_character, close.end_character, close.name_position) = (2, 7, (2, 2));
+        let store = symbol("store", "constant", 0, 3, vec![symbol("save", "method", 1, 1, vec![]), close]);
+        assert_eq!(collect_definitions(&[store]), [place("src/app.tsx", 0, 6), place("src/app.tsx", 1, 6)]);
+    }
+
+    #[test]
+    fn memo_で包んだ関数は_外の_const_の位置で_使われている場所を聞く() {
+        let wrapped = |outer: &str| {
+            let mut inner = symbol("Card", "function", 0, 9, vec![symbol("save", "function", 2, 4, vec![])]);
+            inner.name_position = (0, 27);
+            vec![symbol(outer, "constant", 0, 9, vec![inner])]
+        };
+        let positions = |symbols: Vec<DocumentSymbol>| -> Vec<_> {
+            let functions = collect_functions(&symbols, &HashSet::new());
+            functions.iter().map(|f| (f.symbol.name.clone(), f.symbol.name_position, f.use_position)).collect()
+        };
+        let save = ("save".to_string(), (2, 6), (2, 6));
+        assert_eq!(positions(wrapped("Card")), [("Card".to_string(), (0, 27), (0, 6)), save.clone()]);
+        // `const timer = setTimeout(function Card() {…})` の timer は、関数の別名ではない
+        assert_eq!(positions(wrapped("timer")), [("Card".to_string(), (0, 27), (0, 27)), save]);
     }
 
     #[test]
@@ -1700,7 +1839,7 @@ mod tests {
             at("file:///repo/src/%5Bid%5D/page.tsx", 7),
             at("file:///repo-old/src/app.ts", 1),
         ]);
-        assert_eq!(parse_references(&response, "/repo"), [("src/[id]/page.tsx".to_string(), 7)]);
+        assert_eq!(parse_references(&response, "/repo"), [place("src/[id]/page.tsx", 7, 2)]);
     }
 
     #[test]
@@ -1715,7 +1854,7 @@ mod tests {
             symbol("constructor", "constructor", 2, 5, vec![]),
             symbol("save", "method", 7, 15, vec![]),
         ])];
-        let names: Vec<_> = collect_functions(&class, &HashSet::new()).iter().map(|f| f.name.as_str()).collect();
+        let names: Vec<_> = collect_functions(&class, &HashSet::new()).iter().map(|f| f.symbol.name.as_str()).collect();
         assert_eq!(names, ["constructor", "save"]);
     }
 }
