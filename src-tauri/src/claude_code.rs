@@ -77,6 +77,9 @@ mod tests {
         shell.args(["--norc", "--noprofile", "-i"]);
         shell.env("PATH", format!("{}:/usr/bin:/bin", dir.path().display()));
         let mut child = pty.slave.spawn_command(shell).unwrap();
+        // Mac のシェルは、出力が読まれるまで次の入力を待たせることがあるので、読み捨てる
+        let mut screen = pty.master.try_clone_reader().unwrap();
+        std::thread::spawn(move || std::io::copy(&mut screen, &mut std::io::sink()));
         let mut keyboard = pty.master.take_writer().unwrap();
         let mut type_and_expect = |keys: &str, found: bool| {
             keyboard.write_all(keys.as_bytes()).unwrap();
