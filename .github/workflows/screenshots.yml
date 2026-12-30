@@ -82,6 +82,15 @@ jobs:
           }
           collect before 1 直す前
           collect after 2 直したあと
+      # Claude の環境からは artifact も PR の写真も開けないので、ログからも取り出せるようにする
+      - name: Print shots
+        run: |
+          shopt -s nullglob
+          for file in shots/*.png; do
+            echo "::group::$file"
+            base64 -w 4000 "$file" | sed "s|^|SHOT $(basename "$file") |"
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
