@@ -57,16 +57,7 @@
               "old_lineno": null,
               "new_lineno": 1,
               "content": "// 新しいファイル\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -0,0 +1,2 @@",
-          "old_start": 0,
-          "old_lines": 0,
-          "new_start": 1,
-          "new_lines": 2,
-          "lines": [
+            },
             {
               "origin": "+",
               "old_lineno": null,
@@ -104,106 +95,43 @@
               "old_lineno": 1,
               "new_lineno": 1,
               "content": "const value1 = 1;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 2,
               "new_lineno": 2,
               "content": "const value2 = 2;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": "-",
               "old_lineno": 3,
               "new_lineno": null,
               "content": "const value3 = 3;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": "+",
               "old_lineno": null,
               "new_lineno": 3,
               "content": "const value3 = 300;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": "+",
               "old_lineno": null,
               "new_lineno": 4,
               "content": "const added = 1;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 4,
               "new_lineno": 5,
               "content": "const value4 = 4;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 5,
               "new_lineno": 6,
               "content": "const value5 = 5;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -1,6 +1,7 @@",
-          "old_start": 1,
-          "old_lines": 6,
-          "new_start": 1,
-          "new_lines": 7,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 6,
@@ -224,91 +152,37 @@
               "old_lineno": 14,
               "new_lineno": 15,
               "content": "const value14 = 14;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
-          "old_start": 14,
-          "old_lines": 7,
-          "new_start": 15,
-          "new_lines": 6,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 15,
               "new_lineno": 16,
               "content": "const value15 = 15;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
-          "old_start": 14,
-          "old_lines": 7,
-          "new_start": 15,
-          "new_lines": 6,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 16,
               "new_lineno": 17,
               "content": "const value16 = 16;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
-          "old_start": 14,
-          "old_lines": 7,
-          "new_start": 15,
-          "new_lines": 6,
-          "lines": [
+            },
             {
               "origin": "-",
               "old_lineno": 17,
               "new_lineno": null,
               "content": "const value17 = 17;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
-          "old_start": 14,
-          "old_lines": 7,
-          "new_start": 15,
-          "new_lines": 6,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 18,
               "new_lineno": 18,
               "content": "const value18 = 18;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
-          "old_start": 14,
-          "old_lines": 7,
-          "new_start": 15,
-          "new_lines": 6,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 19,
               "new_lineno": 19,
               "content": "const value19 = 19;\n"
-            }
-          ]
-        },
-        {
-          "header": "@@ -14,7 +15,6 @@ const value13 = 13;",
-          "old_start": 14,
-          "old_lines": 7,
-          "new_start": 15,
-          "new_lines": 6,
-          "lines": [
+            },
             {
               "origin": " ",
               "old_lineno": 20,
