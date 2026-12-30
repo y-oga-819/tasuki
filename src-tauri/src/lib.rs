@@ -1,3 +1,4 @@
+mod claude_code;
 pub mod commands;
 pub mod error;
 pub mod git;
@@ -78,6 +79,7 @@ pub fn run() {
             commands::open_in_zed,
             commands::spawn_terminal,
             commands::write_terminal,
+            commands::write_to_claude_code,
             commands::resize_terminal,
             commands::kill_terminal,
             commands::is_terminal_alive,
