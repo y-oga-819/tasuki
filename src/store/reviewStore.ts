@@ -6,9 +6,15 @@ import type {
   GateStatus,
   ReviewStatus,
 } from "../types";
+import type { SendResult } from "../utils/claude-code-input";
 
 /** 毎回新しい配列を作って描き直しが起きないように、空の配列を使い回す */
 const EMPTY_THREADS: ReviewThread[] = [];
+
+export interface Undelivered {
+  message: string;
+  reason: Exclude<SendResult, "sent">;
+}
 
 interface ReviewState {
   // レビューのスレッド(ファイルのパスごと)
@@ -44,6 +50,9 @@ interface ReviewState {
   // レビューの状態
   status: ReviewStatus;
   setStatus: (status: ReviewStatus) => void;
+  /** Claude Code に送れなかった判定。判定を変えるか、送れると消える */
+  undelivered: Undelivered | null;
+  setUndelivered: (undelivered: Undelivered | null) => void;
 
   // コミットゲート
   gateStatus: GateStatus;
@@ -217,12 +226,15 @@ export const useReviewStore = create<ReviewState>((set, get) => ({
       threads: threadsToMap(state.getAllThreads().filter((t) => !t.resolved)),
       docComments: state.docComments.filter((c) => !c.resolved),
       status: "reviewing",
+      undelivered: null,
       gateStatus: "none",
     })),
 
   // レビューの状態
   status: "reviewing",
-  setStatus: (status) => set({ status }),
+  setStatus: (status) => set((state) => (state.status === status ? state : { status, undelivered: null })),
+  undelivered: null,
+  setUndelivered: (undelivered) => set({ undelivered }),
 
   // コミットゲート
   gateStatus: "none",

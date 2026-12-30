@@ -24,6 +24,8 @@ export async function fakeTauri(page: Page, options: { clipboard?: string } = {}
       (cmd: string, args: unknown) => {
         w.__tauriCalls.push({ cmd, args });
         if (cmd === "write_terminal") return w.__writing;
+        if (cmd === "write_to_claude_code") return w.__claudeCodeRunning ?? false;
+        if (cmd === "write_commit_gate") return "/repo/.git/tasuki/review.json";
         if (cmd === "plugin:clipboard-manager|read_text") return clipboard;
         if (cmd === "get_diff") {
           return { files: [], stats: { files_changed: 0, additions: 0, deletions: 0 } };
@@ -42,6 +44,12 @@ export async function emitFromRust(page: Page, event: string, payload?: unknown)
     (args) => (window as any).__TAURI_INTERNALS__.invoke("plugin:event|emit", args),
     { event, payload },
   );
+}
+
+/** ターミナルで Claude Code が動いていることにする */
+export async function startClaudeCode(page: Page): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await page.evaluate(() => ((window as any).__claudeCodeRunning = true));
 }
 
 /** これからのターミナルへの書き込みを、返した関数を呼ぶまで終わらせない */
