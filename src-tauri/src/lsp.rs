@@ -110,6 +110,14 @@ pub struct ChangedLines {
     pub deleted: Vec<u32>,
 }
 
+/// LSPサーバーに渡した、ファイルの中身
+#[derive(Debug, Default)]
+struct SentDocument {
+    /// 渡した回数
+    version: i64,
+    text: String,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ChangedMethod {
     name: String,
@@ -231,8 +239,8 @@ pub struct LspState {
     pending: Arc<Mutex<HashMap<i64, oneshot::Sender<Value>>>>,
     next_id: Mutex<i64>,
     root_uri: Mutex<String>,
-    /// LSPサーバーに中身を渡したファイルの URI と、渡した回数
-    opened_files: Mutex<HashMap<String, i64>>,
+    /// LSPサーバーに中身を渡したファイル。URI ごとに持つ
+    opened_files: Mutex<HashMap<String, SentDocument>>,
     /// 呼び出し元と呼び出し先として画面に渡したファイル。
     /// ライブラリの定義など、リポジトリの外にあっても画面で開ける
     shown_files: Mutex<HashSet<String>>,
@@ -853,7 +861,7 @@ impl LspState {
         }
     }
 
-    /// 前に渡したファイルの、今の中身を渡し直す。
+    /// 前に渡したファイルのうち、中身が変わったものを渡し直す。
     /// LSPサーバーは、一度渡されたファイルを、ディスクから読み直さない。
     fn resend_opened_documents(&self) {
         let uris: Vec<String> = self.opened_files.lock().keys().cloned().collect();
@@ -863,14 +871,19 @@ impl LspState {
     }
 
     /// ファイルの今の中身を、LSPサーバーに渡す。消えたファイルは空として渡す。
+    /// 前に渡した中身と同じなら渡さない。渡すと、サーバーは変わっていないファイルも読み直す。
     fn send_document(&self, uri: &str) {
         let path = uri.strip_prefix("file://").unwrap_or(uri);
         let text = std::fs::read_to_string(path).unwrap_or_default();
         let version = {
             let mut opened = self.opened_files.lock();
-            let version = opened.entry(uri.to_string()).or_insert(0);
-            *version += 1;
-            *version
+            let sent = opened.entry(uri.to_string()).or_default();
+            if sent.version > 0 && sent.text == text {
+                return;
+            }
+            sent.version += 1;
+            sent.text.clone_from(&text);
+            sent.version
         };
 
         if version == 1 {
@@ -1526,18 +1539,21 @@ mod tests {
     }
 
     #[test]
-    fn 前に渡したファイルは_今の中身を渡し直す() {
+    fn 前に渡したファイルは_中身が変わったときだけ渡し直す() {
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("app.ts");
         let uri = format!("file://{}", path.display());
         let (state, mut sent) = echo_server();
 
-        std::fs::write(&path, "直す前").unwrap();
+        // 空のファイルも、最初の 1 回は渡す
+        std::fs::write(&path, "").unwrap();
         state.send_document(&uri);
         let first = read_lsp_message(&mut sent).unwrap().unwrap();
         assert_eq!(first["method"], "textDocument/didOpen");
-        assert_eq!(first["params"]["textDocument"]["text"], "直す前");
+        assert_eq!(first["params"]["textDocument"]["text"], "");
 
+        // 中身が同じなら、何も渡さない。次に届くのは、直したあとの中身になる
+        state.resend_opened_documents();
         std::fs::write(&path, "直したあと").unwrap();
         state.resend_opened_documents();
         let second = read_lsp_message(&mut sent).unwrap().unwrap();
