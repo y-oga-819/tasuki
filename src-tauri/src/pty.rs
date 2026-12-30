@@ -4,6 +4,7 @@ use std::io::{Read, Write};
 use std::thread::JoinHandle;
 use tauri::{AppHandle, Emitter};
 
+use crate::claude_code;
 use crate::error::TasukiError;
 
 /// 何回かに分けて届く出力を、文字の途中で切らずに文字列にする。
@@ -159,6 +160,21 @@ impl PtyState {
         } else {
             Err(TasukiError::Pty("No active PTY session".to_string()))
         }
+    }
+
+    /// Claude Code がキー入力を受け取っているときだけ書き込む。書き込んだら true を返す。
+    pub fn write_to_claude_code(&self, data: &str) -> Result<bool, TasukiError> {
+        let guard = self.master.lock();
+        let Some(master) = guard.as_deref() else {
+            return Ok(false);
+        };
+        let group = claude_code::foreground_group(master);
+        // 調べている間に終わることがあるので、書き込む直前に、手前が替わっていないかをもう一度見る
+        if group.is_none() || master.process_group_leader() != group {
+            return Ok(false);
+        }
+        self.write(data)?;
+        Ok(true)
     }
 
     /// Resize the PTY.
