@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/setup";
-import { callsTo, emitFromRust, fakeTauri, holdTerminalWrites } from "../fixtures/fake-tauri";
+import { callsTo, emitFromRust, fakeTauri, holdTerminalWrites, startClaudeCode } from "../fixtures/fake-tauri";
 
 /** シェルに送った文字を、順に返す */
 const sent = async (page: Page) =>
@@ -75,5 +75,62 @@ test.describe("UX8: ターミナル", () => {
     // 新しいシェルには、打った文字が届く
     await page.keyboard.press("b");
     await expect.poll(() => sent(page)).toContain("b");
+  });
+});
+
+test.describe("UX8: 判定を、ターミナルの Claude Code に送る", () => {
+  const MESSAGE = "approveです。コミットしてください。";
+  const PASTED = `\x1b[200~${MESSAGE}\x1b[201~`;
+
+  /** Claude Code に送った文字を、順に返す */
+  const sentToClaudeCode = async (page: Page) =>
+    (await callsTo<{ data: string }>(page, "write_to_claude_code")).map(({ data }) => data);
+
+  /** Claude Code の入力欄に text が入った画面にする */
+  const showInput = (page: Page, text: string) => emitFromRust(page, "pty-data", `\x1b[2J\x1b[H❯ ${text}`);
+
+  test.beforeEach(async ({ page }) => {
+    await fakeTauri(page);
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Terminal" }).click();
+    await expect.poll(async () => (await callsTo(page, "spawn_terminal")).length).toBe(1);
+    await page.getByRole("tab", { name: "Review" }).click();
+  });
+
+  test("承認すると、文と Enter を送り、Terminal を開く", async ({ page }) => {
+    await startClaudeCode(page);
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect.poll(() => sentToClaudeCode(page)).toEqual([PASTED]);
+
+    await showInput(page, MESSAGE);
+    await expect(page.getByRole("tab", { name: "Terminal" })).toHaveAttribute("aria-selected", "true");
+    expect(await sentToClaudeCode(page)).toEqual([PASTED, "\r"]);
+  });
+
+  test("Claude Code が動いていなければ知らせ、動かしたあとに送り直せる", async ({ page }) => {
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Start Claude Code in Terminal");
+
+    await startClaudeCode(page);
+    await page.getByRole("button", { name: "Send again" }).click();
+    await expect.poll(() => sentToClaudeCode(page)).toEqual([PASTED, PASTED]);
+    await showInput(page, MESSAGE);
+    await expect(page.getByRole("tab", { name: "Terminal" })).toHaveAttribute("aria-selected", "true");
+
+    await page.getByRole("tab", { name: "Review" }).click();
+    await expect(page.getByText("Gate: Approved")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("書きかけの文があれば、Enter を押さずに知らせる", async ({ page }) => {
+    await startClaudeCode(page);
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect.poll(() => sentToClaudeCode(page)).toEqual([PASTED]);
+    await showInput(page, `あと、${MESSAGE}`);
+
+    await expect(page.getByRole("alert")).toContainText("Claude Code has other input open");
+    expect(await sentToClaudeCode(page)).toEqual([PASTED]);
+    await page.getByRole("button", { name: "Open Terminal" }).click();
+    await expect(page.getByRole("tab", { name: "Terminal" })).toHaveAttribute("aria-selected", "true");
   });
 });

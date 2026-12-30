@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDiffStore } from "../store/diffStore";
-import { useReviewStore } from "../store/reviewStore";
+import { useReviewStore, type Undelivered } from "../store/reviewStore";
+import { useUiStore } from "../store/uiStore";
 import { formatReviewPrompt, formatSingleComment } from "../utils/format-review";
 import { formatLineRef } from "../utils/diff-utils";
-import { copyToClipboard, sendToClaudeCode, exitApp } from "../utils/tauri-api";
+import { copyToClipboard } from "../utils/tauri-api";
 import * as api from "../utils/tauri-api";
 import { withdrawApproval, writeReview } from "../utils/review-file";
 import { shownContents } from "../utils/shown-contents";
 import type { ReviewThread, DocComment } from "../types";
 import { CodeSnippet } from "./CodeSnippet";
+import { useTerminalManager } from "./TerminalManagerContext";
 import s from "./ReviewPanel.module.css";
 
 // --- 未解決のスレッドのカード ---
@@ -241,6 +243,28 @@ const DocCommentItem: React.FC<{
   );
 };
 
+// --- 判定を Claude Code に送れなかったときの知らせ ---
+
+const UndeliveredNotice: React.FC<{
+  reason: Undelivered["reason"];
+  onResend: () => void;
+  onOpenTerminal: () => void;
+}> = ({ reason, onResend, onOpenTerminal }) => (
+  <div className={s.undelivered} role="alert">
+    {reason === "not-running" ? (
+      <>
+        <span>Saved, but not sent. Start Claude Code in Terminal, then send it again.</span>
+        <button className="btn btn-xs" onClick={onResend}>Send again</button>
+      </>
+    ) : (
+      <>
+        <span>Saved, but not sent. Claude Code has other input open in Terminal.</span>
+        <button className="btn btn-xs" onClick={onOpenTerminal}>Open Terminal</button>
+      </>
+    )}
+  </div>
+);
+
 // --- ReviewPanel 本体 ---
 
 export const ReviewPanel: React.FC = () => {
@@ -257,7 +281,11 @@ export const ReviewPanel: React.FC = () => {
     threads,
     resolveFiles,
     reopenLastResolved,
+    undelivered,
+    setUndelivered,
   } = useReviewStore();
+  const setRightPaneMode = useUiStore((state) => state.setRightPaneMode);
+  const terminal = useTerminalManager();
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- threads が変わったら計算し直す
   const allThreads = useMemo(() => getAllThreads(), [threads, getAllThreads]);
@@ -272,8 +300,7 @@ export const ReviewPanel: React.FC = () => {
     [allThreads],
   );
 
-  const [approveLabel, setApproveLabel] = useState("Approve");
-  const [rejectLabel, setRejectLabel] = useState("Reject");
+  const [sending, setSending] = useState(false);
 
   const totalCount = allThreads.length + docComments.length;
 
@@ -320,24 +347,20 @@ export const ReviewPanel: React.FC = () => {
     [setGateStatus, resolveFiles],
   );
 
+  /** 判定を Claude Code に送る。送れたら、続きが見えるように Terminal を開く */
   const notifyClaudeCode = useCallback(
-    async (message: string, setLabel: (l: string) => void, defaultLabel: string) => {
-      try {
-        const sent = await sendToClaudeCode(message);
-        if (sent) {
-          setLabel("Sent!");
-          setTimeout(exitApp, 500);
-        } else {
-          setLabel("cmux not connected");
-          setTimeout(() => setLabel(defaultLabel), 2000);
-        }
-      } catch (err) {
-        console.error("Failed to send to Claude Code:", err);
-        setLabel("Send failed");
-        setTimeout(() => setLabel(defaultLabel), 2000);
+    async (message: string) => {
+      setSending(true);
+      const result = await terminal.sendToClaudeCode(message).catch(() => "not-running" as const);
+      setSending(false);
+      if (result === "sent") {
+        setUndelivered(null);
+        setRightPaneMode("terminal");
+      } else {
+        setUndelivered({ message, reason: result });
       }
     },
-    [],
+    [terminal, setUndelivered, setRightPaneMode],
   );
 
   const handleApprove = useCallback(async () => {
@@ -352,7 +375,7 @@ export const ReviewPanel: React.FC = () => {
       const gatePath = await writeGate("approved");
       if (!gatePath) return;
       setStatus("approved");
-      await notifyClaudeCode("approveです。コミットしてください。", setApproveLabel, "Approve");
+      await notifyClaudeCode("approveです。コミットしてください。");
     }
   }, [status, setStatus, writeGate, setGateStatus, notifyClaudeCode, reopenLastResolved]);
 
@@ -365,7 +388,7 @@ export const ReviewPanel: React.FC = () => {
       if (!gatePath) return;
       setStatus("rejected");
       const msg = `rejectされました。${gatePath} のレビューコメントを確認して修正してください。質問があれば /tasuki-comment で返信できます。`;
-      await notifyClaudeCode(msg, setRejectLabel, "Reject");
+      await notifyClaudeCode(msg);
     }
   }, [status, setStatus, writeGate, setGateStatus, notifyClaudeCode]);
 
@@ -449,6 +472,14 @@ export const ReviewPanel: React.FC = () => {
         </details>
       )}
 
+      {undelivered && !sending && (
+        <UndeliveredNotice
+          reason={undelivered.reason}
+          onResend={() => notifyClaudeCode(undelivered.message)}
+          onOpenTerminal={() => setRightPaneMode("terminal")}
+        />
+      )}
+
       {/* 承認と差し戻しの欄 */}
       <div className={s.verdict}>
         <div className={s.verdictInfo}>
@@ -469,15 +500,17 @@ export const ReviewPanel: React.FC = () => {
           <button
             className={`btn ${s.verdictBtn} ${status === "approved" ? s.verdictBtnActive : ""}`}
             onClick={handleApprove}
+            disabled={sending}
             title="Approve the shown files and resolve their comments"
           >
-            {approveLabel}
+            Approve
           </button>
           <button
             className={`btn ${s.verdictBtn} ${status === "rejected" ? s.verdictBtnRejectActive : ""}`}
             onClick={handleReject}
+            disabled={sending}
           >
-            {rejectLabel}
+            Reject
           </button>
         </div>
       </div>
