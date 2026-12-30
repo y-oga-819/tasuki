@@ -93,14 +93,6 @@ function mockInvoke<T>(cmd: string, args?: Record<string, unknown>): T {
     case "update_approvals":
       return undefined as T;
 
-    // Claude Code への送信(ブラウザでは何もしない)
-    case "send_to_claude_code":
-      console.log("[mock] sendToClaudeCode", args);
-      return false as T;
-    case "exit_app":
-      console.log("[mock] exitApp");
-      return undefined as T;
-
     // LSPサーバーと Inspector
     case "lsp_start":
     case "lsp_stop":
@@ -277,16 +269,6 @@ export async function updateApprovals(
   approved: boolean,
 ): Promise<void> {
   return invoke<void>("update_approvals", { shown, approved });
-}
-
-// ---- Claude Code への送信 ----
-
-export async function sendToClaudeCode(message: string): Promise<boolean> {
-  return invoke<boolean>("send_to_claude_code", { message });
-}
-
-export async function exitApp(): Promise<void> {
-  return invoke<void>("exit_app");
 }
 
 // ---- リポジトリの外の文書 ----

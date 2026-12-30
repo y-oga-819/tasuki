@@ -60,7 +60,7 @@ tasuki
 | **Approve** | いつでも可能 | 画面に出ているファイルを承認し、残っているコメントを解決にする。承認した中身は、コミットできる |
 | **Reject** | いつでも可能 | コミットを止め、コメントをファイルに書き出す |
 
-[cmux](https://github.com/manaflow-ai/cmux)で、Claude Codeが動いているペインから起動したときは、結果がClaude Codeに送られ、Tasukiが閉じます。
+右側の **Terminal** でClaude Codeを動かしておくと、結果がClaude Codeに送られ、Terminalに切り替わります。
 
 コミットを止めるには、hookを入れておきます。方法は[README](https://github.com/y-oga-819/tasuki#コミットゲート)にあります。
 
