@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
-import { test, expect, waitForAppReady, selectDocumentFromSidebar } from "../fixtures/setup";
+import { test, expect, waitForAppReady, expandSidebarSection, selectDocumentFromSidebar } from "../fixtures/setup";
 
 /** .html の設計書の中身を `html` にして開く */
 async function openHtmlDocument(page: Page, html: string) {
-  await page.getByRole("heading", { level: 3 }).filter({ hasText: "Design Docs" }).click();
+  await expandSidebarSection(page, "Design Docs");
   await page.locator("li.file-item").filter({ hasText: "0007_html-view-mode.html" }).click();
   const frame = page.frameLocator('iframe[title*="0007_html-view-mode.html"]');
   await expect(frame.getByRole("heading", { level: 1 })).toContainText("HTML View Mode");
