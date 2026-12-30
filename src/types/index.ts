@@ -255,6 +255,10 @@ export interface MethodInspectionResult {
   hover_info: string | null;
   /** この関数を使っている、変わった関数 */
   used_by: ChangedUse[];
+  /** 変わっていない関数を間にはさんで、この関数を使っている、変わった関数 */
+  used_indirectly_by: IndirectUse[];
+  /** 使っている所が多すぎて、間接のつながりを途中で調べるのをやめたか */
+  has_unchecked_users: boolean;
 }
 
 /** 差分を調べた結果 */
@@ -270,6 +274,23 @@ export interface ChangedUse {
   method_index: number;
   /** 使っている行 (0始まり) */
   lines: number[];
+}
+
+/** 変わった関数が、変わっていない関数を間にはさんで、別の変わった関数を使っている所 */
+export interface IndirectUse {
+  /** 使っている側が、解析結果の何番目か */
+  method_index: number;
+  /** 間にある関数。使っている側に近い順 */
+  between: FunctionBetween[];
+}
+
+/** 変わった関数の間にある、変わっていない関数 */
+export interface FunctionBetween {
+  name: string;
+  file_path: string;
+  /** 関数の名前がある位置 (0始まり) */
+  line: number;
+  character: number;
 }
 
 /** 調べている途中の、進み具合 */

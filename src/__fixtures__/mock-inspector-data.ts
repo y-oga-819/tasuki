@@ -282,6 +282,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     callees: [],
     hover_info: "function DiffViewer(): JSX.Element",
     used_by: [],
+    used_indirectly_by: [],
+    has_unchecked_users: false,
   },
   {
     name: "handleLineSelect",
@@ -310,6 +312,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     hover_info: "const handleLineSelect: (file: string, line: number) => void",
     // DiffViewer が FileSection に渡している
     used_by: [{ method_index: 0, lines: [37] }],
+    used_indirectly_by: [],
+    has_unchecked_users: false,
   },
   {
     name: "handleCommentSubmit",
@@ -349,6 +353,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     hover_info: "const handleCommentSubmit: (body: string) => void",
     // DiffViewer が CommentForm に渡している
     used_by: [{ method_index: 0, lines: [41] }],
+    used_indirectly_by: [],
+    has_unchecked_users: false,
   },
   {
     name: "handleCopyComment",
@@ -386,6 +392,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     ],
     hover_info: "const handleCopyComment: (comment: ReviewComment) => Promise<void>",
     used_by: [],
+    used_indirectly_by: [],
+    has_unchecked_users: false,
   },
   {
     name: "formatLineRange",
@@ -404,6 +412,8 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     hover_info: "function formatLineRange(start: number, end: number): string",
     // handleCommentSubmit の中で使っている
     used_by: [{ method_index: 2, lines: [19] }],
+    used_indirectly_by: [],
+    has_unchecked_users: false,
   },
   {
     name: "formatFilePath",
@@ -420,5 +430,13 @@ export const mockInspectorResults: MethodInspectionResult[] = [
     callees: [],
     hover_info: "function formatFilePath(path: string): string",
     used_by: [],
+    // DiffViewer が使う FileSection の中で使っている。FileSection は変わっていない
+    used_indirectly_by: [
+      {
+        method_index: 0,
+        between: [{ name: "FileSection", file_path: "src/components/FileSection.tsx", line: 5, character: 16 }],
+      },
+    ],
+    has_unchecked_users: false,
   },
 ];

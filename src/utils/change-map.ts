@@ -1,3 +1,5 @@
+import type { FunctionBetween, MethodInspectionResult } from "../types";
+
 /** 全体像の図に並べる関数。users は、この関数を使っている関数の番号 */
 export interface MapNode {
   name: string;
@@ -43,6 +45,51 @@ interface Slot {
   center: number;
   above: Slot[];
   below: Slot[];
+}
+
+/** 間にはさむ、変わっていない関数の数の上限。Rust の MAX_BETWEEN (lsp/trace.rs) と同じ値 */
+export const MAX_BETWEEN = 2;
+
+/**
+ * 図に並べるものを作る。変わった関数の後ろに、間の関数を表す印 (「+2」など) を足す。
+ * 同じ関数をはさむ線は、1つの印に集める。関数ごとに引くと、線が掛け算で増えて読めなくなる。
+ */
+export function mapNodes(
+  methods: Pick<MethodInspectionResult, "name" | "used_by" | "used_indirectly_by">[],
+): { nodes: MapNode[]; between: FunctionBetween[][] } {
+  const nodes: MapNode[] = methods.map(({ name, used_by }) => ({
+    name,
+    users: used_by.map((use) => use.method_index),
+  }));
+  const between: FunctionBetween[][] = [];
+  const markOf = new Map<string, number>();
+  methods.forEach(({ used_indirectly_by }, used) => {
+    for (const use of used_indirectly_by) {
+      const key = JSON.stringify(use.between);
+      let mark = markOf.get(key);
+      if (mark === undefined) {
+        mark = nodes.push({ name: `+${use.between.length}`, users: [] }) - 1;
+        markOf.set(key, mark);
+        between.push(use.between);
+      }
+      if (!nodes[mark].users.includes(use.method_index)) nodes[mark].users.push(use.method_index);
+      if (!nodes[used].users.includes(mark)) nodes[used].users.push(mark);
+    }
+  });
+  return { nodes, between };
+}
+
+/** 選んだ関数につながる線。間の関数の印 (番号が methodCount 以上) を通る線は、その先の関数まで含める */
+export function edgesTouching<T extends Pick<MapEdge, "user" | "used">>(
+  edges: T[],
+  selected: number,
+  methodCount: number,
+): Set<T> {
+  const touching = edges.filter((e) => e.user === selected || e.used === selected);
+  const marksBelow = new Set(touching.map((e) => e.used).filter((i) => i >= methodCount));
+  const marksAbove = new Set(touching.map((e) => e.user).filter((i) => i >= methodCount));
+  const beyond = edges.filter((e) => marksBelow.has(e.user) || marksAbove.has(e.used));
+  return new Set([...touching, ...beyond]);
 }
 
 /**

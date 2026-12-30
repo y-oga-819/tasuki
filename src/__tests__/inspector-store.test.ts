@@ -146,6 +146,8 @@ describe("useInspectorStore", () => {
       callees: [],
       hover_info: null,
       used_by: [],
+      used_indirectly_by: [],
+      has_unchecked_users: false,
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
@@ -178,6 +180,8 @@ describe("useInspectorStore", () => {
       callees: [],
       hover_info: null,
       used_by: [],
+      used_indirectly_by: [],
+      has_unchecked_users: false,
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
@@ -200,6 +204,8 @@ describe("useInspectorStore", () => {
       callees: [],
       hover_info: null,
       used_by: [],
+      used_indirectly_by: [],
+      has_unchecked_users: false,
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
@@ -238,6 +244,8 @@ describe("useInspectorStore", () => {
       callees: [],
       hover_info: null,
       used_by: [],
+      used_indirectly_by: [],
+      has_unchecked_users: false,
     };
     useInspectorStore.setState({
       methods: [{ ...method, definitionHtml: null, collapsed: false }],
