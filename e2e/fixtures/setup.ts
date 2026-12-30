@@ -86,7 +86,13 @@ export async function addCommentViaStore(
   );
 }
 
-/** 閉じているサイドバーの欄を、見出しをクリックして開く。 */
+/**
+ * 閉じているサイドバーの欄を、見出しをクリックして開き、開ききるまで待つ。
+ *
+ * 開く途中(0.2 秒)で中の項目をクリックすると、Playwright が項目を見せるために欄の中を
+ * スクロールする。そのあと欄が広がって項目の位置がずれ、マウスを押した所と離した所が
+ * 別の項目になって、クリックが届かないことがある。
+ */
 export async function expandSidebarSection(
   page: Page,
   sectionName: string,
@@ -94,6 +100,11 @@ export async function expandSidebarSection(
   const heading = page.getByRole("heading", { level: 3 }).filter({ hasText: sectionName });
   await expect(heading).toBeVisible();
   await heading.click();
+  await heading
+    .locator("xpath=following-sibling::div")
+    .evaluate(async (body) => {
+      await Promise.all(body.getAnimations().map((animation) => animation.finished));
+    });
 }
 
 /** サイドバーでドキュメントを選ぶ。Documents の欄が閉じていれば、先に開く。 */
