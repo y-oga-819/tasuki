@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { MethodCard } from "../store/inspectorStore";
-import { BOX_HEIGHT, edgesTouching, layoutChangeMap, mapNodes, MAX_BETWEEN } from "../utils/change-map";
+import { edgesTouching, layoutChangeMap, mapNodes, MAX_BETWEEN } from "../utils/change-map";
 import s from "./ChangeMap.module.css";
 
 interface ChangeMapProps {
@@ -40,7 +40,7 @@ export const ChangeMap: React.FC<ChangeMapProps> = ({ methods, selected, onSelec
     left: layout.boxes[i].x,
     top: layout.boxes[i].y,
     width: layout.boxes[i].width,
-    height: BOX_HEIGHT,
+    height: layout.boxes[i].height,
   });
 
   return (

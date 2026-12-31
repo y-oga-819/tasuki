@@ -4,12 +4,18 @@ import type { FunctionBetween, MethodInspectionResult } from "../types";
 export interface MapNode {
   name: string;
   users: number[];
+  /** 名前1つの箱と違う大きさで置くとき */
+  size?: Size;
 }
 
-export interface MapBox {
+export interface Size {
+  width: number;
+  height: number;
+}
+
+export interface MapBox extends Size {
   x: number;
   y: number;
-  width: number;
 }
 
 export interface MapEdge {
@@ -37,11 +43,18 @@ const GAP_Y = 34;
 /** 段をまたぐ線の通り道の間隔。箱どうしより詰める */
 const LANE_GAP = 7;
 const PADDING = 8;
+/** 組を開け閉めするボタンの高さ。閉じた箱では全体、開いた枠では上の帯 */
+export const GROUP_BUTTON_HEIGHT = 36;
+/** 枠の中の箱は、上の帯と押し間違えないように、ほかの箱より高くして離す */
+const MEMBER_HEIGHT = 32;
+const MEMBER_GAP = 6;
 
 /** 段に並べるもの。箱か、段をまたぐ線の通り道 */
 interface Slot {
   node: number | null;
   width: number;
+  /** 通り道では 0。段の高さは、箱の高さで決まる */
+  height: number;
   center: number;
   above: Slot[];
   below: Slot[];
@@ -138,19 +151,43 @@ export function edgesTouching<T extends Pick<MapEdge, "user" | "used">>(
   return new Set([...touching, ...beyond]);
 }
 
+/** 閉じた組の箱の大きさ。名前の右に、開く印を置く分だけ広くする */
+export function closedGroupSize(name: string): Size {
+  return { width: boxWidth(name) + 40, height: GROUP_BUTTON_HEIGHT };
+}
+
+/** 開いた組の枠。中の箱を左から並べ、枠の幅で折り返す。箱の位置は、枠の左上から測る */
+export function layoutGroupFrame(name: string, members: string[], maxWidth: number): Size & { boxes: MapBox[] } {
+  const inner = innerWidth(maxWidth);
+  let x = PADDING;
+  let y = GROUP_BUTTON_HEIGHT + PADDING;
+  const boxes = members.map((member) => {
+    const width = Math.min(boxWidth(member), inner - PADDING * 2);
+    if (x > PADDING && x + width > inner - PADDING) {
+      x = PADDING;
+      y += MEMBER_HEIGHT + MEMBER_GAP;
+    }
+    const box = { x, y, width, height: MEMBER_HEIGHT };
+    x += width + MEMBER_GAP;
+    return box;
+  });
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  return { width: Math.max(right + PADDING, closedGroupSize(name).width), height: y + MEMBER_HEIGHT + PADDING, boxes };
+}
+
 /**
  * 使っている側を上、使われている側を下に置く。
  * 1段の幅が maxWidth を超えるときは、次の段に送る。
  */
 export function layoutChangeMap(nodes: MapNode[], maxWidth: number): MapLayout {
-  const inner = Math.max(maxWidth - PADDING * 2, MAX_BOX_WIDTH);
+  const inner = innerWidth(maxWidth);
   const links = nodes.flatMap((node, used) =>
     [...new Set(node.users)].filter((user) => user !== used).map((user) => ({ user, used })),
   );
   const linked = new Set(links.flatMap(({ user, used }) => [user, used]));
   const slots: Slot[] = nodes.map((node, i) => ({
     node: i,
-    width: boxWidth(node.name),
+    ...(node.size ?? { width: boxWidth(node.name), height: BOX_HEIGHT }),
     center: 0,
     above: [],
     below: [],
@@ -173,7 +210,7 @@ export function layoutChangeMap(nodes: MapNode[], maxWidth: number): MapLayout {
     const [top, bottom] = flipped ? [used, user] : [user, used];
     const route = [slots[top]];
     for (let row = rowOf.get(top)! + 1; row < rowOf.get(bottom)!; row++) {
-      const lane: Slot = { node: null, width: 0, center: 0, above: [], below: [] };
+      const lane: Slot = { node: null, width: 0, height: 0, center: 0, above: [], below: [] };
       rows[row].push(lane);
       route.push(lane);
     }
@@ -188,16 +225,23 @@ export function layoutChangeMap(nodes: MapNode[], maxWidth: number): MapLayout {
   const width = Math.max(inner, ...rows.map(rowWidth));
   arrange(rows, width);
 
-  const top = (row: number) => PADDING + row * (BOX_HEIGHT + GAP_Y);
-  const boxes: MapBox[] = nodes.map(() => ({ x: 0, y: 0, width: 0 }));
+  // 段の高さは、その段でいちばん高い箱に合わせる
+  let nextTop = PADDING;
+  const bands = rows.map((row) => {
+    const top = nextTop;
+    const bottom = top + Math.max(...row.map((slot) => slot.height));
+    nextTop = bottom + GAP_Y;
+    return { top, bottom };
+  });
+  const boxes: MapBox[] = nodes.map(() => ({ x: 0, y: 0, width: 0, height: 0 }));
   rows.forEach((row, r) => {
-    for (const { node, width: w, center } of row) {
-      if (node !== null) boxes[node] = { x: PADDING + center - w / 2, y: top(r), width: w };
+    for (const { node, width: w, height: h, center } of row) {
+      if (node !== null) boxes[node] = { x: PADDING + center - w / 2, y: bands[r].top, width: w, height: h };
     }
   });
 
   // つながりのない関数は、図の下に左から詰めて並べる
-  let height = rows.length > 0 ? top(rows.length - 1) + BOX_HEIGHT + PADDING : 0;
+  let height = rows.length > 0 ? bands[rows.length - 1].bottom + PADDING : 0;
   const unlinked = slots.filter((slot) => !linked.has(slot.node!));
   const unlinkedTop = unlinked.length > 0 ? height : null;
   if (unlinkedTop !== null) {
@@ -208,7 +252,7 @@ export function layoutChangeMap(nodes: MapNode[], maxWidth: number): MapLayout {
         x = 0;
         y += BOX_HEIGHT + PADDING;
       }
-      boxes[slot.node!] = { x: PADDING + x, y, width: slot.width };
+      boxes[slot.node!] = { x: PADDING + x, y, width: slot.width, height: slot.height };
       x += slot.width + GAP_X;
     }
     height = y + BOX_HEIGHT + PADDING;
@@ -216,10 +260,18 @@ export function layoutChangeMap(nodes: MapNode[], maxWidth: number): MapLayout {
 
   const edges = routes.map(({ user, used, route, flipped }) => {
     const first = rowOf.get(flipped ? used : user)!;
-    const points = route.map((slot, i) => ({ x: PADDING + slot.center, y: top(first + i) }));
+    const points = route.map((slot, i) => {
+      const { top, bottom } = bands[first + i];
+      return { x: PADDING + slot.center, top, bottom, leave: slot.node === null ? top : top + slot.height };
+    });
     return { user, used, path: edgePath(points, flipped) };
   });
   return { boxes, edges, width: width + PADDING * 2, height, unlinkedTop };
+}
+
+/** 箱を並べられる幅 */
+function innerWidth(maxWidth: number): number {
+  return Math.max(maxWidth - PADDING * 2, MAX_BOX_WIDTH);
 }
 
 /** 12px の等幅の字に合わせた箱の幅。日本語の名前は1字を2字分に数える */
@@ -291,29 +343,43 @@ function pack(row: Slot[], width: number) {
   }
 }
 
+/** 線が通る段。leave は、線が下へ出る高さ (箱の下の端) */
+interface EdgePoint {
+  x: number;
+  top: number;
+  bottom: number;
+  leave: number;
+}
+
 /** 点は上から下の順。flipped なら、矢印が上を向くように逆にたどる */
-function edgePath(points: { x: number; y: number }[], flipped: boolean): string {
+function edgePath(points: EdgePoint[], flipped: boolean): string {
   const curves = points.slice(1).map((to, i) => {
     const from = points[i];
-    const start = { x: from.x, y: from.y + BOX_HEIGHT };
-    // 通り道の段は、箱の高さの分をまっすぐ下ろす
-    const line = i > 0 ? [from, start] : [start];
-    return { line, start, end: { x: to.x, y: to.y - (i === points.length - 2 ? 3 : 0) } };
+    return {
+      leave: { x: from.x, y: from.leave },
+      // 段の下の端までは、まっすぐ下ろす。すぐ曲げると、同じ段の高い箱に重なる
+      start: { x: from.x, y: from.bottom },
+      end: { x: to.x, y: to.top - (i === points.length - 2 ? 3 : 0) },
+    };
   });
   const half = GAP_Y / 2;
   if (!flipped) {
     return curves
-      .map(({ start, end }, i) =>
-        `${i === 0 ? "M" : "L"}${at(start)}C${at({ x: start.x, y: start.y + half })} ` +
+      .map(({ leave, start, end }, i) =>
+        `${i === 0 ? `M${at(leave)}` : ""}${straight(leave, start)}C${at({ x: start.x, y: start.y + half })} ` +
         `${at({ x: end.x, y: end.y - half })} ${at(end)}`)
       .join("");
   }
   return curves
     .reverse()
-    .map(({ start, end }, i) =>
-      `${i === 0 ? "M" : "L"}${at(end)}C${at({ x: end.x, y: end.y - half })} ` +
-      `${at({ x: start.x, y: start.y + half })} ${at(start)}`)
+    .map(({ leave, start, end }, i) =>
+      `${i === 0 ? `M${at(end)}` : ""}C${at({ x: end.x, y: end.y - half })} ` +
+      `${at({ x: start.x, y: start.y + half })} ${at(start)}${straight(start, leave)}`)
     .join("");
+}
+
+function straight(from: { x: number; y: number }, to: { x: number; y: number }): string {
+  return from.y === to.y ? "" : `L${at(to)}`;
 }
 
 function at({ x, y }: { x: number; y: number }): string {
