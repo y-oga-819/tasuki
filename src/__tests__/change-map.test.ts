@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BOX_HEIGHT,
   edgesTouching,
+  groupMethods,
   layoutChangeMap,
   mapNodes,
   type MapLayout,
@@ -105,9 +106,79 @@ function changes(names: string[], links: string[]) {
   });
 }
 
+/** まとめずに並べる */
+const alone = (names: string[]) => names.map((_, i) => [i]);
+
+describe("groupMethods", () => {
+  /** 2つ以上の関数が入った組を、名前で返す */
+  const grouped = (names: string[], links: string[]) =>
+    groupMethods(changes(names, links))
+      .filter((group) => group.length > 1)
+      .map((group) => group.map((i) => names[i]));
+  const callers = ["a", "b", "c", "d"];
+
+  it("同じ関数を使っている関数を、まとめる", () => {
+    const links = callers.flatMap((name) => [`${name} > x`, `${name} > between > y`]);
+    expect(grouped([...callers, "x", "y"], links)).toEqual([callers]);
+  });
+
+  it("同じ関数から使われている関数を、まとめる", () => {
+    expect(grouped(["x", ...callers], callers.map((name) => `x > ${name}`))).toEqual([callers]);
+  });
+
+  it("使われながら、使ってもいる関数も、並ぶ順によらず、まとめる", () => {
+    const links = callers.flatMap((name) => [`main > ${name}`, `${name} > x`]);
+    expect(grouped(["main", "a", "b", "x", "c", "d"], links)).toEqual([callers]);
+  });
+
+  it("3つまでは、まとめない", () => {
+    expect(grouped(["a", "b", "c", "x"], ["a > x", "b > x", "c > x"])).toEqual([]);
+  });
+
+  it("使う相手が1つでも違う関数は、外に残す", () => {
+    const links = [...callers, "e"].map((name) => `${name} > x`);
+    expect(grouped([...callers, "e", "x", "y"], [...links, "e > y"])).toEqual([callers]);
+  });
+
+  it("間の関数の数が違う関数は、外に残す", () => {
+    const links = callers.map((name) => `${name} > one > x`);
+    expect(grouped([...callers, "e", "f", "x"], [...links, "e > x", "f > one > two > x"])).toEqual([callers]);
+  });
+
+  it("間の関数が違っても、数が同じなら、まとめる", () => {
+    const links = ["a > p > x", "b > p > x", "c > q > x", "d > q > x"];
+    expect(grouped([...callers, "x"], links)).toEqual([callers]);
+  });
+
+  it("互いに使い合う関数は、まとめない", () => {
+    const links = callers.flatMap((user) => callers.filter((used) => used !== user).map((used) => `${user} > ${used}`));
+    expect(grouped(callers, links)).toEqual([]);
+  });
+
+  it("自分を呼ぶ関数も、ほかのつながりが同じなら、まとめる", () => {
+    expect(grouped([...callers, "x"], [...callers.map((name) => `${name} > x`), "a > a"])).toEqual([callers]);
+  });
+
+  it("つながりのない関数は、まとめない", () => {
+    expect(grouped([...callers, "e"], [])).toEqual([]);
+  });
+
+  it("どの関数も、1つの組にだけ、もとの順で入る", () => {
+    const links = ["a > x", "b > x", "c > x", "d > x", "e > a"];
+    expect(groupMethods(changes(["e", "b", "x", "c", "alone", "d", "f", "a"], [...links, "f > x"]))).toEqual([
+      [0],
+      [1, 3, 5, 6],
+      [2],
+      [4],
+      [7],
+    ]);
+  });
+});
+
 describe("mapNodes", () => {
   it("間の関数の数を書いた印を、2つの関数の間に置く", () => {
-    const { nodes, between } = mapNodes(changes(["a", "b", "c"], ["a > b", "a > x > y > c"]));
+    const names = ["a", "b", "c"];
+    const { nodes, routes } = mapNodes(changes(names, ["a > b", "a > x > y > c"]), alone(names));
 
     expect(nodes).toEqual([
       { name: "a", users: [] },
@@ -115,7 +186,7 @@ describe("mapNodes", () => {
       { name: "c", users: [3] },
       { name: "+2", users: [0] },
     ]);
-    expect(between.map((functions) => functions.map((f) => f.name))).toEqual([["x", "y"]]);
+    expect(routes.map((ways) => ways.map((way) => way.map((f) => f.name)))).toEqual([[["x", "y"]]]);
 
     const { boxes, unlinkedTop } = layoutChangeMap(nodes, 500);
     expect(boxes[0].y).toBeLessThan(boxes[3].y);
@@ -124,17 +195,40 @@ describe("mapNodes", () => {
   });
 
   it("同じ関数をはさむ線は、1つの印に集める", () => {
-    const names = ["a", "b", "c", "d"];
-    const links = ["a > x > c", "b > x > c", "a > x > d", "b > x > d", "a > y > d"];
-    const { nodes, between } = mapNodes(changes(names, links));
+    const names = ["a", "b", "c", "d", "e"];
+    const links = ["a > x > c", "b > x > c", "a > x > d", "b > x > d", "e > y > d"];
+    const { nodes, routes } = mapNodes(changes(names, links), alone(names));
 
-    expect(between).toHaveLength(2);
-    expect(nodes.slice(4)).toEqual([
+    expect(routes).toHaveLength(2);
+    expect(nodes.slice(5)).toEqual([
       { name: "+1", users: [0, 1] },
+      { name: "+1", users: [4] },
+    ]);
+    expect(nodes[2].users).toEqual([5]);
+    expect(nodes[3].users).toEqual([5, 6]);
+  });
+
+  it("まとめた関数の線は、組から1本ずつ出す", () => {
+    const names = ["a", "b", "c", "d", "x", "y"];
+    const links = ["a", "b", "c", "d"].flatMap((name) => [`${name} > x`, `${name} > ${name < "c" ? "p" : "q"} > y`]);
+    const { nodes, routes } = mapNodes(changes(names, links), [[0, 1, 2, 3], [4], [5]]);
+
+    expect(nodes).toEqual([
+      { name: "4 functions", users: [] },
+      { name: "x", users: [0] },
+      { name: "y", users: [3] },
       { name: "+1", users: [0] },
     ]);
-    expect(nodes[2].users).toEqual([4]);
-    expect(nodes[3].users).toEqual([4, 5]);
+    // 間の関数が違っても、印は1つにする
+    expect(routes.map((ways) => ways.map((way) => way.map((f) => f.name)))).toEqual([[["p"], ["q"]]]);
+  });
+
+  it("間の関数の顔ぶれが同じなら、見つけた順が違っても、1つに集める", () => {
+    const names = ["a", "b", "c", "d", "x", "y"];
+    const links = ["a > p > x", "b > q > x", "a > q > y", "b > p > y"];
+    const more = ["c", "d"].flatMap((name) => [`${name} > p > x`, `${name} > p > y`]);
+    const { nodes } = mapNodes(changes(names, [...links, ...more]), [[0, 1, 2, 3], [4], [5]]);
+    expect(nodes.slice(3)).toEqual([{ name: "+1", users: [0] }]);
   });
 });
 
@@ -142,7 +236,7 @@ describe("edgesTouching", () => {
   // a と b が、x をはさんで c と d を使っている。c は e を直接使っている
   const names = ["a", "b", "c", "d", "e"];
   const links = ["a > x > c", "b > x > c", "a > x > d", "b > x > d", "c > e"];
-  const { nodes } = mapNodes(changes(names, links));
+  const { nodes } = mapNodes(changes(names, links), alone(names));
   const { edges } = layoutChangeMap(nodes, 500);
   const touching = (name: string) =>
     [...edgesTouching(edges, names.indexOf(name), names.length)]
