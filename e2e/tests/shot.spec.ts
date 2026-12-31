@@ -33,14 +33,14 @@ test("多い例", async ({ page }) => {
 test("多い例を開く", async ({ page }) => {
   await open(page, "多い例", 1850);
   await map(page).getByRole("button", { name: "24 functions" }).click({ timeout: 5000 });
-  await shoot(page, "2_多い例で＋を押す");
+  await shoot(page, "2_多い例を開く");
 });
 
 test("多い例を開いて選ぶ", async ({ page }) => {
   await open(page, "多い例", 1850);
   await map(page).getByRole("button", { name: "24 functions" }).click({ timeout: 5000 });
   await map(page).getByRole("button", { name: "TestDecodeBytes" }).click();
-  await shoot(page, "3_多い例で開いて1つ選ぶ");
+  await shoot(page, "3_多い例を開いて1つ選ぶ");
 });
 
 test("少ない例", async ({ page }) => {
