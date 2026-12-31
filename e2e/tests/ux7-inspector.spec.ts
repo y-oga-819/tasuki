@@ -263,6 +263,113 @@ test.describe("UX7: Code Inspector", () => {
     await expect(map.locator('button[class*="near"]')).toHaveText(["DiffViewer", "formatFilePath"]);
   });
 
+  test.describe("同じ関数を使っている関数が、4つ以上あるとき", () => {
+    /**
+     * caller0 から callerN までが、どれも target を使っている結果にする。below は、target の下に続ける関数の数。
+     * もう一度呼ぶと、調べ直したときのように、開いていた関数を引き継ぐ
+     */
+    const showCallers = (page: import("@playwright/test").Page, count: number, { firstLine = 0, below = 0 } = {}) =>
+      page.evaluate(async ({ count, firstLine, below }) => {
+        const path = "/src/store/inspectorStore.ts";
+        const { useInspectorStore } = await import(/* @vite-ignore */ path);
+        const before = useInspectorStore.getState().methods;
+        const [base] = before;
+        const method = (name: string, start_line: number, users: number[]) => ({
+          ...base,
+          name,
+          start_line,
+          unfolded: before.some((m: { name: string; unfolded: boolean }) => m.name === name && m.unfolded),
+          used_by: users.map((method_index) => ({ method_index, lines: [0] })),
+          used_indirectly_by: [],
+        });
+        const callers = Array.from({ length: count }, (_, i) => method(`caller${i}`, firstLine + i * 10, []));
+        const chain = Array.from({ length: below }, (_, i) => method(`below${i}`, 2000 + i * 10, [count + i]));
+        useInspectorStore.setState({
+          methods: [...callers, method("target", 1000, callers.map((_, i) => i)), ...chain],
+        });
+      }, { count, firstLine, below });
+
+    test.beforeEach(async ({ page }) => {
+      await openInspectorWithCards(page);
+      await showCallers(page, 5);
+    });
+
+    test("1つの箱にまとまり、押すと枠の中に名前が並ぶ", async ({ page }) => {
+      const map = inspectorPanel(page).getByRole("group", { name: "Change map" });
+      const toggle = map.getByRole("button", { name: "5 functions" });
+      await expect(map.getByRole("button")).toHaveText(["5 functions+", "target"]);
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+      // キーボードでも開け閉めできる
+      await toggle.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(toggle).toBeFocused();
+      await expect(map.getByRole("group", { name: "5 functions" }).getByRole("button")).toHaveCount(6);
+      // 線は枠から出すので、増えない
+      await expect(map.locator("svg > path")).toHaveCount(1);
+
+      await toggle.click();
+      await expect(map.getByRole("button")).toHaveCount(2);
+    });
+
+    test("調べ直して行がずれ、関数が増えても、開いたままで、フォーカスも残る", async ({ page }) => {
+      const map = inspectorPanel(page).getByRole("group", { name: "Change map" });
+      await map.getByRole("button", { name: "5 functions" }).press("Enter");
+
+      await showCallers(page, 6, { firstLine: 3 });
+      const toggle = map.getByRole("button", { name: "6 functions" });
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(toggle).toBeFocused();
+    });
+
+    test("枠の中の関数を選ぶと、枠の線が光り、カードが出る", async ({ page }) => {
+      const panel = inspectorPanel(page);
+      const map = panel.getByRole("group", { name: "Change map" });
+      await map.getByRole("button", { name: "5 functions" }).click();
+      const box = map.getByRole("button", { name: "caller3" });
+      await box.click();
+
+      await expect(box).toHaveAttribute("aria-current", "true");
+      await expect(map.locator('[class*="edgeActive"]')).toHaveCount(1);
+      await expect(map.locator('button[class*="near"]')).toHaveText(["5 functions\u2212", "target"]);
+      await expect(panel.locator('[class*="cardSelected"]')).toContainText("caller3()");
+      await expect(panel.locator('[class*="cardSelected"]').getByText("Definition")).toBeInViewport();
+    });
+
+    test("枠が図の欄より高くても、下まで見たまま閉じられる", async ({ page }) => {
+      await showCallers(page, 60, { below: 10 });
+      const panel = inspectorPanel(page);
+      const map = panel.getByRole("group", { name: "Change map" });
+      const toggle = map.getByRole("button", { name: "60 functions" });
+      const scrollDown = () => map.evaluate((el) => el.scrollTo(0, 300));
+      await toggle.click();
+      await scrollDown();
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+
+      // カードから選んだ関数は、上の端に残る帯に隠れない
+      await panel.locator('[class*="cardHeader"]').filter({ hasText: "caller0()" }).click();
+      const box = await map.getByRole("button", { name: "caller0", exact: true }).boundingBox();
+      const band = await toggle.boundingBox();
+      expect(box!.y).toBeGreaterThanOrEqual(band!.y + band!.height);
+
+      await scrollDown();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+    });
+
+    test("閉じた組の中の関数をカードから選ぶと、閉じたまま、組の箱が選ばれる", async ({ page }) => {
+      const panel = inspectorPanel(page);
+      const map = panel.getByRole("group", { name: "Change map" });
+      await panel.locator('[class*="cardHeader"]').filter({ hasText: "caller3()" }).click();
+
+      const toggle = map.getByRole("button", { name: "5 functions" });
+      await expect(toggle).toHaveAttribute("aria-current", "true");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(map.locator('[class*="edgeActive"]')).toHaveCount(1);
+    });
+  });
+
   test("調べきれなかった関数があると、そう出る", async ({ page }) => {
     await openInspectorWithCards(page);
     await page.evaluate(async () => {

@@ -17,8 +17,9 @@ interface PreviewTarget {
 
 /** 右側に出す、変わった関数の一覧。自動で調べる。 */
 export const InspectorPanel: React.FC = () => {
-  const { methods, analyzing, progress, error, analyzeAll, retry, setDefinitionHtml, toggleCollapse, reset } =
-    useInspectorStore();
+  const {
+    methods, analyzing, progress, error, analyzeAll, retry, setDefinitionHtml, toggleCollapse, setUnfolded, reset,
+  } = useInspectorStore();
   const diffResult = useDiffStore((state) => state.diffResult);
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -154,6 +155,7 @@ export const InspectorPanel: React.FC = () => {
             methods={methods}
             selected={methods.findIndex((m) => methodKey(m) === selectedKey)}
             onSelect={selectFromMap}
+            onUnfold={setUnfolded}
           />
           <ChangeMapNotes methods={methods} />
         </>
