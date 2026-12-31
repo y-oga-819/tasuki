@@ -150,7 +150,7 @@ describe("useInspectorStore", () => {
       has_unchecked_users: false,
     };
     useInspectorStore.setState({
-      methods: [{ ...method, definitionHtml: null, collapsed: false }],
+      methods: [{ ...method, definitionHtml: null, collapsed: false, unfolded: false }],
     });
 
     useInspectorStore.getState().toggleCollapse(0);
@@ -184,7 +184,7 @@ describe("useInspectorStore", () => {
       has_unchecked_users: false,
     };
     useInspectorStore.setState({
-      methods: [{ ...method, definitionHtml: null, collapsed: false }],
+      methods: [{ ...method, definitionHtml: null, collapsed: false, unfolded: false }],
     });
 
     useInspectorStore.getState().setDefinitionHtml(0, "<pre>highlighted</pre>");
@@ -208,7 +208,7 @@ describe("useInspectorStore", () => {
       has_unchecked_users: false,
     };
     useInspectorStore.setState({
-      methods: [{ ...method, definitionHtml: null, collapsed: false }],
+      methods: [{ ...method, definitionHtml: null, collapsed: false, unfolded: false }],
     });
 
     const newCallers = [
@@ -248,7 +248,7 @@ describe("useInspectorStore", () => {
       has_unchecked_users: false,
     };
     useInspectorStore.setState({
-      methods: [{ ...method, definitionHtml: null, collapsed: false }],
+      methods: [{ ...method, definitionHtml: null, collapsed: false, unfolded: false }],
       analyzing: false,
       progress: { done: 5, total: 10 },
       error: "some error",
@@ -300,6 +300,27 @@ describe("差分が新しくなったとき", () => {
     await analysis;
     const { methods } = useInspectorStore.getState();
     expect(methods.map((m) => m.collapsed)).toEqual(methods.map((_, i) => i === 1));
+  });
+
+  it("図で開いた組の関数は、調べ直しても、開いたままにする", async () => {
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    useInspectorStore.getState().setUnfolded([1, 2], true);
+    useInspectorStore.getState().setUnfolded([2], false);
+
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+    const { methods } = useInspectorStore.getState();
+    expect(methods.map((m) => m.unfolded)).toEqual(methods.map((_, i) => i === 1));
+  });
+
+  it("同じファイルに同じ名前の関数があっても、開いた組だけを、開いたままにする", async () => {
+    const { methods } = await lspAnalyzeDiff([]);
+    const result = { methods: [10, 20].map((start_line) => ({ ...methods[0], name: "new", start_line })), errors: [] };
+    vi.mocked(lspAnalyzeDiff).mockResolvedValueOnce(result).mockResolvedValueOnce(result);
+
+    await useInspectorStore.getState().analyzeAll(diffWith("return 1;"));
+    useInspectorStore.getState().setUnfolded([1], true);
+    await useInspectorStore.getState().analyzeAll(diffWith("return 2;"));
+    expect(useInspectorStore.getState().methods.map((m) => m.unfolded)).toEqual([false, true]);
   });
 
   it("失敗したら前の結果を消し、同じ差分を続けて調べない", async () => {

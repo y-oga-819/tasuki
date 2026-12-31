@@ -64,6 +64,15 @@
   background: var(--color-bg-overlay);
 }
 
+/* 同じ相手につながる関数の組。閉じているときは、重なった箱に見せる */
+.group {
+  position: absolute;
+  border: 1px solid;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  box-shadow: 3px 3px 0 -1px var(--color-bg-secondary), 3px 3px 0 0 var(--color-text-tertiary);
+}
+
 .added {
   border-color: var(--color-added);
 }
@@ -74,6 +83,53 @@
 
 .deleted {
   border-color: var(--color-deleted);
+}
+
+.open {
+  background: var(--color-bg-primary);
+  box-shadow: none;
+}
+
+.selected {
+  border-color: var(--color-accent);
+}
+
+/* 選んだ箱まで図を動かすとき、上の端に残る帯に隠れないようにする */
+.group .box {
+  scroll-margin-top: 44px;
+}
+
+/* 枠が図の欄より高いときも、下まで見ながら閉じられるように、上の端に残す */
+.groupButton {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.groupButton:hover {
+  background: var(--color-bg-overlay);
+}
+
+/* .near の色は透ける。下を通る箱が見えないように、地の色を重ねる */
+.groupButton.near {
+  background: linear-gradient(var(--color-selected-bg), var(--color-selected-bg)) var(--color-bg-secondary);
+}
+
+.sign {
+  font-size: var(--font-size-lg);
 }
 
 /* 間にある、変わっていない関数の数。箱と違い、押せない */
@@ -93,7 +149,8 @@
   background: var(--color-selected-bg);
 }
 
-.box[aria-current="true"] {
+.box[aria-current="true"],
+.groupButton[aria-current="true"] {
   background: var(--color-accent);
   color: var(--color-bg-primary);
 }
