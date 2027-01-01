@@ -104,6 +104,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: y-oga-819/workflows/.github/workflows/attach-screenshots.yml@64cfc4ff5fab91aca5d8c0dc9f53989600591d01 # 2026-12-30
+    uses: y-oga-819/workflows/.github/workflows/attach-screenshots.yml@efb4cee10a07078a44f17d3981cbfa8dd8cde8a4 # 2027-01-01
     with:
       pr: ${{ fromJSON(needs.shoot.outputs.pr) }}
